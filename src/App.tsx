@@ -43,6 +43,7 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
+  const isNotesSection = currentSection === "notes";
 
   useEffect(() => {
     checkOnboardingStatus();
@@ -180,10 +181,14 @@ function App() {
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">
-            <div className="flex flex-col items-center p-4 gap-4">
-              <AccessibilityPermissions />
-              {renderSettingsContent(currentSection)}
-            </div>
+            {isNotesSection ? (
+              renderSettingsContent(currentSection)
+            ) : (
+              <div className="flex flex-col items-center p-4 gap-4">
+                <AccessibilityPermissions />
+                {renderSettingsContent(currentSection)}
+              </div>
+            )}
           </div>
         </div>
       </div>

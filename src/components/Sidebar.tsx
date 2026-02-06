@@ -1,6 +1,14 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Cog, FlaskConical, History, Info, Sparkles, Mic } from "lucide-react";
+import {
+  Cog,
+  FlaskConical,
+  History,
+  Info,
+  Sparkles,
+  Mic,
+  FileText,
+} from "lucide-react";
 import { useSettings } from "../hooks/useSettings";
 import {
   GeneralSettings,
@@ -10,6 +18,7 @@ import {
   AboutSettings,
   PostProcessingSettings,
 } from "./settings";
+import NotesView from "./notes/NotesView";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -33,6 +42,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.general",
     icon: Mic,
     component: GeneralSettings,
+    enabled: () => true,
+  },
+  notes: {
+    labelKey: "sidebar.notes",
+    icon: FileText,
+    component: NotesView,
     enabled: () => true,
   },
   advanced: {

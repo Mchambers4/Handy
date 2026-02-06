@@ -2459,6 +2459,7 @@ dependencies = [
  "tauri-specta",
  "tokio",
  "transcribe-rs",
+ "uuid",
  "vad-rs",
  "windows 0.61.3",
 ]

@@ -9,11 +9,22 @@
   "sidebar": {
     "appName": "Blue Partner",
     "general": "General",
+    "notes": "Notes",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
     "history": "History",
     "debug": "Debug",
     "about": "About"
+  },
+  "notes": {
+    "localNotes": "Local Notes",
+    "newNote": "New Note",
+    "listTitle": "Notes",
+    "empty": "Start a new note",
+    "saving": "Saving...",
+    "saveFailed": "Save failed",
+    "untitled": "Untitled",
+    "delete": "Delete note"
   },
   "onboarding": {
     "subtitle": "To get started, choose a transcription model",
