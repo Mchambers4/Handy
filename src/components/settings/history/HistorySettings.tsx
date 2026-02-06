@@ -54,22 +54,30 @@ export const HistorySettings: React.FC = () => {
     loadHistoryEntries();
 
     // Listen for history update events
-    const setupListener = async () => {
-      const unlisten = await listen("history-updated", () => {
+    const setupListeners = async () => {
+      const unlistenHistory = await listen("history-updated", () => {
         console.log("History updated, reloading entries...");
         loadHistoryEntries();
       });
 
+      const unlistenSync = await listen("history-sync-updated", () => {
+        console.log("History sync status updated, reloading entries...");
+        loadHistoryEntries();
+      });
+
       // Return cleanup function
-      return unlisten;
+      return () => {
+        unlistenHistory();
+        unlistenSync();
+      };
     };
 
-    let unlistenPromise = setupListener();
+    let cleanupPromise = setupListeners();
 
     return () => {
-      unlistenPromise.then((unlisten) => {
-        if (unlisten) {
-          unlisten();
+      cleanupPromise.then((cleanup) => {
+        if (cleanup) {
+          cleanup();
         }
       });
     };
@@ -258,6 +266,31 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
 
   const formattedDate = formatDateTime(String(entry.timestamp), i18n.language);
 
+  // Sync status indicator colors
+  const getSyncStatusColor = () => {
+    switch (entry.sync_status) {
+      case "synced":
+        return "bg-green-500";
+      case "failed":
+        return "bg-red-500";
+      case "pending":
+      default:
+        return "bg-gray-400";
+    }
+  };
+
+  const getSyncStatusTitle = () => {
+    switch (entry.sync_status) {
+      case "synced":
+        return t("settings.history.syncStatus.synced", "Synced");
+      case "failed":
+        return t("settings.history.syncStatus.failed", "Sync failed");
+      case "pending":
+      default:
+        return t("settings.history.syncStatus.pending", "Pending sync");
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (deleteArmTimer.current) {
@@ -269,7 +302,13 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   return (
     <div className="px-4 py-2 pb-5 flex flex-col gap-3">
       <div className="flex justify-between items-center">
-        <p className="text-sm font-medium">{formattedDate}</p>
+        <div className="flex items-center gap-2">
+          <div
+            className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
+            title={getSyncStatusTitle()}
+          />
+          <p className="text-sm font-medium">{formattedDate}</p>
+        </div>
         <div className="flex items-center gap-1">
           <button
             onClick={handleCopyText}

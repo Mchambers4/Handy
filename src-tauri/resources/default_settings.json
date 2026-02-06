@@ -12,5 +12,8 @@
   "history_limit": 100,
   "recording_retention_period": "never",
   "model_unload_timeout": "never",
-  "experimental_enabled": false
+  "experimental_enabled": false,
+  "sync_enabled": true,
+  "sync_endpoint": null,
+  "use_mocked_sync": true
 }

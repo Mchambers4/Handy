@@ -134,6 +134,37 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
 
+    // Schedule periodic sync for history entries
+    {
+        let history_manager_clone = history_manager.clone();
+        let app_handle_clone = app_handle.clone();
+        
+        // Trigger initial sync on startup
+        tauri::async_runtime::spawn(async move {
+            // Wait a bit for app to fully initialize
+            tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+            
+            if let Err(e) = history_manager_clone.trigger_sync().await {
+                log::error!("Initial sync failed: {}", e);
+            }
+            
+            // Set up periodic sync every 5 minutes
+            let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(300));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            
+            loop {
+                interval.tick().await;
+                
+                // Check if sync is enabled before triggering
+                if crate::settings::get_sync_enabled(&app_handle_clone) {
+                    if let Err(e) = history_manager_clone.trigger_sync().await {
+                        log::error!("Periodic sync failed: {}", e);
+                    }
+                }
+            }
+        });
+    }
+
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
     // after permissions are confirmed (on macOS) or after onboarding completes.
@@ -315,6 +346,7 @@ pub fn run() {
         commands::history::delete_history_entry,
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
+        commands::history::trigger_sync_now,
         helpers::clamshell::is_laptop,
     ]);
 

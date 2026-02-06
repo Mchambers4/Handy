@@ -317,6 +317,12 @@ pub struct AppSettings {
     pub keyboard_implementation: KeyboardImplementation,
     #[serde(default = "default_paste_delay_ms")]
     pub paste_delay_ms: u64,
+    #[serde(default = "default_sync_enabled")]
+    pub sync_enabled: bool,
+    #[serde(default)]
+    pub sync_endpoint: Option<String>,
+    #[serde(default = "default_use_mocked_sync")]
+    pub use_mocked_sync: bool,
 }
 
 fn default_model() -> String {
@@ -368,6 +374,14 @@ fn default_word_correction_threshold() -> f64 {
 
 fn default_paste_delay_ms() -> u64 {
     60
+}
+
+fn default_sync_enabled() -> bool {
+    true
+}
+
+fn default_use_mocked_sync() -> bool {
+    true
 }
 
 fn default_history_limit() -> usize {
@@ -612,6 +626,9 @@ pub fn get_default_settings() -> AppSettings {
         experimental_enabled: false,
         keyboard_implementation: KeyboardImplementation::default(),
         paste_delay_ms: default_paste_delay_ms(),
+        sync_enabled: default_sync_enabled(),
+        sync_endpoint: None,
+        use_mocked_sync: default_use_mocked_sync(),
     }
 }
 
@@ -743,4 +760,19 @@ pub fn get_history_limit(app: &AppHandle) -> usize {
 pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeriod {
     let settings = get_settings(app);
     settings.recording_retention_period
+}
+
+pub fn get_sync_enabled(app: &AppHandle) -> bool {
+    let settings = get_settings(app);
+    settings.sync_enabled
+}
+
+pub fn get_sync_endpoint(app: &AppHandle) -> Option<String> {
+    let settings = get_settings(app);
+    settings.sync_endpoint.clone()
+}
+
+pub fn get_use_mocked_sync(app: &AppHandle) -> bool {
+    let settings = get_settings(app);
+    settings.use_mocked_sync
 }

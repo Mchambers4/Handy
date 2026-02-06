@@ -206,6 +206,44 @@ if ($ShortName) {
     $branchSuffix = Get-BranchName -Description $featureDesc
 }
 
+function Test-FeatureExists {
+    param(
+        [int]$CandidateNumber,
+        [string]$Suffix,
+        [string]$SpecsDir,
+        [bool]$HasGit
+    )
+
+    $candidateNum = ('{0:000}' -f $CandidateNumber)
+    $candidateBranch = "$candidateNum-$Suffix"
+    $candidateDir = Join-Path $SpecsDir $candidateBranch
+
+    if (Test-Path $candidateDir) {
+        return $true
+    }
+
+    if ($HasGit) {
+        $localExists = $false
+        $remoteExists = $false
+
+        try {
+            git show-ref --verify --quiet "refs/heads/$candidateBranch"
+            if ($LASTEXITCODE -eq 0) { $localExists = $true }
+        } catch { }
+
+        try {
+            git show-ref --verify --quiet "refs/remotes/origin/$candidateBranch"
+            if ($LASTEXITCODE -eq 0) { $remoteExists = $true }
+        } catch { }
+
+        if ($localExists -or $remoteExists) {
+            return $true
+        }
+    }
+
+    return $false
+}
+
 # Determine branch number
 if ($Number -eq 0) {
     if ($hasGit) {
@@ -215,6 +253,10 @@ if ($Number -eq 0) {
         # Fall back to local directory check
         $Number = (Get-HighestNumberFromSpecs -SpecsDir $specsDir) + 1
     }
+}
+
+while (Test-FeatureExists -CandidateNumber $Number -Suffix $branchSuffix -SpecsDir $specsDir -HasGit $hasGit) {
+    $Number += 1
 }
 
 $featureNum = ('{0:000}' -f $Number)

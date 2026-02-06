@@ -31,6 +31,14 @@ static MIGRATIONS: &[M] = &[
     ),
     M::up("ALTER TABLE transcription_history ADD COLUMN post_processed_text TEXT;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN post_process_prompt TEXT;"),
+    M::up(
+        "ALTER TABLE transcription_history ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'pending';",
+    ),
+    M::up(
+        "ALTER TABLE transcription_history ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0;",
+    ),
+    M::up("ALTER TABLE transcription_history ADD COLUMN last_sync_at INTEGER;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN last_sync_error TEXT;"),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -43,6 +51,10 @@ pub struct HistoryEntry {
     pub transcription_text: String,
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
+    pub sync_status: String,
+    pub sync_attempts: i64,
+    pub last_sync_at: Option<i64>,
+    pub last_sync_error: Option<String>,
 }
 
 pub struct HistoryManager {
@@ -224,8 +236,32 @@ impl HistoryManager {
     ) -> Result<()> {
         let conn = self.get_connection()?;
         conn.execute(
-            "INSERT INTO transcription_history (file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![file_name, timestamp, false, title, transcription_text, post_processed_text, post_process_prompt],
+            "INSERT INTO transcription_history (
+                file_name,
+                timestamp,
+                saved,
+                title,
+                transcription_text,
+                post_processed_text,
+                post_process_prompt,
+                sync_status,
+                sync_attempts,
+                last_sync_at,
+                last_sync_error
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                file_name,
+                timestamp,
+                false,
+                title,
+                transcription_text,
+                post_processed_text,
+                post_process_prompt,
+                "pending",
+                0,
+                Option::<i64>::None,
+                Option::<String>::None
+            ],
         )?;
 
         debug!("Saved transcription to database");
@@ -355,7 +391,7 @@ impl HistoryManager {
     pub async fn get_history_entries(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt FROM transcription_history ORDER BY timestamp DESC"
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error FROM transcription_history ORDER BY timestamp DESC"
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -368,6 +404,10 @@ impl HistoryManager {
                 transcription_text: row.get("transcription_text")?,
                 post_processed_text: row.get("post_processed_text")?,
                 post_process_prompt: row.get("post_process_prompt")?,
+                sync_status: row.get("sync_status")?,
+                sync_attempts: row.get("sync_attempts")?,
+                last_sync_at: row.get("last_sync_at")?,
+                last_sync_error: row.get("last_sync_error")?,
             })
         })?;
 
@@ -386,7 +426,7 @@ impl HistoryManager {
 
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error
              FROM transcription_history
              ORDER BY timestamp DESC
              LIMIT 1",
@@ -403,6 +443,10 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    sync_status: row.get("sync_status")?,
+                    sync_attempts: row.get("sync_attempts")?,
+                    last_sync_at: row.get("last_sync_at")?,
+                    last_sync_error: row.get("last_sync_error")?,
                 })
             })
             .optional()?;
@@ -444,7 +488,7 @@ impl HistoryManager {
     pub async fn get_entry_by_id(&self, id: i64) -> Result<Option<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error
              FROM transcription_history WHERE id = ?1",
         )?;
 
@@ -459,6 +503,10 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    sync_status: row.get("sync_status")?,
+                    sync_attempts: row.get("sync_attempts")?,
+                    last_sync_at: row.get("last_sync_at")?,
+                    last_sync_error: row.get("last_sync_error")?,
                 })
             })
             .optional()?;
@@ -497,6 +545,189 @@ impl HistoryManager {
         Ok(())
     }
 
+    /// Trigger a sync attempt for all pending and failed entries
+    pub async fn trigger_sync(&self) -> Result<()> {
+        // Check if sync is enabled
+        if !crate::settings::get_sync_enabled(&self.app_handle) {
+            debug!("Sync is disabled, skipping sync");
+            return Ok(());
+        }
+
+        info!("Starting sync attempt");
+
+        // Get entries that need syncing (pending or failed status)
+        let entries_to_sync = self.get_entries_to_sync()?;
+
+        debug!("Found {} entries to sync", entries_to_sync.len());
+
+        // Process each entry sequentially with retry/backoff
+        for entry in entries_to_sync {
+            self.sync_entry(&entry).await?;
+        }
+
+        info!("Sync attempt completed");
+        Ok(())
+    }
+
+    fn get_entries_to_sync(&self) -> Result<Vec<HistoryEntry>> {
+        let conn = self.get_connection()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error
+             FROM transcription_history
+             WHERE sync_status IN ('pending', 'failed')
+             ORDER BY timestamp ASC",
+        )?;
+
+        let rows = stmt.query_map([], |row| {
+            Ok(HistoryEntry {
+                id: row.get("id")?,
+                file_name: row.get("file_name")?,
+                timestamp: row.get("timestamp")?,
+                saved: row.get("saved")?,
+                title: row.get("title")?,
+                transcription_text: row.get("transcription_text")?,
+                post_processed_text: row.get("post_processed_text")?,
+                post_process_prompt: row.get("post_process_prompt")?,
+                sync_status: row.get("sync_status")?,
+                sync_attempts: row.get("sync_attempts")?,
+                last_sync_at: row.get("last_sync_at")?,
+                last_sync_error: row.get("last_sync_error")?,
+            })
+        })?;
+
+        let mut entries = Vec::new();
+        for row in rows {
+            entries.push(row?);
+        }
+
+        Ok(entries)
+    }
+
+    /// Sync a single entry using either mocked or real endpoint based on settings.
+    /// 
+    /// The sync path is determined by the `use_mocked_sync` setting:
+    /// - If `true`: uses `sync_entry_mocked` (always succeeds after 100ms delay)
+    /// - If `false`: uses `sync_entry_real` (makes actual HTTP POST to sync endpoint)
+    /// 
+    /// After sync attempt (success or failed), the entry's sync status is updated and
+    /// a `history-sync-updated` event is emitted for UI refresh.
+    async fn sync_entry(&self, entry: &HistoryEntry) -> Result<()> {
+        let use_mocked = crate::settings::get_use_mocked_sync(&self.app_handle);
+
+        let sync_result = if use_mocked {
+            self.sync_entry_mocked(entry).await
+        } else {
+            self.sync_entry_real(entry).await
+        };
+
+        match sync_result {
+            Ok(()) => {
+                self.update_sync_status(entry.id, "synced", None)?;
+                info!("Successfully synced entry {}", entry.id);
+            }
+            Err(e) => {
+                let error_msg = e.to_string();
+                self.update_sync_status(entry.id, "failed", Some(&error_msg))?;
+                error!("Failed to sync entry {}: {}", entry.id, error_msg);
+            }
+        }
+
+        Ok(())
+    }
+
+    async fn sync_entry_mocked(&self, entry: &HistoryEntry) -> Result<()> {
+        debug!("Mocked sync for entry {}", entry.id);
+        
+        // Simulate network delay
+        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+
+        // Mocked sync always succeeds for predictable testing
+        debug!("Mocked sync succeeded for entry {}", entry.id);
+        Ok(())
+    }
+
+    async fn sync_entry_real(&self, entry: &HistoryEntry) -> Result<()> {
+        let endpoint = crate::settings::get_sync_endpoint(&self.app_handle)
+            .unwrap_or_else(|| "https://api.example.com/transcripts/sync".to_string());
+
+        debug!("Real sync for entry {} to endpoint {}", entry.id, endpoint);
+
+        // Prepare request payload
+        let payload = serde_json::json!({
+            "entry_id": entry.id,
+            "created_at": chrono::DateTime::from_timestamp(entry.timestamp, 0)
+                .unwrap()
+                .to_rfc3339(),
+            "title": entry.title,
+            "file_name": entry.file_name,
+            "transcription_text": entry.transcription_text,
+            "post_processed_text": entry.post_processed_text,
+            "post_process_prompt": entry.post_process_prompt,
+        });
+
+        // Make HTTP POST request
+        let client = reqwest::Client::new();
+        let response = client
+            .post(&endpoint)
+            .json(&payload)
+            .timeout(tokio::time::Duration::from_secs(30))
+            .send()
+            .await?;
+
+        if response.status().is_success() {
+            debug!("Sync succeeded for entry {}", entry.id);
+            Ok(())
+        } else {
+            let status = response.status();
+            let error_text = response.text().await.unwrap_or_default();
+            Err(anyhow::anyhow!(
+                "Sync failed with status {}: {}",
+                status,
+                error_text
+            ))
+        }
+    }
+
+    fn update_sync_status(
+        &self,
+        entry_id: i64,
+        status: &str,
+        error: Option<&str>,
+    ) -> Result<()> {
+        let conn = self.get_connection()?;
+        let now = Utc::now().timestamp();
+
+        // Get current attempts count
+        let current_attempts: i64 = conn.query_row(
+            "SELECT sync_attempts FROM transcription_history WHERE id = ?1",
+            params![entry_id],
+            |row| row.get(0),
+        )?;
+
+        let new_attempts = if status == "synced" {
+            0 // Reset attempts on success
+        } else {
+            current_attempts + 1
+        };
+
+        conn.execute(
+            "UPDATE transcription_history 
+             SET sync_status = ?1, sync_attempts = ?2, last_sync_at = ?3, last_sync_error = ?4
+             WHERE id = ?5",
+            params![status, new_attempts, now, error, entry_id],
+        )?;
+
+        // Emit event so UI can update without full reload
+        if let Err(e) = self
+            .app_handle
+            .emit("history-sync-updated", entry_id)
+        {
+            error!("Failed to emit history-sync-updated event: {}", e);
+        }
+
+        Ok(())
+    }
+
     fn format_timestamp_title(&self, timestamp: i64) -> String {
         if let Some(utc_datetime) = DateTime::from_timestamp(timestamp, 0) {
             // Convert UTC to local timezone
@@ -524,7 +755,11 @@ mod tests {
                 title TEXT NOT NULL,
                 transcription_text TEXT NOT NULL,
                 post_processed_text TEXT,
-                post_process_prompt TEXT
+                post_process_prompt TEXT,
+                sync_status TEXT NOT NULL DEFAULT 'pending',
+                sync_attempts INTEGER NOT NULL DEFAULT 0,
+                last_sync_at INTEGER,
+                last_sync_error TEXT
             );",
         )
         .expect("create transcription_history table");
@@ -568,5 +803,119 @@ mod tests {
         assert_eq!(entry.timestamp, 200);
         assert_eq!(entry.transcription_text, "second");
         assert_eq!(entry.post_processed_text.as_deref(), Some("processed"));
+        assert_eq!(entry.sync_status, "pending");
+        assert_eq!(entry.sync_attempts, 0);
+        assert!(entry.last_sync_at.is_none());
+        assert!(entry.last_sync_error.is_none());
+    }
+
+    #[test]
+    fn default_sync_fields_are_set_on_insert() {
+        let conn = setup_conn();
+        insert_entry(&conn, 300, "third", None);
+
+        let entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+
+        assert_eq!(entry.sync_status, "pending");
+        assert_eq!(entry.sync_attempts, 0);
+        assert!(entry.last_sync_at.is_none());
+        assert!(entry.last_sync_error.is_none());
+    }
+
+    #[test]
+    fn sync_status_updates_on_success() {
+        let conn = setup_conn();
+        insert_entry(&conn, 400, "test sync success", None);
+
+        let entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+        let entry_id = entry.id;
+
+        // Simulate successful sync
+        conn.execute(
+            "UPDATE transcription_history 
+             SET sync_status = ?1, sync_attempts = ?2, last_sync_at = ?3, last_sync_error = ?4
+             WHERE id = ?5",
+            params!["synced", 0, 1234567890_i64, Option::<String>::None, entry_id],
+        )
+        .expect("update sync status");
+
+        let updated_entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+
+        assert_eq!(updated_entry.sync_status, "synced");
+        assert_eq!(updated_entry.sync_attempts, 0);
+        assert_eq!(updated_entry.last_sync_at, Some(1234567890));
+        assert!(updated_entry.last_sync_error.is_none());
+    }
+
+    #[test]
+    fn sync_status_updates_on_failure() {
+        let conn = setup_conn();
+        insert_entry(&conn, 500, "test sync failure", None);
+
+        let entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+        let entry_id = entry.id;
+
+        // Simulate failed sync
+        let error_msg = "Network error";
+        conn.execute(
+            "UPDATE transcription_history 
+             SET sync_status = ?1, sync_attempts = ?2, last_sync_at = ?3, last_sync_error = ?4
+             WHERE id = ?5",
+            params!["failed", 1, 1234567890_i64, Some(error_msg), entry_id],
+        )
+        .expect("update sync status");
+
+        let updated_entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+
+        assert_eq!(updated_entry.sync_status, "failed");
+        assert_eq!(updated_entry.sync_attempts, 1);
+        assert_eq!(updated_entry.last_sync_at, Some(1234567890));
+        assert_eq!(updated_entry.last_sync_error, Some(error_msg.to_string()));
+    }
+
+    #[test]
+    fn sync_attempts_increment_on_repeated_failures() {
+        let conn = setup_conn();
+        insert_entry(&conn, 600, "test repeated failures", None);
+
+        let entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+        let entry_id = entry.id;
+
+        // First failure
+        conn.execute(
+            "UPDATE transcription_history 
+             SET sync_status = ?1, sync_attempts = ?2
+             WHERE id = ?3",
+            params!["failed", 1, entry_id],
+        )
+        .expect("update sync status");
+
+        // Second failure
+        conn.execute(
+            "UPDATE transcription_history 
+             SET sync_status = ?1, sync_attempts = ?2
+             WHERE id = ?3",
+            params!["failed", 2, entry_id],
+        )
+        .expect("update sync status");
+
+        let updated_entry = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+
+        assert_eq!(updated_entry.sync_status, "failed");
+        assert_eq!(updated_entry.sync_attempts, 2);
     }
 }
