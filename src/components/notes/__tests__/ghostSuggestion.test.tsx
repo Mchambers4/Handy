@@ -1,5 +1,6 @@
 import { render, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import NotesEditor from "@/components/notes/NotesEditor";
 
 const getEditorContent = (container: HTMLElement) =>
@@ -9,41 +10,34 @@ const getGhostText = (container: HTMLElement) =>
   container.querySelector(".cm-ghost-text") as HTMLElement | null;
 
 describe("Ghost suggestions", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("accepts suggestion with Tab", async () => {
     const onChange = vi.fn();
     const provider = {
       getSuggestion: vi.fn().mockResolvedValue({ text: "at" }),
     };
 
+    const user = userEvent.setup();
+
     const { container } = render(
       <NotesEditor
-        value="th"
+        value=""
         onChange={onChange}
         suggestionDelayMs={0}
         suggestionProvider={provider}
       />,
     );
 
-    vi.runAllTimers();
+    await user.click(getEditorContent(container));
+    await user.type(getEditorContent(container), "th");
 
     await waitFor(() => {
       expect(getGhostText(container)).not.toBeNull();
     });
 
-    getEditorContent(container).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Tab", bubbles: true }),
-    );
+    await user.keyboard("{Tab}");
 
     await waitFor(() => {
-      expect(onChange).toHaveBeenCalledWith("that");
+      expect(onChange).toHaveBeenLastCalledWith("that");
     });
   });
 
@@ -53,24 +47,25 @@ describe("Ghost suggestions", () => {
       getSuggestion: vi.fn().mockResolvedValue({ text: "at" }),
     };
 
+    const user = userEvent.setup();
+
     const { container } = render(
       <NotesEditor
-        value="th"
+        value=""
         onChange={onChange}
         suggestionDelayMs={0}
         suggestionProvider={provider}
       />,
     );
 
-    vi.runAllTimers();
+    await user.click(getEditorContent(container));
+    await user.type(getEditorContent(container), "th");
 
     await waitFor(() => {
       expect(getGhostText(container)).not.toBeNull();
     });
 
-    getEditorContent(container).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-    );
+    await user.keyboard("{Escape}");
 
     await waitFor(() => {
       expect(getGhostText(container)).toBeNull();

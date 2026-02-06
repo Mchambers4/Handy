@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import NotesView from "@/components/notes/NotesView";
 import { commands } from "@/bindings";
 
@@ -25,10 +25,6 @@ vi.mock("@/bindings", () => ({
 }));
 
 describe("Notes autosave", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
   it("debounces saves by 400ms", async () => {
     const note = {
       id: "note-1",
@@ -49,15 +45,24 @@ describe("Notes autosave", () => {
 
     const editor = await screen.findByTestId("notes-editor");
 
+    vi.useFakeTimers();
+
     fireEvent.change(editor, { target: { value: "updated" } });
 
-    vi.advanceTimersByTime(399);
-    expect(commands.updateNote).not.toHaveBeenCalled();
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(399);
+      });
+      expect(commands.updateNote).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+        await vi.runAllTimersAsync();
+      });
 
-    await waitFor(() => {
       expect(commands.updateNote).toHaveBeenCalledTimes(1);
-    });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
