@@ -8,11 +8,11 @@
   },
   "sidebar": {
     "appName": "Blue Partner",
-    "general": "General",
+    "general": "Settings",
     "notes": "Notes",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
-    "history": "History",
+    "history": "Recordings",
     "debug": "Debug",
     "about": "About"
   },
@@ -115,7 +115,7 @@
   },
   "settings": {
     "general": {
-      "title": "General",
+      "title": "Settings",
       "shortcut": {
         "title": "Handy Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
@@ -310,10 +310,10 @@
       }
     },
     "history": {
-      "title": "History",
+      "title": "Recordings",
       "openFolder": "Open Recordings Folder",
-      "loading": "Loading history...",
-      "empty": "No transcriptions yet. Start recording to build your history!",
+      "loading": "Loading recordings...",
+      "empty": "No recordings yet. Start recording to build your list!",
       "copyToClipboard": "Copy transcription to clipboard",
       "save": "Save transcription",
       "unsave": "Remove from saved",

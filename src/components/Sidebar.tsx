@@ -1,18 +1,16 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Cog,
   FlaskConical,
-  History,
   Info,
   Sparkles,
   Mic,
+  Cog,
   FileText,
 } from "lucide-react";
 import { useSettings } from "../hooks/useSettings";
 import {
   GeneralSettings,
-  AdvancedSettings,
   HistorySettings,
   DebugSettings,
   AboutSettings,
@@ -38,22 +36,22 @@ interface SectionConfig {
 }
 
 export const SECTIONS_CONFIG = {
-  general: {
-    labelKey: "sidebar.general",
-    icon: Mic,
-    component: GeneralSettings,
-    enabled: () => true,
-  },
   notes: {
     labelKey: "sidebar.notes",
     icon: FileText,
     component: NotesView,
     enabled: () => true,
   },
-  advanced: {
-    labelKey: "sidebar.advanced",
+  history: {
+    labelKey: "sidebar.history",
+    icon: Mic,
+    component: HistorySettings,
+    enabled: () => true,
+  },
+  general: {
+    labelKey: "sidebar.general",
     icon: Cog,
-    component: AdvancedSettings,
+    component: GeneralSettings,
     enabled: () => true,
   },
   postprocessing: {
@@ -61,12 +59,6 @@ export const SECTIONS_CONFIG = {
     icon: Sparkles,
     component: PostProcessingSettings,
     enabled: (settings) => settings?.post_process_enabled ?? false,
-  },
-  history: {
-    labelKey: "sidebar.history",
-    icon: History,
-    component: HistorySettings,
-    enabled: () => true,
   },
   debug: {
     labelKey: "sidebar.debug",
