@@ -138,9 +138,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(notes_manager.clone());
 
-    // Schedule periodic sync for history entries
+    // Schedule periodic sync for history entries and notes
     {
         let history_manager_clone = history_manager.clone();
+        let notes_manager_clone = notes_manager.clone();
         let app_handle_clone = app_handle.clone();
         
         // Trigger initial sync on startup
@@ -149,7 +150,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
             
             if let Err(e) = history_manager_clone.trigger_sync().await {
-                log::error!("Initial sync failed: {}", e);
+                log::error!("Initial history sync failed: {}", e);
+            }
+            if let Err(e) = notes_manager_clone.trigger_sync().await {
+                log::error!("Initial notes sync failed: {}", e);
             }
             
             // Set up periodic sync every 5 minutes
@@ -162,7 +166,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 // Check if sync is enabled before triggering
                 if crate::settings::get_sync_enabled(&app_handle_clone) {
                     if let Err(e) = history_manager_clone.trigger_sync().await {
-                        log::error!("Periodic sync failed: {}", e);
+                        log::error!("Periodic history sync failed: {}", e);
+                    }
+                    if let Err(e) = notes_manager_clone.trigger_sync().await {
+                        log::error!("Periodic notes sync failed: {}", e);
                     }
                 }
             }
@@ -356,6 +363,7 @@ pub fn run() {
         commands::notes::get_note,
         commands::notes::update_note,
         commands::notes::delete_note,
+        commands::notes::retry_note_sync,
         helpers::clamshell::is_laptop,
     ]);
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { RefreshCcw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Note } from "@/lib/types";
 
@@ -9,6 +9,7 @@ interface NotesListProps {
   onSelect: (id: string) => void;
   onCreate: () => void;
   onDelete: (id: string) => void;
+  onRetrySync: (id: string) => void;
 }
 
 const NotesList = ({
@@ -17,6 +18,7 @@ const NotesList = ({
   onSelect,
   onCreate,
   onDelete,
+  onRetrySync,
 }: NotesListProps) => {
   const { t } = useTranslation();
   const [armedNoteId, setArmedNoteId] = useState<string | null>(null);
@@ -30,6 +32,19 @@ const NotesList = ({
 
     const firstLine = note.body.trim().split("\n")[0];
     return firstLine.length > 0 ? firstLine : t("notes.untitled");
+  };
+
+  const getSyncStatusClass = (status: string) => {
+    switch (status) {
+      case "synced":
+        return "bg-emerald-500";
+      case "failed":
+        return "bg-red-500";
+      case "pending":
+        return "bg-amber-400";
+      default:
+        return "bg-mid-gray/40";
+    }
   };
 
   const handleDeleteClick = (noteId: string) => {
@@ -71,6 +86,7 @@ const NotesList = ({
         {notes.map((note) => {
           const isActive = note.id === activeNoteId;
           const isArmed = note.id === armedNoteId;
+          const isFailed = note.sync_status === "failed";
           return (
             <div
               key={note.id}
@@ -79,20 +95,43 @@ const NotesList = ({
               }`}
               onClick={() => onSelect(note.id)}
             >
-              <span className="truncate font-medium">{getNoteTitle(note)}</span>
-              <button
-                type="button"
-                className={`rounded p-1 transition ${
-                  isArmed ? "text-text" : "text-mid-gray hover:text-text"
-                }`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleDeleteClick(note.id);
-                }}
-                aria-label={t("notes.delete")}
-              >
-                <Trash2 size={14} />
-              </button>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  className={`h-2 w-2 rounded-full ${getSyncStatusClass(note.sync_status)}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate font-medium">
+                  {getNoteTitle(note)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                {isFailed && (
+                  <button
+                    type="button"
+                    className="rounded p-1 text-mid-gray transition hover:text-text"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onRetrySync(note.id);
+                    }}
+                    aria-label={t("common.reset")}
+                  >
+                    <RefreshCcw size={14} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`rounded p-1 transition ${
+                    isArmed ? "text-text" : "text-mid-gray hover:text-text"
+                  }`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleDeleteClick(note.id);
+                  }}
+                  aria-label={t("notes.delete")}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             </div>
           );
         })}

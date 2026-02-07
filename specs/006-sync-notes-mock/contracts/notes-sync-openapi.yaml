@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: Handy Notes Sync API (Mock)
+  version: 0.1.0
+servers:
+  - url: https://api.example.com
+paths:
+  /notes/sync:
+    post:
+      summary: Sync a note to the mock server
+      operationId: syncNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteSyncRequest"
+      responses:
+        "200":
+          description: Sync accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteSyncResponse"
+        "400":
+          description: Invalid request
+        "500":
+          description: Server error
+components:
+  schemas:
+    NoteSyncRequest:
+      type: object
+      required:
+        - note_id
+        - created_at
+        - updated_at
+        - body
+      properties:
+        note_id:
+          type: string
+        title:
+          type: string
+          nullable: true
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    NoteSyncResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        received_at:
+          type: string
+          format: date-time

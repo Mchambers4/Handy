@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { commands } from "@/bindings";
 import type { Note, SaveState } from "@/lib/types";
 
@@ -19,6 +20,7 @@ interface NotesStore {
     title?: string | null,
   ) => Promise<Note | null>;
   deleteNote: (id: string) => Promise<void>;
+  retryNoteSync: (id: string) => Promise<void>;
 
   setNotes: (notes: Note[]) => void;
   setActiveNote: (note: Note | null) => void;
@@ -34,6 +36,8 @@ const defaultSaveState: SaveState = {
 
 const getActiveNote = (notes: Note[], activeNoteId: string | null) =>
   notes.find((note) => note.id === activeNoteId) ?? null;
+
+let notesSyncUnlisten: UnlistenFn | null = null;
 
 export const useNotesStore = create<NotesStore>((set, get) => ({
   notes: [],
@@ -57,6 +61,13 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
   initialize: async () => {
     set({ isLoading: true });
     await get().loadNotes();
+
+    if (!notesSyncUnlisten) {
+      notesSyncUnlisten = await listen<string>("notes-sync-updated", () => {
+        void get().loadNotes();
+      });
+    }
+
     set({ isLoading: false });
   },
 
@@ -142,5 +153,14 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
       return;
     }
     console.error("Failed to delete note:", result.error);
+  },
+
+  retryNoteSync: async (id) => {
+    const result = await commands.retryNoteSync(id);
+    if (result.status === "ok") {
+      await get().loadNotes();
+      return;
+    }
+    console.error("Failed to retry note sync:", result.error);
   },
 }));

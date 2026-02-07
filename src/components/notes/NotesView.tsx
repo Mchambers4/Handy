@@ -17,6 +17,7 @@ const NotesView = () => {
     selectNote,
     deleteNote,
     updateNote,
+    retryNoteSync,
     saveState,
     setSaveState,
   } = useNotes();
@@ -142,6 +143,7 @@ const NotesView = () => {
           onCreate={handleCreate}
           onSelect={handleSelect}
           onDelete={deleteNote}
+          onRetrySync={retryNoteSync}
         />
         <div className="flex flex-1 flex-col items-center justify-center gap-4">
           <p className="text-lg font-semibold">{t("notes.empty")}</p>
@@ -165,6 +167,7 @@ const NotesView = () => {
         onCreate={handleCreate}
         onSelect={handleSelect}
         onDelete={deleteNote}
+        onRetrySync={retryNoteSync}
       />
       <div className="flex flex-1 flex-col">
         <div className="flex items-center justify-between px-6 py-3 text-xs uppercase tracking-[0.2em] text-mid-gray">

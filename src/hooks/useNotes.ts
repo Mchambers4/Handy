@@ -14,6 +14,7 @@ export const useNotes = () => {
   const selectNote = useNotesStore((state) => state.selectNote);
   const updateNote = useNotesStore((state) => state.updateNote);
   const deleteNote = useNotesStore((state) => state.deleteNote);
+  const retryNoteSync = useNotesStore((state) => state.retryNoteSync);
 
   useEffect(() => {
     void initialize();
@@ -30,5 +31,6 @@ export const useNotes = () => {
     selectNote,
     updateNote,
     deleteNote,
+    retryNoteSync,
   };
 };

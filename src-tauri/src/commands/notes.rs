@@ -76,3 +76,16 @@ pub async fn delete_note(
         Err("Note not found".to_string())
     }
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn retry_note_sync(
+    _app: AppHandle,
+    notes_manager: State<'_, Arc<NotesManager>>,
+    id: String,
+) -> Result<(), String> {
+    notes_manager
+        .retry_sync(id)
+        .await
+        .map_err(|e| e.to_string())
+}
