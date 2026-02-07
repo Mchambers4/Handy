@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import NotesEditor from "@/components/notes/NotesEditor";
 import NotesList from "@/components/notes/NotesList";
 import { useNotes } from "@/hooks/useNotes";
+import { useTranscriptTypeaheadProvider } from "@/hooks/useTranscriptTypeaheadProvider";
 import type { Note } from "@/lib/types";
 
 const AUTOSAVE_DEBOUNCE_MS = 400;
@@ -21,6 +22,8 @@ const NotesView = () => {
     saveState,
     setSaveState,
   } = useNotes();
+  const { provider: suggestionProvider, transcriptCount, transcriptEntries } =
+    useTranscriptTypeaheadProvider();
   const [draftBody, setDraftBody] = useState("");
 
   const saveTimeoutRef = useRef<number | null>(null);
@@ -172,6 +175,20 @@ const NotesView = () => {
       <div className="flex flex-1 flex-col">
         <div className="flex items-center justify-between px-6 py-3 text-xs uppercase tracking-[0.2em] text-mid-gray">
           <span>{t("notes.localNotes")}</span>
+          {import.meta.env.DEV ? (
+            <button
+              type="button"
+              className="normal-case tracking-normal text-[10px] text-mid-gray/80 transition hover:text-text"
+              title="Copy typeahead index"
+              onClick={() => {
+                void navigator.clipboard.writeText(
+                  JSON.stringify(transcriptEntries, null, 2),
+                );
+              }}
+            >
+              Typeahead index: {transcriptCount}
+            </button>
+          ) : null}
         </div>
         <div className="flex-1">
           <NotesEditor
@@ -179,6 +196,7 @@ const NotesView = () => {
             onChange={scheduleSave}
             onBlur={handleBlur}
             className="h-full"
+            suggestionProvider={suggestionProvider}
           />
         </div>
       </div>

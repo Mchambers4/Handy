@@ -24,6 +24,17 @@ vi.mock("@/bindings", () => ({
   },
 }));
 
+vi.mock("@/hooks/useTranscriptTypeaheadProvider", () => ({
+  useTranscriptTypeaheadProvider: () => ({
+    provider: {
+      getSuggestion: vi.fn().mockResolvedValue({ text: "", requestId: 0 }),
+      setTranscripts: vi.fn(),
+    },
+    transcriptCount: 0,
+    transcriptEntries: [],
+  }),
+}));
+
 describe("Notes autosave", () => {
   it("debounces saves by 400ms", async () => {
     const note = {

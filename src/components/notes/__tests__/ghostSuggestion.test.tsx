@@ -13,7 +13,7 @@ describe("Ghost suggestions", () => {
   it("accepts suggestion with Tab", async () => {
     const onChange = vi.fn();
     const provider = {
-      getSuggestion: vi.fn().mockResolvedValue({ text: "at" }),
+      getSuggestion: vi.fn().mockResolvedValue({ text: "at", requestId: 1 }),
     };
 
     const user = userEvent.setup();
@@ -44,7 +44,7 @@ describe("Ghost suggestions", () => {
   it("dismisses suggestion with Escape", async () => {
     const onChange = vi.fn();
     const provider = {
-      getSuggestion: vi.fn().mockResolvedValue({ text: "at" }),
+      getSuggestion: vi.fn().mockResolvedValue({ text: "at", requestId: 1 }),
     };
 
     const user = userEvent.setup();

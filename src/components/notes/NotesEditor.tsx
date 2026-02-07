@@ -14,15 +14,9 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import {
-  createMockSuggestionProvider,
-  type SuggestionContext,
-} from "@/lib/suggestions/mockSuggestionProvider";
+import { createMockSuggestionProvider } from "@/lib/suggestions/mockSuggestionProvider";
+import type { SuggestionProvider } from "@/lib/suggestions/types";
 import { notesTheme } from "./notesTheme";
-
-interface SuggestionProvider {
-  getSuggestion: (context: SuggestionContext) => Promise<{ text: string }>;
-}
 
 interface NotesEditorProps {
   value: string;
@@ -175,6 +169,7 @@ const NotesEditor = ({
 
       const text = view.state.doc.toString();
       const cursorOffset = selection.to;
+
       if (!isSuggestionEligible(text, cursorOffset)) {
         clearSuggestion(view);
         return;

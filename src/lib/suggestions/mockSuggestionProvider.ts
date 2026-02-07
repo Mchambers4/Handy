@@ -1,13 +1,4 @@
-export interface SuggestionContext {
-  text: string;
-  cursorOffset: number;
-  requestId: number;
-}
-
-export interface SuggestionResult {
-  text: string;
-  requestId: number;
-}
+import type { SuggestionContext, SuggestionResult } from "./types";
 
 const DICTIONARY: Record<string, string> = {
   th: "at",
