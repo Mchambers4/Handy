@@ -40,7 +40,7 @@
    - Verify entries transition to "synced" status quickly (~100ms per entry)
    - Check logs for "Mocked sync" debug messages
 3. With `use_mocked_sync = false` and `sync_endpoint` configured:
-   - Trigger a sync attempt  
+   - Trigger a sync attempt
    - Verify entries attempt to POST to the real endpoint
    - Check logs for "Real sync" debug messages with endpoint URL
 4. Verify the UI behavior is identical regardless of sync mode (no UI changes based on mode).
@@ -57,14 +57,16 @@
 **Build Status**: ✓ Compiles successfully with no errors
 
 **Test Results**: ✓ All 6 history manager tests pass
+
 - `get_latest_entry_returns_none_when_empty` - PASS
-- `get_latest_entry_returns_newest_entry` - PASS  
+- `get_latest_entry_returns_newest_entry` - PASS
 - `default_sync_fields_are_set_on_insert` - PASS
 - `sync_status_updates_on_success` - PASS
 - `sync_status_updates_on_failure` - PASS
 - `sync_attempts_increment_on_repeated_failures` - PASS
 
 **Implementation Summary**:
+
 - ✓ SQLite migrations add sync columns (sync_status, sync_attempts, last_sync_at, last_sync_error)
 - ✓ Settings support sync configuration (sync_enabled, sync_endpoint, use_mocked_sync)
 - ✓ `trigger_sync_now` command implemented and wired to frontend
@@ -76,6 +78,7 @@
 - ✓ Structured logging for sync operations (info/debug/error levels)
 
 **Known Limitations**:
+
 - TypeScript bindings not auto-generated in this session (requires full `bun run tauri dev` or `bun run tauri build`)
 - Manual validation of UI rendering pending actual app run
 - Real endpoint sync requires external service configuration
@@ -85,11 +88,13 @@
 **Date**: 2026-02-06
 
 ### Compilation Status
+
 - ✅ All Rust code compiles successfully
 - ✅ All unit tests pass (6/6 tests in managers::history::tests)
 - ⚠️ TypeScript bindings will be regenerated on next dev run
 
 ### Tests Executed
+
 1. `default_sync_fields_are_set_on_insert` - ✅ PASS
 2. `get_latest_entry_returns_none_when_empty` - ✅ PASS
 3. `get_latest_entry_returns_newest_entry` - ✅ PASS
@@ -100,39 +105,46 @@
 ### Implementation Completeness
 
 **Phase 2 (Foundation)**: ✅ Complete
+
 - SQLite migrations added for sync columns
 - HistoryEntry struct extended with sync_status, sync_attempts, last_sync_at, last_sync_error
 - Settings support added (sync_enabled, sync_endpoint, use_mocked_sync)
 - Command wiring for trigger_sync_now implemented
 
 **Phase 3 (User Story 1)**: ✅ Complete
+
 - UI renders sync status dots (gray/pending, green/synced, red/failed)
 - Tooltips show sync status text
 - Visual indicators work without requiring restart
 
 **Phase 4 (User Story 2)**: ✅ Complete
+
 - Auto-sync triggers on app startup (after 5 second delay)
 - Periodic sync runs every 5 minutes
 - Events emitted for UI updates (history-sync-updated)
 - Frontend listens and updates without full page reload
 
 **Phase 5 (User Story 3)**: ✅ Complete
+
 - Mocked sync handler (always succeeds, 100ms delay)
 - Real endpoint sync handler (HTTP POST with timeout)
 - Settings-based path selection (use_mocked_sync flag)
 - No UI changes between modes
 
 **Phase 6 (Polish)**: ✅ Complete
+
 - Structured logging for all sync operations
 - Error logging with context (entry ID, error messages)
 - Debug logs for sync paths and progress
 
 ### Known Limitations
+
 - TypeScript bindings not yet regenerated (will auto-generate on `bun run tauri dev`)
 - Real endpoint testing requires configured sync_endpoint setting
 - Auto-sync interval is hardcoded at 5 minutes (could be made configurable)
 
 ### Next Steps for Manual Testing
+
 1. Run `bun run tauri dev` to regenerate TypeScript bindings
 2. Create some history entries
 3. Open Settings > History to verify status dots render

@@ -1,10 +1,10 @@
 use crate::local_llm::{
-    run_final_prompt_server,
-    run_question_prompt_server,
-    LocalLlmHelloSettings,
+    run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings,
 };
 use crate::managers::audio::AudioRecordingManager;
-use crate::managers::qa::{QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary, QAManager};
+use crate::managers::qa::{
+    QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary,
+};
 use crate::settings::get_settings;
 use crate::shortcut::handle_shortcut_event;
 use serde::{Deserialize, Serialize};

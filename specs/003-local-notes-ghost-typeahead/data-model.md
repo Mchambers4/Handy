@@ -44,7 +44,7 @@ Represents the autosave status of the active note.
 
 ## Relationships
 
-- Note 1..* Suggestion: a suggestion is always tied to a single note and cursor position.
+- Note 1..\* Suggestion: a suggestion is always tied to a single note and cursor position.
 - Note 1..1 SaveState: a note has one active save status at a time.
 
 ## State Transitions

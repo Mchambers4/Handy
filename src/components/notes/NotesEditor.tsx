@@ -44,7 +44,10 @@ class GhostTextWidget extends WidgetType {
   }
 }
 
-const setSuggestionEffect = StateEffect.define<{ from: number; text: string }>();
+const setSuggestionEffect = StateEffect.define<{
+  from: number;
+  text: string;
+}>();
 const clearSuggestionEffect = StateEffect.define<null>();
 
 const suggestionField = StateField.define<DecorationSet>({

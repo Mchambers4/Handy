@@ -39,8 +39,11 @@ const NotesView = () => {
     setSaveState,
     isLoading,
   } = useNotes();
-  const { provider: suggestionProvider, transcriptCount, transcriptEntries } =
-    useTranscriptTypeaheadProvider();
+  const {
+    provider: suggestionProvider,
+    transcriptCount,
+    transcriptEntries,
+  } = useTranscriptTypeaheadProvider();
   const [draftBody, setDraftBody] = useState("");
 
   const saveTimeoutRef = useRef<number | null>(null);
@@ -72,9 +75,7 @@ const NotesView = () => {
     }
 
     const nextBody = buildTypeaheadBuffer(transcriptEntries);
-    const matches = notes.filter(
-      (note) => note.title === TYPEAHEAD_NOTE_TITLE,
-    );
+    const matches = notes.filter((note) => note.title === TYPEAHEAD_NOTE_TITLE);
 
     if (matches.length > 0) {
       const sorted = [...matches].sort(
@@ -227,14 +228,14 @@ const NotesView = () => {
             <button
               type="button"
               className="normal-case tracking-normal text-[10px] text-mid-gray/80 transition hover:text-text"
-              title="Copy typeahead index"
+              title={t("notes.typeaheadCopyTitle")}
               onClick={() => {
                 void navigator.clipboard.writeText(
                   JSON.stringify(transcriptEntries, null, 2),
                 );
               }}
             >
-              Typeahead index: {transcriptCount}
+              {t("notes.typeaheadIndex", { count: transcriptCount })}
             </button>
           ) : null}
         </div>

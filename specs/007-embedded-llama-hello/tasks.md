@@ -20,7 +20,7 @@
 - [x] T002 Add cmake build integration for llama.cpp in src-tauri/build.rs and build-dependencies in src-tauri/Cargo.toml
 - [x] T003 [P] Create local LLM module scaffolding in src-tauri/src/local_llm/mod.rs with public interface stubs
 - [x] T004 [P] Add hello-world settings defaults and fields in src-tauri/src/settings.rs and src-tauri/resources/default_settings.json
-- [x] T005 [P] Add hello-world settings wiring in src/bindings.ts and src/stores/settingsStore.ts for local_llm_hello_* fields
+- [x] T005 [P] Add hello-world settings wiring in src/bindings.ts and src/stores/settingsStore.ts for local*llm_hello*\* fields
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 

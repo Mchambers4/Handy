@@ -32,7 +32,9 @@ const computeSuggestion = (text: string, cursorOffset: number) => {
 };
 
 export const createMockSuggestionProvider = () => ({
-  getSuggestion: async (context: SuggestionContext): Promise<SuggestionResult> => {
+  getSuggestion: async (
+    context: SuggestionContext,
+  ): Promise<SuggestionResult> => {
     const suggestion = computeSuggestion(context.text, context.cursorOffset);
     return {
       text: suggestion,

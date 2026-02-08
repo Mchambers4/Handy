@@ -34,9 +34,7 @@ static MIGRATIONS: &[M] = &[
     M::up(
         "ALTER TABLE transcription_history ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'pending';",
     ),
-    M::up(
-        "ALTER TABLE transcription_history ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0;",
-    ),
+    M::up("ALTER TABLE transcription_history ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN last_sync_at INTEGER;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN last_sync_error TEXT;"),
     M::up(
@@ -595,10 +593,7 @@ impl HistoryManager {
                 "DELETE FROM qa_entries WHERE thread_id = ?1",
                 params![thread_id],
             )?;
-            conn.execute(
-                "DELETE FROM qa_threads WHERE id = ?1",
-                params![thread_id],
-            )?;
+            conn.execute("DELETE FROM qa_threads WHERE id = ?1", params![thread_id])?;
         }
 
         // Get the entry to find the file name
@@ -696,11 +691,11 @@ impl HistoryManager {
     }
 
     /// Sync a single entry using either mocked or real endpoint based on settings.
-    /// 
+    ///
     /// The sync path is determined by the `use_mocked_sync` setting:
     /// - If `true`: uses `sync_entry_mocked` (always succeeds after 100ms delay)
     /// - If `false`: uses `sync_entry_real` (makes actual HTTP POST to sync endpoint)
-    /// 
+    ///
     /// After sync attempt (success or failed), the entry's sync status is updated and
     /// a `history-sync-updated` event is emitted for UI refresh.
     async fn sync_entry(&self, entry: &HistoryEntry) -> Result<()> {
@@ -729,7 +724,7 @@ impl HistoryManager {
 
     async fn sync_entry_mocked(&self, entry: &HistoryEntry) -> Result<()> {
         debug!("Mocked sync for entry {}", entry.id);
-        
+
         // Simulate network delay
         tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
 
@@ -780,12 +775,7 @@ impl HistoryManager {
         }
     }
 
-    fn update_sync_status(
-        &self,
-        entry_id: i64,
-        status: &str,
-        error: Option<&str>,
-    ) -> Result<()> {
+    fn update_sync_status(&self, entry_id: i64, status: &str, error: Option<&str>) -> Result<()> {
         let conn = self.get_connection()?;
         let now = Utc::now().timestamp();
 
@@ -810,10 +800,7 @@ impl HistoryManager {
         )?;
 
         // Emit event so UI can update without full reload
-        if let Err(e) = self
-            .app_handle
-            .emit("history-sync-updated", entry_id)
-        {
+        if let Err(e) = self.app_handle.emit("history-sync-updated", entry_id) {
             error!("Failed to emit history-sync-updated event: {}", e);
         }
 
@@ -942,7 +929,13 @@ mod tests {
             "UPDATE transcription_history 
              SET sync_status = ?1, sync_attempts = ?2, last_sync_at = ?3, last_sync_error = ?4
              WHERE id = ?5",
-            params!["synced", 0, 1234567890_i64, Option::<String>::None, entry_id],
+            params![
+                "synced",
+                0,
+                1234567890_i64,
+                Option::<String>::None,
+                entry_id
+            ],
         )
         .expect("update sync status");
 

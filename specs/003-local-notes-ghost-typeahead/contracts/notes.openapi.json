@@ -45,9 +45,7 @@
     "/notes/{id}": {
       "get": {
         "summary": "Get note by id",
-        "parameters": [
-          { "$ref": "#/components/parameters/NoteId" }
-        ],
+        "parameters": [{ "$ref": "#/components/parameters/NoteId" }],
         "responses": {
           "200": {
             "description": "Note found",
@@ -69,9 +67,7 @@
       },
       "patch": {
         "summary": "Update note",
-        "parameters": [
-          { "$ref": "#/components/parameters/NoteId" }
-        ],
+        "parameters": [{ "$ref": "#/components/parameters/NoteId" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -101,9 +97,7 @@
       },
       "delete": {
         "summary": "Soft delete note",
-        "parameters": [
-          { "$ref": "#/components/parameters/NoteId" }
-        ],
+        "parameters": [{ "$ref": "#/components/parameters/NoteId" }],
         "responses": {
           "204": {
             "description": "Note deleted"

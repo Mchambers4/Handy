@@ -56,8 +56,8 @@ pub async fn run_llama_server_completion(
     settings: &LocalLlmHelloSettings,
 ) -> Result<LlamaServerCompletion, String> {
     let _permit = acquire_llm_inference_permit().await;
-    let server_url = std::env::var("HANDY_LLM_SERVER_URL")
-        .unwrap_or_else(|_| DEFAULT_SERVER_URL.to_string());
+    let server_url =
+        std::env::var("HANDY_LLM_SERVER_URL").unwrap_or_else(|_| DEFAULT_SERVER_URL.to_string());
     let http_client = Client::new();
 
     let mut server_process =
@@ -194,7 +194,9 @@ async fn check_server_ready(http_client: &Client, base_url: &str) -> bool {
         .timeout(Duration::from_millis(500))
         .send()
         .await;
-    response.map(|resp| resp.status().is_success()).unwrap_or(false)
+    response
+        .map(|resp| resp.status().is_success())
+        .unwrap_or(false)
 }
 
 fn resolve_llama_server_binary(app: &AppHandle) -> Result<PathBuf, String> {
@@ -240,11 +242,7 @@ fn resolve_llama_server_binary(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn server_port(server_url: &str) -> String {
-    server_url
-        .rsplit(':')
-        .next()
-        .unwrap_or("4891")
-        .to_string()
+    server_url.rsplit(':').next().unwrap_or("4891").to_string()
 }
 
 async fn stop_server(server_process: &mut Option<Child>) -> Result<(), String> {

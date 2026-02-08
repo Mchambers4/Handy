@@ -1,4 +1,5 @@
-use super::{run_question_prompt, LocalLlmHelloSettings, LocalLlmRunner};
+use super::qa::run_question_prompt;
+use super::{LocalLlmHelloSettings, LocalLlmRunner};
 use crate::managers::qa::QaEntry;
 
 #[test]

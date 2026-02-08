@@ -20,12 +20,12 @@
 
 **Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
 
-- [X] T003 Add SQLite migration columns for sync fields in src-tauri/src/managers/history.rs
-- [X] T004 Update HistoryEntry mapping and queries to include sync fields in src-tauri/src/managers/history.rs
-- [X] T005 [P] Add sync settings fields and defaults in src-tauri/src/settings.rs and src-tauri/resources/default_settings.json
-- [X] T006 [P] Extend bindings and types for sync fields and trigger_sync_now in src/bindings.ts
-- [X] T007 Add trigger_sync_now command wiring in src-tauri/src/commands/history.rs and src-tauri/src/lib.rs
-- [X] T008 [P] Add migration default tests for sync columns in src-tauri/src/managers/history.rs
+- [x] T003 Add SQLite migration columns for sync fields in src-tauri/src/managers/history.rs
+- [x] T004 Update HistoryEntry mapping and queries to include sync fields in src-tauri/src/managers/history.rs
+- [x] T005 [P] Add sync settings fields and defaults in src-tauri/src/settings.rs and src-tauri/resources/default_settings.json
+- [x] T006 [P] Extend bindings and types for sync fields and trigger_sync_now in src/bindings.ts
+- [x] T007 Add trigger_sync_now command wiring in src-tauri/src/commands/history.rs and src-tauri/src/lib.rs
+- [x] T008 [P] Add migration default tests for sync columns in src-tauri/src/managers/history.rs
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
 
@@ -39,11 +39,11 @@
 
 ### Tests for User Story 1
 
-- [X] T009 [P] [US1] Add UI rendering test notes in specs/002-history-sync-status/quickstart.md
+- [x] T009 [P] [US1] Add UI rendering test notes in specs/002-history-sync-status/quickstart.md
 
 ### Implementation for User Story 1
 
-- [X] T010 [US1] Render sync status dot based on entry.sync_status in src/components/settings/history/HistorySettings.tsx
+- [x] T010 [US1] Render sync status dot based on entry.sync_status in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: User Story 1 is independently functional
 
@@ -57,14 +57,14 @@
 
 ### Tests for User Story 2
 
-- [X] T011 [P] [US2] Add unit test for sync status updates (success/failure) in src-tauri/src/managers/history.rs
+- [x] T011 [P] [US2] Add unit test for sync status updates (success/failure) in src-tauri/src/managers/history.rs
 
 ### Implementation for User Story 2
 
-- [X] T012 [US2] Implement sync scan and sequential processing with retry/backoff in src-tauri/src/managers/history.rs
-- [X] T013 [US2] Emit history-sync-updated events and update sync fields in src-tauri/src/managers/history.rs
-- [X] T014 [US2] Schedule auto-sync on app start/interval and call from trigger_sync_now in src-tauri/src/lib.rs and src-tauri/src/commands/history.rs
-- [X] T015 [US2] Listen for history-sync-updated and update History state without full reload in src/components/settings/history/HistorySettings.tsx
+- [x] T012 [US2] Implement sync scan and sequential processing with retry/backoff in src-tauri/src/managers/history.rs
+- [x] T013 [US2] Emit history-sync-updated events and update sync fields in src-tauri/src/managers/history.rs
+- [x] T014 [US2] Schedule auto-sync on app start/interval and call from trigger_sync_now in src-tauri/src/lib.rs and src-tauri/src/commands/history.rs
+- [x] T015 [US2] Listen for history-sync-updated and update History state without full reload in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: User Stories 1 and 2 are independently functional
 
@@ -78,12 +78,12 @@
 
 ### Tests for User Story 3
 
-- [X] T016 [P] [US3] Add unit test for mocked vs real sync path selection in src-tauri/src/managers/history.rs
+- [x] T016 [P] [US3] Add unit test for mocked vs real sync path selection in src-tauri/src/managers/history.rs
 
 ### Implementation for User Story 3
 
-- [X] T017 [US3] Implement mocked sync handler in src-tauri/src/managers/history.rs
-- [X] T018 [US3] Implement real endpoint POST and response handling in src-tauri/src/managers/history.rs
+- [x] T017 [US3] Implement mocked sync handler in src-tauri/src/managers/history.rs
+- [x] T018 [US3] Implement real endpoint POST and response handling in src-tauri/src/managers/history.rs
 
 **Checkpoint**: All user stories independently functional
 
@@ -93,8 +93,8 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [X] T019 [P] Add structured sync logging for success/failure paths in src-tauri/src/managers/history.rs
-- [X] T020 Run quickstart validation and note outcomes in specs/002-history-sync-status/quickstart.md
+- [x] T019 [P] Add structured sync logging for success/failure paths in src-tauri/src/managers/history.rs
+- [x] T020 Run quickstart validation and note outcomes in specs/002-history-sync-status/quickstart.md
 
 ---
 

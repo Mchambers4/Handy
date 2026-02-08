@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
@@ -41,8 +47,8 @@ export const HistorySettings: React.FC = () => {
 
   const nextQuestionEntry = useMemo(
     () =>
-      historyEntries.find(
-        (entry) => Boolean(entry.qa_current_question && entry.qa_thread_id),
+      historyEntries.find((entry) =>
+        Boolean(entry.qa_current_question && entry.qa_thread_id),
       ) ?? null,
     [historyEntries],
   );
@@ -228,20 +234,20 @@ export const HistorySettings: React.FC = () => {
         {nextQuestionEntry ? (
           <div className="rounded-xl border border-mid-gray/30 bg-background p-5 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              NEXT QUESTION
+              {t("settings.history.nextQuestionLabel")}
             </div>
             <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
               {nextQuestionEntry.qa_current_question}
             </div>
             <div className="mt-4">
               <Button onClick={handleAnswerNextQuestion}>
-                {isHeroRecording ? t("inbox.recording") : "Answer Question"}
+                {isHeroRecording
+                  ? t("inbox.recording")
+                  : t("settings.history.answerQuestion")}
               </Button>
             </div>
             {heroRecordError ? (
-              <div className="pt-3 text-xs text-red-300">
-                {heroRecordError}
-              </div>
+              <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
             ) : null}
           </div>
         ) : null}
@@ -311,7 +317,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       setIsDeleteArmed(false);
     } catch (error) {
       console.error("Failed to delete entry:", error);
-      alert("Failed to delete entry. Please try again.");
+      alert(t("settings.history.deleteError"));
     }
   };
 
@@ -361,16 +367,18 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     switch (entry.qa_status) {
       case "error":
         return entry.qa_last_error
-          ? `AI error: ${entry.qa_last_error}`
-          : "AI error";
+          ? t("settings.history.aiStatus.errorDetail", {
+              error: entry.qa_last_error,
+            })
+          : t("settings.history.aiStatus.error");
       case "draft_ready":
       case "needs_answer":
       case "ready_for_final":
-        return "AI ready";
+        return t("settings.history.aiStatus.ready");
       case "captured":
-        return "AI thinking";
+        return t("settings.history.aiStatus.thinking");
       default:
-        return "AI idle";
+        return t("settings.history.aiStatus.idle");
     }
   };
 
@@ -426,16 +434,18 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     if (qaItems.length > 0) {
       const qaText = qaItems
         .map((item) => {
-          const answer = item.answer && item.answer.length > 0 ? item.answer : "--";
+          const answer =
+            item.answer && item.answer.length > 0 ? item.answer : "--";
           return `Q: ${item.question}\nA: ${answer}`;
         })
         .join("\n\n");
       sections.push(`FOLLOW-UP Q&A\n${qaText}`);
     }
     if (entry.draft_narrative !== null) {
-      const narrativeText = entry.draft_narrative.trim().length > 0
-        ? entry.draft_narrative.trim()
-        : "--";
+      const narrativeText =
+        entry.draft_narrative.trim().length > 0
+          ? entry.draft_narrative.trim()
+          : "--";
       sections.push(`DRAFT NARRATIVE\n${narrativeText}`);
     }
 
@@ -492,7 +502,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       <div className="space-y-5">
         <section className="space-y-2">
           <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-            TRANSCRIPT
+            {t("settings.history.transcriptLabel")}
           </div>
           <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
             {transcriptText.length > 0 ? transcriptText : "--"}
@@ -502,7 +512,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         {qaItems.length > 0 ? (
           <section className="space-y-3 border-t border-mid-gray/20 pt-4">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              FOLLOW-UP Q&A
+              {t("settings.history.followUpLabel")}
             </div>
             <div className="space-y-3">
               {qaItems.map((item, index) => (
@@ -511,10 +521,15 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                   className="rounded-md border border-mid-gray/20 bg-mid-gray/5 p-3 space-y-1"
                 >
                   <div className="text-sm text-text/90">
-                    <span className="text-mid-gray">Q:</span> {item.question}
+                    <span className="text-mid-gray">
+                      {t("settings.history.questionPrefix")}
+                    </span>{" "}
+                    {item.question}
                   </div>
                   <div className="text-sm text-text/80">
-                    <span className="text-mid-gray">A:</span>{" "}
+                    <span className="text-mid-gray">
+                      {t("settings.history.answerPrefix")}
+                    </span>{" "}
                     {item.answer && item.answer.length > 0 ? item.answer : "--"}
                   </div>
                 </div>
@@ -532,14 +547,22 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           <section className="space-y-3 border-t border-mid-gray/20 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                DRAFT NARRATIVE
+                {t("settings.history.draftNarrativeLabel")}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={handleCopyNarrative}>
-                  Copy Narrative
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleCopyNarrative}
+                >
+                  {t("settings.history.copyNarrative")}
                 </Button>
-                <Button size="sm" variant="secondary" onClick={handleCopyFullReport}>
-                  Copy Full Report
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleCopyFullReport}
+                >
+                  {t("settings.history.copyFullReport")}
                 </Button>
               </div>
             </div>

@@ -8,10 +8,7 @@ pub async fn list_notes(
     _app: AppHandle,
     notes_manager: State<'_, Arc<NotesManager>>,
 ) -> Result<Vec<Note>, String> {
-    notes_manager
-        .list_notes()
-        .await
-        .map_err(|e| e.to_string())
+    notes_manager.list_notes().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

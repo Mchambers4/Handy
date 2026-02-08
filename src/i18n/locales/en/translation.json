@@ -37,7 +37,9 @@
     "saving": "Saving...",
     "saveFailed": "Save failed",
     "untitled": "Untitled",
-    "delete": "Delete note"
+    "delete": "Delete note",
+    "typeaheadCopyTitle": "Copy typeahead index",
+    "typeaheadIndex": "Typeahead index: {{count}}"
   },
   "onboarding": {
     "subtitle": "To get started, choose a transcription model",
@@ -331,7 +333,23 @@
       "save": "Save transcription",
       "unsave": "Remove from saved",
       "delete": "Delete entry",
-      "deleteError": "Failed to delete entry. Please try again."
+      "deleteError": "Failed to delete entry. Please try again.",
+      "nextQuestionLabel": "Next Question",
+      "answerQuestion": "Answer Question",
+      "transcriptLabel": "Transcript",
+      "followUpLabel": "Follow-up Q&A",
+      "draftNarrativeLabel": "Draft Narrative",
+      "copyNarrative": "Copy Narrative",
+      "copyFullReport": "Copy Full Report",
+      "questionPrefix": "Q:",
+      "answerPrefix": "A:",
+      "aiStatus": {
+        "error": "AI error",
+        "errorDetail": "AI error: {{error}}",
+        "ready": "AI ready",
+        "thinking": "AI thinking",
+        "idle": "AI idle"
+      }
     },
     "debug": {
       "title": "Debug",

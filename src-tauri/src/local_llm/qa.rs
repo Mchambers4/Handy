@@ -1,8 +1,5 @@
 use crate::local_llm::{
-    run_llama_server_completion,
-    LocalLlmError,
-    LocalLlmHelloSettings,
-    LocalLlmRunner,
+    run_llama_server_completion, LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner,
 };
 use crate::managers::qa::QaEntry;
 use log::{info, warn};
@@ -10,7 +7,6 @@ use serde::Deserialize;
 use std::path::Path;
 use tauri::AppHandle;
 
-const SENTINEL_ACTION: &str = "done";
 const ALLOWED_FIELDS: [&str; 6] = [
     "location", "datetime", "reason", "people", "actions", "outcome",
 ];
@@ -35,6 +31,7 @@ enum QaAction {
     Ask { field: String, question: String },
 }
 
+#[allow(dead_code)]
 pub fn run_question_prompt(
     runner: &LocalLlmRunner,
     settings: &LocalLlmHelloSettings,
@@ -156,9 +153,10 @@ Example:\n\
     question_settings.grammar_root = None;
 
     let model_path = resolve_model_path(settings)?;
-    let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &question_settings)
-        .await
-        .map_err(|err| LocalLlmError { message: err })?;
+    let result =
+        run_llama_server_completion(app, Path::new(&model_path), &prompt, &question_settings)
+            .await
+            .map_err(|err| LocalLlmError { message: err })?;
 
     info!(
         "Local LLM QA: thread_id={} prompt_kind=question step_index={} model_path={} tokens_generated={} elapsed_ms={} status=success",
@@ -172,6 +170,7 @@ Example:\n\
     parse_question_output(&result.text)
 }
 
+#[allow(dead_code)]
 pub fn run_final_prompt(
     runner: &LocalLlmRunner,
     settings: &LocalLlmHelloSettings,
@@ -253,9 +252,7 @@ Return exactly ONE paragraph and nothing else."
             retry_settings.top_p = 0.95;
         }
 
-        let retry_prompt = format!(
-            "{prompt}\n\nStart immediately with the narrative paragraph."
-        );
+        let retry_prompt = format!("{prompt}\n\nStart immediately with the narrative paragraph.");
         let retry_result = runner.run_hello(Some(retry_prompt), &retry_settings)?;
         narrative = retry_result.text.trim().to_string();
         if narrative.is_empty() {
@@ -333,9 +330,7 @@ Return exactly ONE paragraph and nothing else."
             retry_settings.top_p = 0.95;
         }
 
-        let retry_prompt = format!(
-            "{prompt}\n\nStart immediately with the narrative paragraph."
-        );
+        let retry_prompt = format!("{prompt}\n\nStart immediately with the narrative paragraph.");
         let retry_result = run_llama_server_completion(
             app,
             Path::new(&model_path),

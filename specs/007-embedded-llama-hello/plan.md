@@ -103,6 +103,7 @@ third_party/
 - Update agent context via the specified script.
 
 **Outputs**:
+
 - [specs/007-embedded-llama-hello/data-model.md](specs/007-embedded-llama-hello/data-model.md)
 - [specs/007-embedded-llama-hello/contracts/local-llm-hello.md](specs/007-embedded-llama-hello/contracts/local-llm-hello.md)
 - [specs/007-embedded-llama-hello/quickstart.md](specs/007-embedded-llama-hello/quickstart.md)

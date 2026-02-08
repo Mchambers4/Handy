@@ -5,10 +5,14 @@ use std::time::Instant;
 
 use log::{info, warn};
 
+#[allow(dead_code)]
 const DEFAULT_PROMPT: &str = "Say hello from embedded llama.cpp in one sentence.";
+#[allow(dead_code)]
 const TOKEN_BUFFER_PADDING: usize = 32;
+#[allow(dead_code)]
 const PIECE_BUFFER_SIZE: usize = 512;
 
+#[allow(dead_code)]
 static BACKEND_INIT: Once = Once::new();
 
 #[derive(Debug, Clone)]
@@ -22,6 +26,7 @@ pub struct LocalLlmHelloSettings {
     pub grammar_root: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct LocalLlmHelloResult {
     pub text: String,
@@ -34,8 +39,10 @@ pub struct LocalLlmError {
     pub message: String,
 }
 
+#[allow(dead_code)]
 pub struct LocalLlmRunner;
 
+#[allow(dead_code)]
 impl LocalLlmRunner {
     pub fn new() -> Self {
         Self
@@ -80,11 +87,13 @@ impl LocalLlmRunner {
     }
 }
 
+#[allow(dead_code)]
 struct InferenceOutput {
     text: String,
     tokens_generated: u32,
 }
 
+#[allow(dead_code)]
 struct LlamaContext {
     model: *mut ffi::llama_model,
     ctx: *mut ffi::llama_context,
@@ -103,6 +112,7 @@ impl Drop for LlamaContext {
     }
 }
 
+#[allow(dead_code)]
 unsafe fn run_inference(
     model_path: &str,
     prompt: &str,
@@ -145,35 +155,34 @@ unsafe fn run_inference(
         });
     }
 
-    let mut grammar_c = None;
-    let mut grammar_root_c = None;
-    let grammar_sampler = if let Some(grammar) = settings.grammar.as_ref() {
-        let grammar_str = CString::new(grammar.as_str()).map_err(|_| LocalLlmError {
-            message: "Grammar contains null bytes".to_string(),
-        })?;
-        let root = settings.grammar_root.as_deref().unwrap_or("root");
-        let root_str = CString::new(root).map_err(|_| LocalLlmError {
-            message: "Grammar root contains null bytes".to_string(),
-        })?;
-        grammar_c = Some(grammar_str);
-        grammar_root_c = Some(root_str);
+    let (_grammar_c, _grammar_root_c, grammar_sampler) =
+        if let Some(grammar) = settings.grammar.as_ref() {
+            let grammar_str = CString::new(grammar.as_str()).map_err(|_| LocalLlmError {
+                message: "Grammar contains null bytes".to_string(),
+            })?;
+            let root = settings.grammar_root.as_deref().unwrap_or("root");
+            let root_str = CString::new(root).map_err(|_| LocalLlmError {
+                message: "Grammar root contains null bytes".to_string(),
+            })?;
+            let grammar_c = Some(grammar_str);
+            let grammar_root_c = Some(root_str);
 
-        let sampler = ffi::handy_llama_sampler_init_grammar(
-            vocab,
-            grammar_c.as_ref().unwrap().as_ptr(),
-            grammar_root_c.as_ref().unwrap().as_ptr(),
-        );
+            let sampler = ffi::handy_llama_sampler_init_grammar(
+                vocab,
+                grammar_c.as_ref().unwrap().as_ptr(),
+                grammar_root_c.as_ref().unwrap().as_ptr(),
+            );
 
-        if sampler.is_null() {
-            return Err(LocalLlmError {
-                message: "Failed to initialize grammar sampler".to_string(),
-            });
-        }
+            if sampler.is_null() {
+                return Err(LocalLlmError {
+                    message: "Failed to initialize grammar sampler".to_string(),
+                });
+            }
 
-        Some(sampler)
-    } else {
-        None
-    };
+            (grammar_c, grammar_root_c, Some(sampler))
+        } else {
+            (None, None, None)
+        };
 
     let mut tokens = vec![0i32; prompt.len() + TOKEN_BUFFER_PADDING];
     let mut token_count = ffi::llama_tokenize(
@@ -229,7 +238,10 @@ unsafe fn run_inference(
     } else {
         ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_top_p(settings.top_p, 1));
         ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_temp(settings.temperature));
-        ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_dist(ffi::LLAMA_DEFAULT_SEED));
+        ffi::llama_sampler_chain_add(
+            sampler,
+            ffi::llama_sampler_init_dist(ffi::LLAMA_DEFAULT_SEED),
+        );
     }
 
     let mut output = String::new();
@@ -292,9 +304,8 @@ unsafe fn run_inference(
     })
 }
 
-pub(crate) fn validate_model_path(
-    model_path: &Option<String>,
-) -> Result<String, LocalLlmError> {
+#[allow(dead_code)]
+pub(crate) fn validate_model_path(model_path: &Option<String>) -> Result<String, LocalLlmError> {
     let model_path = model_path.as_ref().ok_or_else(|| LocalLlmError {
         message: "Local LLM model path is not set".to_string(),
     })?;
@@ -315,6 +326,7 @@ pub(crate) fn validate_model_path(
     Ok(trimmed.to_string())
 }
 
+#[allow(dead_code, non_camel_case_types)]
 mod ffi {
     use std::os::raw::{c_char, c_int, c_uint, c_void};
 
@@ -322,13 +334,21 @@ mod ffi {
     pub const LLAMA_TOKEN_NULL: i32 = -1;
 
     #[repr(C)]
-    pub struct llama_vocab;
+    pub struct llama_vocab {
+        _private: [u8; 0],
+    }
     #[repr(C)]
-    pub struct llama_model;
+    pub struct llama_model {
+        _private: [u8; 0],
+    }
     #[repr(C)]
-    pub struct llama_context;
+    pub struct llama_context {
+        _private: [u8; 0],
+    }
     #[repr(C)]
-    pub struct llama_sampler;
+    pub struct llama_sampler {
+        _private: [u8; 0],
+    }
 
     pub type ggml_backend_dev_t = *mut c_void;
     pub type ggml_backend_buffer_type_t = *mut c_void;

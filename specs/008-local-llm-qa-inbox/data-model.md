@@ -23,9 +23,11 @@ Proposed table: `qa_threads`
 - `updated_at` (INTEGER, not null, unix timestamp)
 
 Indexes/constraints:
+
 - Unique index on `transcript_id` to avoid duplicate threads.
 
 State transitions:
+
 - `captured` -> `needs_answer` (first question queued)
 - `needs_answer` -> `ready_for_final` (question prompt returns sentinel)
 - `needs_answer` -> `error` (prompt failure or invalid model path)
@@ -46,19 +48,20 @@ Proposed table: `qa_entries`
 - `created_at` (INTEGER, not null, unix timestamp)
 
 Indexes/constraints:
+
 - Unique index on (`thread_id`, `step_index`) to enforce idempotency.
 
 ### Transcript (existing)
 
 Stored in `transcription_history` (history.db).
 
-- `transcription_text` is updated to append a rendered Q&A block:
-  ---
+- ## `transcription_text` is updated to append a rendered Q&A block:
   Q: <question>
   A: <answer>
-  ---
+  ***
 
 Validation rules:
+
 - `question` and `answer` must be non-empty strings after trimming.
 - `status` must be one of the allowed enum values.
 

@@ -77,7 +77,7 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
       const notes = result.data;
       const currentActiveId = get().activeNoteId;
       const nextActive =
-        getActiveNote(notes, currentActiveId) ?? (notes[0] ?? null);
+        getActiveNote(notes, currentActiveId) ?? notes[0] ?? null;
 
       set({
         notes,
@@ -142,8 +142,8 @@ export const useNotesStore = create<NotesStore>((set, get) => ({
     const result = await commands.deleteNote(id);
     if (result.status === "ok") {
       const notes = get().notes.filter((note) => note.id !== id);
-      const nextActive = getActiveNote(notes, get().activeNoteId) ??
-        (notes[0] ?? null);
+      const nextActive =
+        getActiveNote(notes, get().activeNoteId) ?? notes[0] ?? null;
 
       set({
         notes,

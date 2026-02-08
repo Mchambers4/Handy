@@ -118,6 +118,6 @@ Documented in research.md.
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-| --- | --- | --- |
+| Violation              | Why Needed                        | Simpler Alternative Rejected Because         |
+| ---------------------- | --------------------------------- | -------------------------------------------- |
 | Constitution undefined | Plan required for current feature | No alternative without constitution guidance |

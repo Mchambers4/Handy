@@ -7,8 +7,8 @@ mod clipboard;
 mod commands;
 mod helpers;
 mod input;
-mod llm_inference;
 mod llm_client;
+mod llm_inference;
 mod local_llm;
 mod managers;
 mod overlay;
@@ -26,7 +26,7 @@ use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
 use managers::model::ModelManager;
 use managers::notes::NotesManager;
-use managers::qa::{QaAnswerState, QAManager};
+use managers::qa::{QAManager, QaAnswerState};
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
@@ -133,8 +133,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
-    let qa_manager =
-        Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
     let qa_answer_state = QaAnswerState::new();
 
     // Add managers to Tauri's managed state
@@ -151,26 +150,26 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         let history_manager_clone = history_manager.clone();
         let notes_manager_clone = notes_manager.clone();
         let app_handle_clone = app_handle.clone();
-        
+
         // Trigger initial sync on startup
         tauri::async_runtime::spawn(async move {
             // Wait a bit for app to fully initialize
             tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
-            
+
             if let Err(e) = history_manager_clone.trigger_sync().await {
                 log::error!("Initial history sync failed: {}", e);
             }
             if let Err(e) = notes_manager_clone.trigger_sync().await {
                 log::error!("Initial notes sync failed: {}", e);
             }
-            
+
             // Set up periodic sync every 5 minutes
             let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(300));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            
+
             loop {
                 interval.tick().await;
-                
+
                 // Check if sync is enabled before triggering
                 if crate::settings::get_sync_enabled(&app_handle_clone) {
                     if let Err(e) = history_manager_clone.trigger_sync().await {
@@ -392,7 +391,7 @@ pub fn run() {
         )
         .expect("Failed to export typescript bindings");
 
-    let mut builder = tauri::Builder::default().plugin(
+    let builder = tauri::Builder::default().plugin(
         LogBuilder::new()
             .level(log::LevelFilter::Trace) // Set to most verbose level globally
             .max_file_size(500_000)
@@ -417,9 +416,7 @@ pub fn run() {
     );
 
     #[cfg(target_os = "macos")]
-    {
-        builder = builder.plugin(tauri_nspanel::init());
-    }
+    let builder = builder.plugin(tauri_nspanel::init());
 
     builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {

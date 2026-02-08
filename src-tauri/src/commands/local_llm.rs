@@ -32,14 +32,10 @@ pub async fn run_local_llm_hello(
         grammar: None,
         grammar_root: None,
     };
-    let completion = run_llama_server_completion(
-        &app,
-        Path::new(&model_path),
-        &prompt,
-        &hello_settings,
-    )
-    .await
-    .map_err(|err| format!("Local LLM task failed: {err}"))?;
+    let completion =
+        run_llama_server_completion(&app, Path::new(&model_path), &prompt, &hello_settings)
+            .await
+            .map_err(|err| format!("Local LLM task failed: {err}"))?;
 
     Ok(LocalLlmHelloResponse {
         text: completion.text,
@@ -49,9 +45,9 @@ pub async fn run_local_llm_hello(
 }
 
 fn validate_model_path(model_path: &Option<String>) -> Result<PathBuf, String> {
-    let model_path = model_path.as_ref().ok_or_else(|| {
-        "Local LLM model path is not set".to_string()
-    })?;
+    let model_path = model_path
+        .as_ref()
+        .ok_or_else(|| "Local LLM model path is not set".to_string())?;
 
     let trimmed = model_path.trim();
     if trimmed.is_empty() {
@@ -65,4 +61,3 @@ fn validate_model_path(model_path: &Option<String>) -> Result<PathBuf, String> {
 
     Ok(path)
 }
-

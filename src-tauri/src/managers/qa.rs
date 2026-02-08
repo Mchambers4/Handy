@@ -1,6 +1,6 @@
 use anyhow::Result;
 use chrono::{TimeZone, Utc};
-use rusqlite::{params, Connection, ErrorCode, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
@@ -109,7 +109,10 @@ impl QaAnswerState {
     }
 
     pub fn take_active(&self) -> Option<String> {
-        self.active_thread_id.lock().ok().and_then(|mut state| state.take())
+        self.active_thread_id
+            .lock()
+            .ok()
+            .and_then(|mut state| state.take())
     }
 }
 
@@ -160,11 +163,7 @@ impl QAManager {
     }
 
     pub fn format_qa_append_block(question: &str, answer: &str) -> String {
-        format!(
-            "---\nQ: {}\nA: {}\n---",
-            question.trim(),
-            answer.trim()
-        )
+        format!("---\nQ: {}\nA: {}\n---", question.trim(), answer.trim())
     }
 
     pub fn create_or_get_thread(&self, transcript_id: i64) -> Result<String> {
@@ -427,8 +426,7 @@ impl QAManager {
             }
             Err(err) => match err {
                 rusqlite::Error::SqliteFailure(ref code, _)
-                    if code.code == rusqlite::ErrorCode::ConstraintViolation
-                        =>
+                    if code.code == rusqlite::ErrorCode::ConstraintViolation =>
                 {
                     Ok(false)
                 }
@@ -478,7 +476,12 @@ impl QAManager {
             "UPDATE qa_threads
              SET status = ?1, draft_narrative = ?2, updated_at = ?3
              WHERE id = ?4",
-            params![QaThreadStatus::DraftReady.as_str(), narrative, now, thread_id],
+            params![
+                QaThreadStatus::DraftReady.as_str(),
+                narrative,
+                now,
+                thread_id
+            ],
         )?;
 
         self.emit_thread_updated(thread_id);

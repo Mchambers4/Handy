@@ -21,8 +21,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::settings::{
     self, get_settings, ClipboardHandling, KeyboardImplementation, LLMPrompt, OverlayPosition,
-    PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_DEFAULT_MODEL_ID,
-    APPLE_INTELLIGENCE_PROVIDER_ID,
+    PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_PROVIDER_ID,
 };
 use crate::tray;
 
@@ -681,10 +680,7 @@ pub fn change_local_llm_hello_temperature_setting(
 
 #[tauri::command]
 #[specta::specta]
-pub fn change_local_llm_hello_top_p_setting(
-    app: AppHandle,
-    top_p: f32,
-) -> Result<(), String> {
+pub fn change_local_llm_hello_top_p_setting(app: AppHandle, top_p: f32) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.local_llm_hello_top_p = top_p;
     settings::write_settings(&app, settings);

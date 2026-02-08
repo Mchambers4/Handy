@@ -84,7 +84,7 @@
 - [x] T024 [US3] Emit qa-thread-updated events on thread/entry changes in src-tauri/src/managers/qa.rs
 - [x] T025 [US3] Reload Inbox on app start and qa-thread-updated in src/hooks/useQaInbox.ts and src/stores/qaInboxStore.ts
 - [x] T026 [US3] Add manual rerun button for captured/error threads in src/components/inbox/InboxDetail.tsx and command in src-tauri/src/commands/qa.rs
-- [x] T027 [US3] Add Inbox i18n strings in src/i18n/locales/en/translation.json and mirror keys in src/i18n/locales/*/translation.json
+- [x] T027 [US3] Add Inbox i18n strings in src/i18n/locales/en/translation.json and mirror keys in src/i18n/locales/\*/translation.json
 
 **Checkpoint**: User Story 3 should be fully functional and testable independently
 

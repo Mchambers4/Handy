@@ -3,10 +3,7 @@ use rusqlite::{params, Connection};
 use std::path::PathBuf;
 
 fn setup_db() -> (PathBuf, Connection) {
-    let db_path = std::env::temp_dir().join(format!(
-        "handy-qa-test-{}.db",
-        uuid::Uuid::new_v4()
-    ));
+    let db_path = std::env::temp_dir().join(format!("handy-qa-test-{}.db", uuid::Uuid::new_v4()));
     let conn = Connection::open(&db_path).expect("open test db");
 
     conn.execute_batch(
@@ -75,9 +72,7 @@ fn create_or_get_thread_is_idempotent() {
     insert_transcript(&conn, 1);
 
     let manager = QAManager::new_with_db_path(db_path.clone());
-    let first_id = manager
-        .create_or_get_thread(1)
-        .expect("create thread");
+    let first_id = manager.create_or_get_thread(1).expect("create thread");
     let second_id = manager
         .create_or_get_thread(1)
         .expect("create thread again");

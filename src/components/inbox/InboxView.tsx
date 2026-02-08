@@ -45,9 +45,7 @@ const InboxView: React.FC = () => {
             </h2>
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
-            <div className="px-4 py-3 text-center text-text/60">
-              {error}
-            </div>
+            <div className="px-4 py-3 text-center text-text/60">{error}</div>
           </div>
         </div>
       </div>

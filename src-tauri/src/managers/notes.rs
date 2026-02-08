@@ -9,8 +9,9 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
-static MIGRATIONS: &[M] = &[M::up(
-    "CREATE TABLE IF NOT EXISTS notes (
+static MIGRATIONS: &[M] = &[
+    M::up(
+        "CREATE TABLE IF NOT EXISTS notes (
         id TEXT PRIMARY KEY,
         title TEXT,
         body TEXT NOT NULL,
@@ -18,13 +19,9 @@ static MIGRATIONS: &[M] = &[M::up(
         updated_at INTEGER NOT NULL,
         deleted_at INTEGER
     );",
- ),
-    M::up(
-        "ALTER TABLE notes ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'pending';",
     ),
-    M::up(
-        "ALTER TABLE notes ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0;",
-    ),
+    M::up("ALTER TABLE notes ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'pending';"),
+    M::up("ALTER TABLE notes ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0;"),
     M::up("ALTER TABLE notes ADD COLUMN last_sync_at INTEGER;"),
     M::up("ALTER TABLE notes ADD COLUMN last_sync_error TEXT;"),
 ];
@@ -361,12 +358,7 @@ impl NotesManager {
         Ok(())
     }
 
-    fn update_sync_status(
-        &self,
-        note_id: &str,
-        status: &str,
-        error: Option<&str>,
-    ) -> Result<()> {
+    fn update_sync_status(&self, note_id: &str, status: &str, error: Option<&str>) -> Result<()> {
         let conn = self.get_connection()?;
         let now = Utc::now().timestamp();
 

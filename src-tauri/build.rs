@@ -14,7 +14,10 @@ fn build_llama_cpp() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|_| Path::new(".").to_path_buf());
-    let shim_path = manifest_dir.join("src").join("local_llm").join("llama_shim.cpp");
+    let shim_path = manifest_dir
+        .join("src")
+        .join("local_llm")
+        .join("llama_shim.cpp");
 
     let llama_dir = Path::new("../third_party/llama.cpp");
     if !llama_dir.exists() {
@@ -50,7 +53,10 @@ fn build_llama_cpp() {
     }
 
     let dst = config.build();
-    println!("cargo:rustc-link-search=native={}", dst.join("lib").display());
+    println!(
+        "cargo:rustc-link-search=native={}",
+        dst.join("lib").display()
+    );
     println!("cargo:rustc-link-lib=dylib=llama");
     println!("cargo:rustc-link-lib=dylib=ggml");
     println!("cargo:rustc-link-lib=dylib=ggml-base");
@@ -86,9 +92,9 @@ fn build_llama_cpp() {
 }
 
 fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::path::Path) {
+    use std::env;
     use std::fs;
     use std::path::PathBuf;
-    use std::env;
 
     if env::var("TAURI_ENV").ok().as_deref() == Some("dev")
         || env::var("PROFILE").ok().as_deref() == Some("debug")
@@ -121,17 +127,13 @@ fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::pat
     }
 
     let Some(server_path) = found else {
-        println!(
-            "cargo:warning=llama-server binary not found in build output (skipping copy)"
-        );
+        println!("cargo:warning=llama-server binary not found in build output (skipping copy)");
         return;
     };
 
     let resources_dir = manifest_dir.join("resources").join("llama");
     if let Err(err) = fs::create_dir_all(&resources_dir) {
-        println!(
-            "cargo:warning=Failed to create resources/llama directory: {err}"
-        );
+        println!("cargo:warning=Failed to create resources/llama directory: {err}");
         return;
     }
 
@@ -205,7 +207,7 @@ fn generate_tray_translations() {
     );
 
     // Struct
-    out.push_str("#[derive(Debug, Clone)]\npub struct TrayStrings {\n");
+    out.push_str("#[allow(dead_code)]\n#[derive(Debug, Clone)]\npub struct TrayStrings {\n");
     for (rust_field, _) in &fields {
         out.push_str(&format!("    pub {rust_field}: String,\n"));
     }
@@ -233,11 +235,7 @@ fn generate_tray_translations() {
 
     fs::write(Path::new(&out_dir).join("tray_translations.rs"), out).unwrap();
 
-    println!(
-        "cargo:warning=Generated tray translations: {} languages, {} fields",
-        translations.len(),
-        fields.len()
-    );
+    println!("cargo:rerun-if-changed=src/i18n/locales",);
 }
 
 fn camel_to_snake(s: &str) -> String {

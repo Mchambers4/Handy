@@ -46,7 +46,10 @@ describe("Notes autosave", () => {
       deleted_at: null,
     };
 
-    (commands.listNotes as any).mockResolvedValue({ status: "ok", data: [note] });
+    (commands.listNotes as any).mockResolvedValue({
+      status: "ok",
+      data: [note],
+    });
     (commands.updateNote as any).mockResolvedValue({
       status: "ok",
       data: { ...note, body: "updated" },

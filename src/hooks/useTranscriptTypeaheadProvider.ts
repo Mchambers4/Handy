@@ -42,7 +42,10 @@ export const useTranscriptTypeaheadProvider = (): {
         setTranscriptCount(transcriptEntries.length);
         setTranscriptEntries(transcriptEntries);
       } else {
-        console.error("Failed to load transcripts for typeahead:", result.error);
+        console.error(
+          "Failed to load transcripts for typeahead:",
+          result.error,
+        );
       }
     };
 

@@ -64,7 +64,6 @@ Handy is built as a Tauri application combining:
   ### Local Notes (Mocked Suggestions)
 
   Handy includes a local-only notes surface with inline ghost text suggestions.
-
   - Notes are stored in a dedicated SQLite database at the app data directory (`notes.db`).
   - Suggestions are produced by a deterministic mock provider in [src/lib/suggestions/mockSuggestionProvider.ts](src/lib/suggestions/mockSuggestionProvider.ts).
 

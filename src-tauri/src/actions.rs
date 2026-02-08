@@ -2,13 +2,11 @@
 use crate::apple_intelligence;
 use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
 use crate::local_llm::{
-    run_final_prompt_server,
-    run_question_prompt_server,
-    LocalLlmHelloSettings,
+    run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
-use crate::managers::qa::{QaAnswerState, QaThreadStatus, QAManager};
+use crate::managers::qa::{QAManager, QaAnswerState, QaThreadStatus};
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{get_settings, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
@@ -387,7 +385,10 @@ impl ShortcutAction for TranscribeAction {
                                     {
                                         Ok(record) => record,
                                         Err(e) => {
-                                            error!("Failed to fetch QA thread {}: {}", thread_id, e);
+                                            error!(
+                                                "Failed to fetch QA thread {}: {}",
+                                                thread_id, e
+                                            );
                                             return;
                                         }
                                     };
@@ -439,9 +440,10 @@ impl ShortcutAction for TranscribeAction {
                                             &question,
                                             &final_text_for_qa,
                                         );
-                                        if let Err(e) = qa_clone
-                                            .append_to_transcript(thread_record.transcript_id, &block)
-                                        {
+                                        if let Err(e) = qa_clone.append_to_transcript(
+                                            thread_record.transcript_id,
+                                            &block,
+                                        ) {
                                             error!("Failed to append QA block: {}", e);
                                         }
                                     }
@@ -456,15 +458,14 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     };
 
-                                    let qa_entries = match qa_clone
-                                        .list_entries_for_thread(&thread_id)
-                                    {
-                                        Ok(entries) => entries,
-                                        Err(e) => {
-                                            error!("Failed to load QA entries: {}", e);
-                                            return;
-                                        }
-                                    };
+                                    let qa_entries =
+                                        match qa_clone.list_entries_for_thread(&thread_id) {
+                                            Ok(entries) => entries,
+                                            Err(e) => {
+                                                error!("Failed to load QA entries: {}", e);
+                                                return;
+                                            }
+                                        };
 
                                     let settings = get_settings(&ah_for_qa);
                                     let llm_settings = LocalLlmHelloSettings {
@@ -511,7 +512,10 @@ impl ShortcutAction for TranscribeAction {
                                                         &thread_id,
                                                         final_output.narrative,
                                                     ) {
-                                                        error!("Failed to set draft narrative: {}", e);
+                                                        error!(
+                                                            "Failed to set draft narrative: {}",
+                                                            e
+                                                        );
                                                     }
                                                 }
                                                 Err(err) => {
@@ -533,7 +537,10 @@ impl ShortcutAction for TranscribeAction {
                                                 output.question,
                                                 None,
                                             ) {
-                                                error!("Failed to update QA thread question: {}", e);
+                                                error!(
+                                                    "Failed to update QA thread question: {}",
+                                                    e
+                                                );
                                             }
                                         }
                                         Err(err) => {
@@ -566,14 +573,17 @@ impl ShortcutAction for TranscribeAction {
                                     }
                                 };
 
-                                let thread_record = match qa_clone.get_thread_by_transcript(entry_id)
-                                {
-                                    Ok(record) => record,
-                                    Err(e) => {
-                                        error!("Failed to fetch QA thread for transcript {}: {}", entry_id, e);
-                                        return;
-                                    }
-                                };
+                                let thread_record =
+                                    match qa_clone.get_thread_by_transcript(entry_id) {
+                                        Ok(record) => record,
+                                        Err(e) => {
+                                            error!(
+                                                "Failed to fetch QA thread for transcript {}: {}",
+                                                entry_id, e
+                                            );
+                                            return;
+                                        }
+                                    };
 
                                 let thread_id = match thread_record {
                                     Some(record)
@@ -637,10 +647,7 @@ impl ShortcutAction for TranscribeAction {
                                                     &thread_id,
                                                     final_output.narrative,
                                                 ) {
-                                                    error!(
-                                                        "Failed to set draft narrative: {}",
-                                                        e
-                                                    );
+                                                    error!("Failed to set draft narrative: {}", e);
                                                 }
                                             }
                                             Err(err) => {
@@ -651,10 +658,7 @@ impl ShortcutAction for TranscribeAction {
                                                     None,
                                                     Some(err.message),
                                                 ) {
-                                                    error!(
-                                                        "Failed to set QA thread error: {}",
-                                                        e
-                                                    );
+                                                    error!("Failed to set QA thread error: {}", e);
                                                 }
                                             }
                                         }

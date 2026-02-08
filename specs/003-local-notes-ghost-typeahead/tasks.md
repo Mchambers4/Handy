@@ -49,7 +49,7 @@ description: "Task list for Local Notes with Ghost Typeahead"
 
 ### Tests for User Story 1
 
-- [x] T009 [P] [US1] Add autosave debounce unit test for notes in src/components/notes/__tests__/notesAutosave.test.tsx
+- [x] T009 [P] [US1] Add autosave debounce unit test for notes in src/components/notes/**tests**/notesAutosave.test.tsx
 
 ### Implementation for User Story 1
 
@@ -85,7 +85,7 @@ description: "Task list for Local Notes with Ghost Typeahead"
 
 ### Tests for User Story 3
 
-- [x] T016 [P] [US3] Add suggestion accept/dismiss unit tests in src/components/notes/__tests__/ghostSuggestion.test.tsx
+- [x] T016 [P] [US3] Add suggestion accept/dismiss unit tests in src/components/notes/**tests**/ghostSuggestion.test.tsx
 
 ### Implementation for User Story 3
 

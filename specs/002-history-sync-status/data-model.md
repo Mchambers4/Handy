@@ -7,6 +7,7 @@
 Represents a transcript record stored in the local history database.
 
 Fields:
+
 - id: integer, primary key
 - file_name: string
 - timestamp: integer (unix seconds)
@@ -21,10 +22,12 @@ Fields:
 - last_sync_error: string, nullable
 
 Validation rules:
+
 - sync_status must be one of: synced, failed, pending
 - sync_attempts must be >= 0
 
 State transitions:
+
 - pending -> synced (on successful sync)
 - pending -> failed (on failed sync)
 - failed -> synced (on successful retry)
@@ -35,6 +38,7 @@ State transitions:
 Represents a sync try for an entry. Not persisted as a separate table in this phase.
 
 Fields:
+
 - entry_id: integer
 - attempted_at: integer
 - outcome: string (success, failure)
