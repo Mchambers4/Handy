@@ -280,6 +280,8 @@ pub struct AppSettings {
     pub log_level: LogLevel,
     #[serde(default)]
     pub local_llm_hello_model_path: Option<String>,
+    #[serde(default)]
+    pub selected_llm_model_id: Option<String>,
     #[serde(default = "default_local_llm_hello_max_tokens")]
     pub local_llm_hello_max_tokens: u32,
     #[serde(default = "default_local_llm_hello_temperature")]
@@ -715,6 +717,7 @@ pub fn get_default_settings() -> AppSettings {
         debug_mode: true,
         log_level: default_log_level(),
         local_llm_hello_model_path: None,
+        selected_llm_model_id: None,
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
         local_llm_hello_temperature: default_local_llm_hello_temperature(),
         local_llm_hello_top_p: default_local_llm_hello_top_p(),

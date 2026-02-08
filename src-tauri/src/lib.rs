@@ -25,6 +25,7 @@ use tauri_specta::{collect_commands, Builder};
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
+use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
 use managers::notes::NotesManager;
 use managers::qa::{QAManager, QaAnswerState};
@@ -126,6 +127,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let model_manager =
         Arc::new(ModelManager::new(app_handle).expect("Failed to initialize model manager"));
+    let llm_model_manager = Arc::new(
+        LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"),
+    );
     let transcription_manager = Arc::new(
         TranscriptionManager::new(app_handle, model_manager.clone())
             .expect("Failed to initialize transcription manager"),
@@ -140,6 +144,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
+    app_handle.manage(llm_model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
     app_handle.manage(notes_manager.clone());
@@ -350,6 +355,11 @@ pub fn run() {
         commands::models::has_any_models_available,
         commands::models::has_any_models_or_downloads,
         commands::models::get_recommended_first_model,
+        commands::llm_models::get_available_llm_models,
+        commands::llm_models::get_current_llm_model,
+        commands::llm_models::set_active_llm_model,
+        commands::llm_models::download_llm_model,
+        commands::llm_models::delete_llm_model,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,
         commands::audio::get_available_microphones,

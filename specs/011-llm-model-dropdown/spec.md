@@ -3,7 +3,7 @@
 **Feature Branch**: `011-llm-model-dropdown`  
 **Created**: February 8, 2026  
 **Status**: Draft  
-**Input**: User description: "Add a second dropdown in the footer that mirrors the existing voice model dropdown in UI and behavior (status light, caret/text, menu layout, download progress, close on outside click/Esc). This new dropdown manages “LLM” GGUF models with two initial options: “Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf” and “Llama-3.2-3B-Instruct-Q4_K_M.gguf”. The dropdown should list downloaded models, offer downloads for missing ones, show download progress, allow deletion, and persist the selected model. The selected LLM model must override any existing settings-based model selection in the pipeline; remove the settings-based model selection entirely. The pipeline must always use the currently selected LLM model from this new dropdown. Ensure the behavior (events, state updates, error handling, auto-refresh on download completion) matches the voice model selector."
+**Input**: User description: "Add a second dropdown in the footer that mirrors the existing voice model dropdown in UI and behavior (status light, caret/text, menu layout, download progress, close on outside click/Esc). This new dropdown manages “LLM” GGUF models with two initial options: “Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf” and “Llama-3.2-3B-Instruct-Q5_K_M.gguf”. The dropdown should list downloaded models, offer downloads for missing ones, show download progress, allow deletion, and persist the selected model. The selected LLM model must override any existing settings-based model selection in the pipeline; remove the settings-based model selection entirely. The pipeline must always use the currently selected LLM model from this new dropdown. Ensure the behavior (events, state updates, error handling, auto-refresh on download completion) matches the voice model selector."
 
 ## Clarifications
 
@@ -11,7 +11,7 @@
 
 - Q: Should the new LLM dropdown follow the current voice model dropdown visibility (debug-only), or be always visible in the footer? → A: Match voice dropdown visibility (debug-only).
 - Q: If the active LLM model is deleted or missing, what should happen before the next pipeline run? → A: Auto-select the first available downloaded LLM model and continue.
-- Q: If no LLM models are downloaded yet when the pipeline is about to run, what should happen? → A: Auto-start downloading a default LLM model and run when ready (default is "Llama-3.2-3B-Instruct-Q4_K_M.gguf").
+- Q: If no LLM models are downloaded yet when the pipeline is about to run, what should happen? → A: Auto-start downloading a default LLM model and run when ready (default is "Llama-3.2-3B-Instruct-Q5_K_M.gguf").
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -27,7 +27,7 @@ As a user, I can open a new LLM model dropdown in the footer, download one of th
 
 1. **Given** no LLM models are downloaded, **When** the user opens the LLM dropdown, **Then** they see the two available GGUF model options with download actions.
 2. **Given** a model download completes, **When** the user selects that model in the dropdown, **Then** it becomes the active LLM model for subsequent pipeline runs.
-3. **Given** no LLM models are downloaded, **When** the pipeline is triggered, **Then** the system auto-starts downloading "Llama-3.2-3B-Instruct-Q4_K_M.gguf" and runs the pipeline once the download completes.
+3. **Given** no LLM models are downloaded, **When** the pipeline is triggered, **Then** the system auto-starts downloading "Llama-3.2-3B-Instruct-Q5_K_M.gguf" and runs the pipeline once the download completes.
 
 ---
 
@@ -74,7 +74,7 @@ As a user, I can see download progress and error states for LLM models in the dr
 ### Functional Requirements
 
 - **FR-001**: The system MUST display a second footer dropdown for LLM models that mirrors the existing voice model dropdown’s visible behavior (status light, caret/text, menu layout, open/close behavior, and progress display) and follows the same debug-only visibility rule.
-- **FR-002**: The LLM dropdown MUST offer exactly two initial GGUF model options: "Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf" and "Llama-3.2-3B-Instruct-Q4_K_M.gguf".
+- **FR-002**: The LLM dropdown MUST offer exactly two initial GGUF model options: "Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf" and "Llama-3.2-3B-Instruct-Q5_K_M.gguf".
 - **FR-003**: Users MUST be able to download any LLM model that is not yet downloaded from the dropdown.
 - **FR-004**: The system MUST show download progress for LLM model downloads in the dropdown.
 - **FR-005**: Users MUST be able to delete downloaded LLM models from the dropdown.
@@ -84,7 +84,7 @@ As a user, I can see download progress and error states for LLM models in the dr
 - **FR-009**: The dropdown MUST refresh its model list after a download completes or a model is deleted.
 - **FR-010**: If the active LLM model becomes unavailable (e.g., deleted), the system MUST auto-select the first available downloaded LLM model before the next pipeline run.
 - **FR-011**: LLM model download errors MUST be visible to the user and MUST not prevent access to the dropdown or other downloaded models.
-- **FR-012**: If no LLM models are downloaded when a pipeline run starts, the system MUST auto-start downloading "Llama-3.2-3B-Instruct-Q4_K_M.gguf" and run the pipeline once the download completes.
+- **FR-012**: If no LLM models are downloaded when a pipeline run starts, the system MUST auto-start downloading "Llama-3.2-3B-Instruct-Q5_K_M.gguf" and run the pipeline once the download completes.
 
 ### Key Entities _(include if feature involves data)_
 

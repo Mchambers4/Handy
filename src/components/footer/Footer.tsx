@@ -1,6 +1,7 @@
 import React from "react";
 
 import ModelSelector from "../model-selector";
+import LlmModelSelector from "../llm-model-selector";
 import { useSettings } from "@/hooks/useSettings";
 
 const Footer: React.FC = () => {
@@ -11,7 +12,12 @@ const Footer: React.FC = () => {
     <div className="w-full border-t border-mid-gray/20 pt-3">
       <div className="flex items-center text-xs px-4 pb-3 text-text/60">
         <div className="flex items-center gap-4">
-          {showModelSelector ? <ModelSelector /> : null}
+          {showModelSelector ? (
+            <>
+              <ModelSelector />
+              <LlmModelSelector />
+            </>
+          ) : null}
         </div>
       </div>
     </div>

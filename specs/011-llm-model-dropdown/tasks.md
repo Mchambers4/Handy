@@ -5,18 +5,18 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Create LLM model manager module scaffold in src-tauri/src/managers/llm_models.rs
-- [ ] T002 Register LLM model manager module in src-tauri/src/managers/mod.rs and App state initialization in src-tauri/src/lib.rs
-- [ ] T003 Add selected LLM model setting field and defaults in src-tauri/src/settings.rs
+- [x] T001 Create LLM model manager module scaffold in src-tauri/src/managers/llm_models.rs
+- [x] T002 Register LLM model manager module in src-tauri/src/managers/mod.rs and App state initialization in src-tauri/src/lib.rs
+- [x] T003 Add selected LLM model setting field and defaults in src-tauri/src/settings.rs
 
 ---
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-- [ ] T004 Implement LLM model catalog and storage directory handling in src-tauri/src/managers/llm_models.rs
-- [ ] T005 Implement LLM model download helpers (start, resume, delete files) in src-tauri/src/managers/llm_models.rs
-- [ ] T006 Implement Tauri commands for LLM models in src-tauri/src/commands/llm_models.rs and wire in src-tauri/src/lib.rs
-- [ ] T007 Update frontend bindings for new LLM commands/events in src/bindings.ts
+- [x] T004 Implement LLM model catalog and storage directory handling in src-tauri/src/managers/llm_models.rs
+- [x] T005 Implement LLM model download helpers (start, resume, delete files) in src-tauri/src/managers/llm_models.rs
+- [x] T006 Implement Tauri commands for LLM models in src-tauri/src/commands/llm_models.rs and wire in src-tauri/src/lib.rs
+- [x] T007 Update frontend bindings for new LLM commands/events in src/bindings.ts
 
 ---
 
@@ -28,12 +28,12 @@
 
 ### Implementation
 
-- [ ] T008 [P] [US1] Build LLM dropdown UI components in src/components/llm-model-selector/LlmModelSelector.tsx and src/components/llm-model-selector/LlmModelDropdown.tsx
-- [ ] T009 [US1] Add LLM selector to the footer (debug-only) in src/components/footer/Footer.tsx
-- [ ] T010 [P] [US1] Add LLM model hook/state management in src/hooks/useLlmModels.ts
-- [ ] T011 [US1] Persist selected LLM model via command handlers in src-tauri/src/commands/llm_models.rs
-- [ ] T012 [US1] Use selected LLM model in pipeline and remove settings-based path selection in src-tauri/src/managers/llm.rs
-- [ ] T013 [US1] Auto-download default LLM model when none exist on pipeline start in src-tauri/src/managers/llm.rs and src-tauri/src/managers/llm_models.rs
+- [x] T008 [P] [US1] Build LLM dropdown UI components in src/components/llm-model-selector/LlmModelSelector.tsx and src/components/llm-model-selector/LlmModelDropdown.tsx
+- [x] T009 [US1] Add LLM selector to the footer (debug-only) in src/components/footer/Footer.tsx
+- [x] T010 [P] [US1] Add LLM model hook/state management in src/hooks/useLlmModels.ts
+- [x] T011 [US1] Persist selected LLM model via command handlers in src-tauri/src/commands/llm_models.rs
+- [x] T012 [US1] Use selected LLM model in pipeline and remove settings-based path selection in src-tauri/src/managers/llm.rs
+- [x] T013 [US1] Auto-download default LLM model when none exist on pipeline start in src-tauri/src/managers/llm.rs and src-tauri/src/managers/llm_models.rs
 
 ---
 
@@ -45,9 +45,9 @@
 
 ### Implementation
 
-- [ ] T014 [US2] Delete LLM models and handle active selection fallback in src-tauri/src/managers/llm_models.rs
-- [ ] T015 [P] [US2] Add delete actions to the LLM dropdown UI in src/components/llm-model-selector/LlmModelDropdown.tsx
-- [ ] T016 [US2] Emit selection change when auto-selecting fallback model in src-tauri/src/managers/llm_models.rs
+- [x] T014 [US2] Delete LLM models and handle active selection fallback in src-tauri/src/managers/llm_models.rs
+- [x] T015 [P] [US2] Add delete actions to the LLM dropdown UI in src/components/llm-model-selector/LlmModelDropdown.tsx
+- [x] T016 [US2] Emit selection change when auto-selecting fallback model in src-tauri/src/managers/llm_models.rs
 
 ---
 
@@ -59,8 +59,8 @@
 
 ### Implementation
 
-- [ ] T017 [US3] Emit download progress and completion events for LLM models in src-tauri/src/managers/llm_models.rs
-- [ ] T018 [P] [US3] Subscribe to LLM download events and show progress/errors in src/components/llm-model-selector/LlmModelSelector.tsx
+- [x] T017 [US3] Emit download progress and completion events for LLM models in src-tauri/src/managers/llm_models.rs
+- [x] T018 [P] [US3] Subscribe to LLM download events and show progress/errors in src/components/llm-model-selector/LlmModelSelector.tsx
 
 ---
 

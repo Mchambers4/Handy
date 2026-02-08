@@ -11,10 +11,10 @@
   "status": "ok",
   "data": [
     {
-      "id": "llama-3.2-3b-instruct-q4_k_m",
-      "name": "Llama-3.2-3B-Instruct-Q4_K_M",
-      "filename": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-      "url": "https://blob.handy.computer/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "id": "llama-3.2-3b-instruct-q5_k_m",
+      "name": "Llama-3.2-3B-Instruct-Q5_K_M",
+      "filename": "Llama-3.2-3B-Instruct-Q5_K_M.gguf",
+      "url": "https://huggingface.co/QuantFactory/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q5_K_M.gguf",
       "size_mb": 0,
       "is_downloaded": false,
       "is_downloading": false,
@@ -42,7 +42,7 @@
 ```json
 {
   "status": "ok",
-  "data": "llama-3.2-3b-instruct-q4_k_m"
+  "data": "llama-3.2-3b-instruct-q5_k_m"
 }
 ```
 
@@ -53,7 +53,7 @@
 ### Request
 
 ```json
-{ "modelId": "llama-3.2-3b-instruct-q4_k_m" }
+{ "modelId": "llama-3.2-3b-instruct-q5_k_m" }
 ```
 
 ### Success Response
@@ -69,7 +69,7 @@
 ### Request
 
 ```json
-{ "modelId": "llama-3.2-3b-instruct-q4_k_m" }
+{ "modelId": "llama-3.2-3b-instruct-q5_k_m" }
 ```
 
 ### Success Response
@@ -85,7 +85,7 @@
 ### Request
 
 ```json
-{ "modelId": "llama-3.2-3b-instruct-q4_k_m" }
+{ "modelId": "llama-3.2-3b-instruct-q5_k_m" }
 ```
 
 ### Success Response

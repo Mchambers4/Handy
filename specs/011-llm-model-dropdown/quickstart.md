@@ -10,7 +10,7 @@
 1. Launch the app and toggle debug mode.
 2. Open the footer and verify the LLM dropdown appears alongside the voice model dropdown.
 3. Open the LLM dropdown and confirm both GGUF model options are listed.
-4. Download "Llama-3.2-3B-Instruct-Q4_K_M.gguf" and verify progress is shown.
+4. Download "Llama-3.2-3B-Instruct-Q5_K_M.gguf" and verify progress is shown.
 5. After download completes, select the model and confirm the pipeline uses it on the next LLM run.
 6. Download the second model and switch selection; confirm the pipeline uses the new model.
 7. Delete the non-active model; confirm it disappears from the list.

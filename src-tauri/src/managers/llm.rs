@@ -1,14 +1,14 @@
-use crate::managers::model::ModelManager;
-use crate::settings::{get_settings, LocalTypeaheadPerformanceMode};
+use crate::managers::llm_models::LlmModelManager;
+use crate::settings::LocalTypeaheadPerformanceMode;
 use crate::llm_inference::acquire_llm_inference_permit;
-use log::debug;
+use log::{debug, info};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::process::Command;
 use tokio::sync::{watch, Mutex, Semaphore};
 use tokio::time::sleep;
@@ -115,7 +115,7 @@ impl LlmManager {
             });
         }
 
-        let model_path = self.resolve_model_path()?;
+        let model_path = self.resolve_model_path().await?;
         let prompt = request.context_text.clone();
         let prefix = request.prefix.clone();
         if prompt.trim().is_empty() {
@@ -194,28 +194,46 @@ impl LlmManager {
         })
     }
 
-    fn resolve_model_path(&self) -> Result<PathBuf, String> {
-        let settings = get_settings(&self.app_handle);
-        
-        // If user has a custom path configured, use it
-        match settings.local_typeahead_model_path {
-            Some(path) if !path.trim().is_empty() => {
-                let model_path = PathBuf::from(path);
-                if model_path.exists() {
-                    return Ok(model_path);
-                }
-                // Path configured but doesn't exist - fall through to try ModelManager
+    async fn resolve_model_path(&self) -> Result<PathBuf, String> {
+        let model_manager = self.app_handle.state::<Arc<LlmModelManager>>();
+
+        if let Some(selected_id) = model_manager.get_selected_model_id() {
+            if let Ok(path) = model_manager.get_model_path(&selected_id) {
+                return Ok(path);
             }
-            _ => {}
         }
-        
-        // Try to get the Qwen model from ModelManager
-        let model_manager = self.app_handle.state::<Arc<ModelManager>>();
-        let model_path = model_manager
-            .get_model_path("qwen2.5-1.5b-instruct")
-            .map_err(|e| format!("Qwen model not found. Please download it from Settings → Models, or configure a custom model path. Error: {}", e))?;
-            
-        Ok(model_path)
+
+        let available_models = model_manager.get_available_models();
+        if let Some(downloaded) = available_models.iter().find(|model| model.is_downloaded) {
+            model_manager
+                .set_selected_model_id(&downloaded.id)
+                .map_err(|e| e.to_string())?;
+            let _ = self
+                .app_handle
+                .emit("llm-model-selection-changed", downloaded.id.clone());
+            return model_manager
+                .get_model_path(&downloaded.id)
+                .map_err(|e| e.to_string());
+        }
+
+        let default_id = model_manager.default_model_id().to_string();
+        info!(
+            "No LLM models available. Auto-downloading default model: {}",
+            default_id
+        );
+        model_manager
+            .download_model(&default_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        model_manager
+            .set_selected_model_id(&default_id)
+            .map_err(|e| e.to_string())?;
+        let _ = self
+            .app_handle
+            .emit("llm-model-selection-changed", default_id.clone());
+        model_manager
+            .get_model_path(&default_id)
+            .map_err(|e| e.to_string())
     }
 
     fn resolve_llama_server_binary(&self) -> Result<PathBuf, String> {
@@ -345,7 +363,7 @@ impl LlmManager {
     }
 
     pub async fn check_ready(&self) -> Result<bool, String> {
-        let model_path = self.resolve_model_path();
+        let model_path = self.resolve_model_path().await;
         if model_path.is_err() {
             return Ok(false);
         }
