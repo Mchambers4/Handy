@@ -337,6 +337,18 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       <p className="italic text-text/90 text-sm pb-2 select-text cursor-text">
         {entry.transcription_text}
       </p>
+      {entry.draft_narrative !== null ? (
+        <div className="space-y-2 pb-2">
+          <div className="text-xs uppercase tracking-wide text-mid-gray">
+            {t("inbox.draftLabel")}
+          </div>
+          <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+            {entry.draft_narrative.trim().length > 0
+              ? entry.draft_narrative
+              : t("inbox.draftEmpty")}
+          </p>
+        </div>
+      ) : null}
       <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
     </div>
   );

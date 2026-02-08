@@ -25,7 +25,9 @@
     "statusLabel": "Status",
     "recordAnswer": "Record Answer",
     "recording": "Recording...",
-    "rerunPrompt": "Run Question"
+    "rerunPrompt": "Run Question",
+    "draftLabel": "Draft Narrative",
+    "draftEmpty": "Draft narrative pending"
   },
   "notes": {
     "localNotes": "Local Notes",

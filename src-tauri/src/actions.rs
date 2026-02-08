@@ -473,6 +473,9 @@ impl ShortcutAction for TranscribeAction {
                                         max_tokens: settings.local_llm_hello_max_tokens,
                                         temperature: settings.local_llm_hello_temperature,
                                         top_p: settings.local_llm_hello_top_p,
+                                        stop_on_newline: false,
+                                        grammar: None,
+                                        grammar_root: None,
                                     };
                                     let runner = LocalLlmRunner::new();
                                     let next_step = thread_record.step_index + 1;
@@ -587,6 +590,9 @@ impl ShortcutAction for TranscribeAction {
                                     max_tokens: settings.local_llm_hello_max_tokens,
                                     temperature: settings.local_llm_hello_temperature,
                                     top_p: settings.local_llm_hello_top_p,
+                                    stop_on_newline: false,
+                                    grammar: None,
+                                    grammar_root: None,
                                 };
 
                                 let runner = LocalLlmRunner::new();

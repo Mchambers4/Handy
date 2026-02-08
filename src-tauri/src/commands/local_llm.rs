@@ -23,6 +23,9 @@ pub async fn run_local_llm_hello(
         max_tokens: settings.local_llm_hello_max_tokens,
         temperature: settings.local_llm_hello_temperature,
         top_p: settings.local_llm_hello_top_p,
+        stop_on_newline: false,
+        grammar: None,
+        grammar_root: None,
     };
 
     let result = tauri::async_runtime::spawn_blocking(move || {

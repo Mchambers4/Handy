@@ -9,6 +9,9 @@ fn question_prompt_errors_on_missing_model_path() {
         max_tokens: 4,
         temperature: 0.1,
         top_p: 0.9,
+        stop_on_newline: false,
+        grammar: None,
+        grammar_root: None,
     };
     let transcript = "Sample transcript";
     let qa_entries: Vec<QaEntry> = Vec::new();

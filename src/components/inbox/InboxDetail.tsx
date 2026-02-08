@@ -100,6 +100,19 @@ const InboxDetail: React.FC<InboxDetailProps> = ({ threadId }) => {
         </div>
       ) : null}
 
+      {thread.draft_narrative !== null ? (
+        <div className="space-y-2">
+          <div className="text-xs uppercase tracking-wide text-mid-gray">
+            {t("inbox.draftLabel")}
+          </div>
+          <div className="rounded-md bg-mid-gray/10 p-3 text-sm text-text whitespace-pre-wrap">
+            {thread.draft_narrative.trim().length > 0
+              ? thread.draft_narrative
+              : t("inbox.draftEmpty")}
+          </div>
+        </div>
+      ) : null}
+
       {thread.last_error ? (
         <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
           {thread.last_error}

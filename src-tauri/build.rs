@@ -11,6 +11,11 @@ fn main() {
 fn build_llama_cpp() {
     use std::path::Path;
 
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| Path::new(".").to_path_buf());
+    let shim_path = manifest_dir.join("src").join("local_llm").join("llama_shim.cpp");
+
     let llama_dir = Path::new("../third_party/llama.cpp");
     if !llama_dir.exists() {
         println!(
@@ -19,6 +24,8 @@ fn build_llama_cpp() {
         );
         return;
     }
+
+    println!("cargo:rerun-if-changed={}", shim_path.display());
 
     println!(
         "cargo:rerun-if-changed={}",
@@ -67,6 +74,13 @@ fn build_llama_cpp() {
             }
         }
     }
+
+    cc::Build::new()
+        .cpp(true)
+        .file(&shim_path)
+        .include(llama_dir.join("include"))
+        .include(llama_dir.join("ggml").join("include"))
+        .compile("handy_llama_shim");
 }
 
 /// Generate tray menu translations from frontend locale files.

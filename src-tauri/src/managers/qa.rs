@@ -151,6 +151,14 @@ impl QAManager {
         }
     }
 
+    fn emit_history_updated(&self) {
+        if let Some(app_handle) = &self.app_handle {
+            if let Err(e) = app_handle.emit("history-updated", ()) {
+                log::error!("Failed to emit history-updated: {}", e);
+            }
+        }
+    }
+
     pub fn format_qa_append_block(question: &str, answer: &str) -> String {
         format!(
             "---\nQ: {}\nA: {}\n---",
@@ -447,6 +455,8 @@ impl QAManager {
             params![next_text, transcript_id],
         )?;
 
+        self.emit_history_updated();
+
         Ok(())
     }
 
@@ -471,6 +481,7 @@ impl QAManager {
         )?;
 
         self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
 
         Ok(())
     }

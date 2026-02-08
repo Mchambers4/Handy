@@ -17,6 +17,9 @@ pub struct LocalLlmHelloSettings {
     pub max_tokens: u32,
     pub temperature: f32,
     pub top_p: f32,
+    pub stop_on_newline: bool,
+    pub grammar: Option<String>,
+    pub grammar_root: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -142,6 +145,36 @@ unsafe fn run_inference(
         });
     }
 
+    let mut grammar_c = None;
+    let mut grammar_root_c = None;
+    let grammar_sampler = if let Some(grammar) = settings.grammar.as_ref() {
+        let grammar_str = CString::new(grammar.as_str()).map_err(|_| LocalLlmError {
+            message: "Grammar contains null bytes".to_string(),
+        })?;
+        let root = settings.grammar_root.as_deref().unwrap_or("root");
+        let root_str = CString::new(root).map_err(|_| LocalLlmError {
+            message: "Grammar root contains null bytes".to_string(),
+        })?;
+        grammar_c = Some(grammar_str);
+        grammar_root_c = Some(root_str);
+
+        let sampler = ffi::handy_llama_sampler_init_grammar(
+            vocab,
+            grammar_c.as_ref().unwrap().as_ptr(),
+            grammar_root_c.as_ref().unwrap().as_ptr(),
+        );
+
+        if sampler.is_null() {
+            return Err(LocalLlmError {
+                message: "Failed to initialize grammar sampler".to_string(),
+            });
+        }
+
+        Some(sampler)
+    } else {
+        None
+    };
+
     let mut tokens = vec![0i32; prompt.len() + TOKEN_BUFFER_PADDING];
     let mut token_count = ffi::llama_tokenize(
         vocab,
@@ -190,15 +223,27 @@ unsafe fn run_inference(
         });
     }
 
-    ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_top_p(settings.top_p, 1));
-    ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_temp(settings.temperature));
-    ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_dist(ffi::LLAMA_DEFAULT_SEED));
+    if let Some(grammar_sampler) = grammar_sampler {
+        ffi::llama_sampler_chain_add(sampler, grammar_sampler);
+        ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_greedy());
+    } else {
+        ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_top_p(settings.top_p, 1));
+        ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_temp(settings.temperature));
+        ffi::llama_sampler_chain_add(sampler, ffi::llama_sampler_init_dist(ffi::LLAMA_DEFAULT_SEED));
+    }
 
     let mut output = String::new();
     let mut generated = 0u32;
 
     for _ in 0..settings.max_tokens {
-        let token = ffi::llama_sampler_sample(sampler, ctx, -1);
+        let mut had_exception: i32 = 0;
+        let token = ffi::handy_llama_sampler_sample(sampler, ctx, -1, &mut had_exception);
+        if had_exception != 0 {
+            ffi::llama_sampler_free(sampler);
+            return Err(LocalLlmError {
+                message: "Local LLM sampler threw an exception".to_string(),
+            });
+        }
         if token == ffi::LLAMA_TOKEN_NULL {
             break;
         }
@@ -220,6 +265,13 @@ unsafe fn run_inference(
         if piece_len > 0 {
             let bytes = &buffer[..piece_len as usize];
             output.push_str(&String::from_utf8_lossy(bytes));
+        }
+
+        if settings.stop_on_newline {
+            if let Some(index) = output.find('\n') {
+                output.truncate(index);
+                break;
+            }
         }
 
         ffi::llama_sampler_accept(sampler, token);
@@ -440,6 +492,23 @@ mod ffi {
         pub fn llama_sampler_chain_add(chain: *mut llama_sampler, sampler: *mut llama_sampler);
         pub fn llama_sampler_init_top_p(p: f32, min_keep: usize) -> *mut llama_sampler;
         pub fn llama_sampler_init_temp(t: f32) -> *mut llama_sampler;
+        pub fn llama_sampler_init_grammar(
+            vocab: *const llama_vocab,
+            grammar_str: *const c_char,
+            grammar_root: *const c_char,
+        ) -> *mut llama_sampler;
+        pub fn handy_llama_sampler_init_grammar(
+            vocab: *const llama_vocab,
+            grammar_str: *const c_char,
+            grammar_root: *const c_char,
+        ) -> *mut llama_sampler;
+        pub fn handy_llama_sampler_sample(
+            sampler: *mut llama_sampler,
+            ctx: *mut llama_context,
+            idx: c_int,
+            had_exception: *mut c_int,
+        ) -> i32;
+        pub fn llama_sampler_init_greedy() -> *mut llama_sampler;
         pub fn llama_sampler_init_dist(seed: u32) -> *mut llama_sampler;
         pub fn llama_sampler_sample(
             sampler: *mut llama_sampler,

@@ -23,7 +23,9 @@
     "statusLabel": "Status",
     "recordAnswer": "Record Answer",
     "recording": "Recording...",
-    "rerunPrompt": "Run Question"
+    "rerunPrompt": "Run Question",
+    "draftLabel": "Draft Narrative",
+    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "Başlamak için bir transkripsiyon modeli seçin",

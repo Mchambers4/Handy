@@ -84,6 +84,7 @@ pub struct HistoryEntry {
     pub transcription_text: String,
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
+    pub draft_narrative: Option<String>,
     pub sync_status: String,
     pub sync_attempts: i64,
     pub last_sync_at: Option<i64>,
@@ -424,7 +425,12 @@ impl HistoryManager {
     pub async fn get_history_entries(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error FROM transcription_history ORDER BY timestamp DESC"
+            "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    q.draft_narrative,
+                    h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
+             FROM transcription_history h
+             LEFT JOIN qa_threads q ON q.transcript_id = h.id
+             ORDER BY h.timestamp DESC"
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -437,6 +443,7 @@ impl HistoryManager {
                 transcription_text: row.get("transcription_text")?,
                 post_processed_text: row.get("post_processed_text")?,
                 post_process_prompt: row.get("post_process_prompt")?,
+                draft_narrative: row.get("draft_narrative")?,
                 sync_status: row.get("sync_status")?,
                 sync_attempts: row.get("sync_attempts")?,
                 last_sync_at: row.get("last_sync_at")?,
@@ -459,9 +466,12 @@ impl HistoryManager {
 
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error
-             FROM transcription_history
-             ORDER BY timestamp DESC
+            "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    q.draft_narrative,
+                    h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
+             FROM transcription_history h
+             LEFT JOIN qa_threads q ON q.transcript_id = h.id
+             ORDER BY h.timestamp DESC
              LIMIT 1",
         )?;
 
@@ -476,6 +486,7 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    draft_narrative: row.get("draft_narrative")?,
                     sync_status: row.get("sync_status")?,
                     sync_attempts: row.get("sync_attempts")?,
                     last_sync_at: row.get("last_sync_at")?,
@@ -521,8 +532,12 @@ impl HistoryManager {
     pub async fn get_entry_by_id(&self, id: i64) -> Result<Option<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error
-             FROM transcription_history WHERE id = ?1",
+            "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    q.draft_narrative,
+                    h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
+             FROM transcription_history h
+             LEFT JOIN qa_threads q ON q.transcript_id = h.id
+             WHERE h.id = ?1",
         )?;
 
         let entry = stmt
@@ -536,6 +551,7 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    draft_narrative: row.get("draft_narrative")?,
                     sync_status: row.get("sync_status")?,
                     sync_attempts: row.get("sync_attempts")?,
                     last_sync_at: row.get("last_sync_at")?,
@@ -605,10 +621,13 @@ impl HistoryManager {
     fn get_entries_to_sync(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, sync_status, sync_attempts, last_sync_at, last_sync_error
-             FROM transcription_history
-             WHERE sync_status IN ('pending', 'failed')
-             ORDER BY timestamp ASC",
+            "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    q.draft_narrative,
+                    h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
+             FROM transcription_history h
+             LEFT JOIN qa_threads q ON q.transcript_id = h.id
+             WHERE h.sync_status IN ('pending', 'failed')
+             ORDER BY h.timestamp ASC",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -621,6 +640,7 @@ impl HistoryManager {
                 transcription_text: row.get("transcription_text")?,
                 post_processed_text: row.get("post_processed_text")?,
                 post_process_prompt: row.get("post_process_prompt")?,
+                draft_narrative: row.get("draft_narrative")?,
                 sync_status: row.get("sync_status")?,
                 sync_attempts: row.get("sync_attempts")?,
                 last_sync_at: row.get("last_sync_at")?,

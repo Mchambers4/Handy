@@ -2412,6 +2412,7 @@ name = "handy"
 version = "0.7.1"
 dependencies = [
  "anyhow",
+ "cc",
  "chrono",
  "cmake",
  "cpal",
