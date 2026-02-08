@@ -127,6 +127,14 @@ const settingUpdaters: {
   app_language: (value) => commands.changeAppLanguageSetting(value as string),
   experimental_enabled: (value) =>
     commands.changeExperimentalEnabledSetting(value as boolean),
+  local_llm_hello_model_path: (value) =>
+    commands.changeLocalLlmHelloModelPathSetting(value as string | null),
+  local_llm_hello_max_tokens: (value) =>
+    commands.changeLocalLlmHelloMaxTokensSetting(value as number),
+  local_llm_hello_temperature: (value) =>
+    commands.changeLocalLlmHelloTemperatureSetting(value as number),
+  local_llm_hello_top_p: (value) =>
+    commands.changeLocalLlmHelloTopPSetting(value as number),
 };
 
 export const useSettingsStore = create<SettingsStore>()(

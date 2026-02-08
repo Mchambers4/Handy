@@ -616,6 +616,90 @@ pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(),
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_local_llm_hello_model_path_setting(
+    app: AppHandle,
+    model_path: Option<String>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_model_path = model_path.clone();
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_model_path",
+            "value": model_path
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_max_tokens_setting(
+    app: AppHandle,
+    max_tokens: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_max_tokens = max_tokens;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_max_tokens",
+            "value": max_tokens
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_temperature_setting(
+    app: AppHandle,
+    temperature: f32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_temperature = temperature;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_temperature",
+            "value": temperature
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_top_p_setting(
+    app: AppHandle,
+    top_p: f32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_top_p = top_p;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_top_p",
+            "value": top_p
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.custom_words = words;

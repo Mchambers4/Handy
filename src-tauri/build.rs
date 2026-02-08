@@ -2,9 +2,71 @@ fn main() {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     build_apple_intelligence_bridge();
 
+    build_llama_cpp();
     generate_tray_translations();
 
     tauri_build::build()
+}
+
+fn build_llama_cpp() {
+    use std::path::Path;
+
+    let llama_dir = Path::new("../third_party/llama.cpp");
+    if !llama_dir.exists() {
+        println!(
+            "cargo:warning=llama.cpp not found at {} (skipping build)",
+            llama_dir.display()
+        );
+        return;
+    }
+
+    println!(
+        "cargo:rerun-if-changed={}",
+        llama_dir.join("CMakeLists.txt").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        llama_dir.join("ggml").join("CMakeLists.txt").display()
+    );
+
+    let mut config = cmake::Config::new(llama_dir);
+    config
+        .define("BUILD_SHARED_LIBS", "ON")
+        .define("LLAMA_BUILD_TESTS", "OFF")
+        .define("LLAMA_BUILD_EXAMPLES", "OFF")
+        .define("LLAMA_BUILD_SERVER", "OFF")
+        .define("LLAMA_BUILD_BENCHMARK", "OFF")
+        .define("GGML_OPENMP", "OFF");
+
+    if cfg!(target_os = "windows") {
+        config.define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreadedDLL");
+    }
+
+    let dst = config.build();
+    println!("cargo:rustc-link-search=native={}", dst.join("lib").display());
+    println!("cargo:rustc-link-lib=dylib=llama");
+    println!("cargo:rustc-link-lib=dylib=ggml");
+    println!("cargo:rustc-link-lib=dylib=ggml-base");
+
+    if cfg!(target_os = "windows") {
+        let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| Path::new(".").to_path_buf());
+        let target_dir = manifest_dir.join("target");
+        let profile = std::env::var("PROFILE").unwrap_or_else(|_| "debug".to_string());
+        let output_dir = target_dir.join(&profile);
+
+        let candidate_dirs = [dst.join("bin"), dst.join("lib")];
+        for dll_name in ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"] {
+            for dir in &candidate_dirs {
+                let candidate = dir.join(dll_name);
+                if candidate.exists() {
+                    let _ = std::fs::copy(&candidate, output_dir.join(dll_name));
+                    break;
+                }
+            }
+        }
+    }
 }
 
 /// Generate tray menu translations from frontend locale files.

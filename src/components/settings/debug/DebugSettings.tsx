@@ -12,6 +12,7 @@ import { ShortcutInput } from "../ShortcutInput";
 import { UpdateChecksToggle } from "../UpdateChecksToggle";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
+import { LocalLlmHello } from "./LocalLlmHello";
 
 export const DebugSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -33,6 +34,7 @@ export const DebugSettings: React.FC = () => {
         <PasteDelay descriptionMode="tooltip" grouped={true} />
         <AlwaysOnMicrophone descriptionMode="tooltip" grouped={true} />
         <ClamshellMicrophoneSelector descriptionMode="tooltip" grouped={true} />
+        <LocalLlmHello />
         {/* Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration */}
         {!isLinux && (
           <ShortcutInput

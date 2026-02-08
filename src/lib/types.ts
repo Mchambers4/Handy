@@ -1,6 +1,10 @@
-import type { Note as NoteDto } from "@/bindings";
+import type {
+  LocalLlmHelloResponse as LocalLlmHelloResponseDto,
+  Note as NoteDto,
+} from "@/bindings";
 
 export type Note = NoteDto;
+export type LocalLlmHelloResponse = LocalLlmHelloResponseDto;
 
 export type SaveStatus = "idle" | "saving" | "error";
 

@@ -9,12 +9,12 @@
 
 1. Open the app settings.
 2. Navigate to Debug Settings.
-3. Set the Local LLM Hello World model path to the GGUF file location.
+3. Set the "Model Path" under "Local LLM Hello World" to the GGUF file location.
 
 ## Run the Hello-World Action
 
-1. In Debug Settings, click "Local LLM Hello World".
-2. Confirm the generated text appears in the output area or log view.
+1. In Debug Settings, click "Run Local LLM Hello World".
+2. Confirm the generated text appears under "Hello World Output".
 
 ## Rebuild llama.cpp
 

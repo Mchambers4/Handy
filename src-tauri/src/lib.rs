@@ -8,6 +8,7 @@ mod commands;
 mod helpers;
 mod input;
 mod llm_client;
+mod local_llm;
 mod managers;
 mod overlay;
 mod settings;
@@ -306,6 +307,10 @@ pub fn run() {
         shortcut::change_append_trailing_space_setting,
         shortcut::change_app_language_setting,
         shortcut::change_update_checks_setting,
+        shortcut::change_local_llm_hello_model_path_setting,
+        shortcut::change_local_llm_hello_max_tokens_setting,
+        shortcut::change_local_llm_hello_temperature_setting,
+        shortcut::change_local_llm_hello_top_p_setting,
         shortcut::change_keyboard_implementation_setting,
         shortcut::get_keyboard_implementation,
         shortcut::handy_keys::start_handy_keys_recording,
@@ -323,6 +328,7 @@ pub fn run() {
         commands::check_apple_intelligence_available,
         commands::initialize_enigo,
         commands::initialize_shortcuts,
+        commands::local_llm::run_local_llm_hello,
         commands::models::get_available_models,
         commands::models::get_model_info,
         commands::models::download_model,

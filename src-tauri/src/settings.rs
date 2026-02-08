@@ -278,6 +278,14 @@ pub struct AppSettings {
     #[serde(default = "default_log_level")]
     pub log_level: LogLevel,
     #[serde(default)]
+    pub local_llm_hello_model_path: Option<String>,
+    #[serde(default = "default_local_llm_hello_max_tokens")]
+    pub local_llm_hello_max_tokens: u32,
+    #[serde(default = "default_local_llm_hello_temperature")]
+    pub local_llm_hello_temperature: f32,
+    #[serde(default = "default_local_llm_hello_top_p")]
+    pub local_llm_hello_top_p: f32,
+    #[serde(default)]
     pub custom_words: Vec<String>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
@@ -366,6 +374,18 @@ fn default_debug_mode() -> bool {
 
 fn default_log_level() -> LogLevel {
     LogLevel::Debug
+}
+
+fn default_local_llm_hello_max_tokens() -> u32 {
+    64
+}
+
+fn default_local_llm_hello_temperature() -> f32 {
+    0.2
+}
+
+fn default_local_llm_hello_top_p() -> f32 {
+    0.9
 }
 
 fn default_word_correction_threshold() -> f64 {
@@ -606,6 +626,10 @@ pub fn get_default_settings() -> AppSettings {
         overlay_position: default_overlay_position(),
         debug_mode: false,
         log_level: default_log_level(),
+        local_llm_hello_model_path: None,
+        local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
+        local_llm_hello_temperature: default_local_llm_hello_temperature(),
+        local_llm_hello_top_p: default_local_llm_hello_top_p(),
         custom_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::Never,
         word_correction_threshold: default_word_correction_threshold(),
