@@ -14,7 +14,7 @@ const buildTranscriptEntries = (
     .map((entry) => ({
       id: entry.id,
       timestamp: entry.timestamp,
-      text: entry.post_processed_text ?? entry.transcription_text,
+      text: entry.post_processed_text ?? "",
     }))
     .filter((entry) => entry.text.trim().length > 0);
 

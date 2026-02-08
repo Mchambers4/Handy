@@ -5,8 +5,24 @@ import NotesList from "@/components/notes/NotesList";
 import { useNotes } from "@/hooks/useNotes";
 import { useTranscriptTypeaheadProvider } from "@/hooks/useTranscriptTypeaheadProvider";
 import type { Note } from "@/lib/types";
+import type { TranscriptSuggestionEntry } from "@/lib/suggestions/fuseSuggestionProvider";
 
 const AUTOSAVE_DEBOUNCE_MS = 400;
+const TYPEAHEAD_NOTE_TITLE = "Typeahead Buffer (System)";
+
+const buildTypeaheadBuffer = (entries: TranscriptSuggestionEntry[]): string => {
+  const header = `Typeahead entries: ${entries.length}`;
+  if (entries.length === 0) {
+    return `${header}\n\n(no post-processed entries yet)`;
+  }
+
+  const body = entries
+    .map((entry) => entry.text.trim())
+    .filter((text) => text.length > 0)
+    .join("\n\n");
+
+  return `${header}\n\n${body}`;
+};
 
 const NotesView = () => {
   const { t } = useTranslation();
@@ -21,6 +37,7 @@ const NotesView = () => {
     retryNoteSync,
     saveState,
     setSaveState,
+    isLoading,
   } = useNotes();
   const { provider: suggestionProvider, transcriptCount, transcriptEntries } =
     useTranscriptTypeaheadProvider();
@@ -48,6 +65,37 @@ const NotesView = () => {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+
+    const nextBody = buildTypeaheadBuffer(transcriptEntries);
+    const matches = notes.filter(
+      (note) => note.title === TYPEAHEAD_NOTE_TITLE,
+    );
+
+    if (matches.length > 0) {
+      const sorted = [...matches].sort(
+        (a, b) =>
+          new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+      );
+      const primary = sorted[0];
+
+      if (primary.body !== nextBody) {
+        void updateNote(primary.id, nextBody, primary.title);
+      }
+
+      for (const duplicate of sorted.slice(1)) {
+        void deleteNote(duplicate.id);
+      }
+
+      return;
+    }
+
+    void createNote(nextBody, TYPEAHEAD_NOTE_TITLE);
+  }, [createNote, deleteNote, isLoading, notes, transcriptEntries, updateNote]);
 
   const saveNote = async (note: Note, body: string) => {
     if (body === note.body) {
