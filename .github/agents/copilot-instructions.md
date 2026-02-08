@@ -5,6 +5,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 ## Active Technologies
 - Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-store, serde, zustand, react, vite (009-ai-prompt-settings)
 - Tauri store (settings_store.json) for app settings; SQLite for history (unaffected) (009-ai-prompt-settings)
+- TypeScript ~5.6.3 (React 18.3), Rust 2021 (Tauri 2.9) + React, Vite, Tailwind CSS, Zustand, Tauri APIs (010-recordings-queue-hero)
+- N/A (no new storage for this UI-only change) (010-recordings-queue-hero)
 
 - Rust (stable), TypeScript 5.6, React 18, Tauri 2 + tauri, rusqlite, rusqlite_migration, tauri-plugin-store, tauri-specta, Vite (002-history-sync-status)
 - SQLite (history.db) and recordings on disk (002-history-sync-status)
@@ -35,10 +37,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 010-recordings-queue-hero: Added TypeScript ~5.6.3 (React 18.3), Rust 2021 (Tauri 2.9) + React, Vite, Tailwind CSS, Zustand, Tauri APIs
 - 009-ai-prompt-settings: Added Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-store, serde, zustand, react, vite
 
 - 008-local-llm-qa-inbox: Added Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-log, rusqlite + rusqlite_migration, uuid, react, zustand, vite
-- 007-embedded-llama-hello: Added Rust (stable via Cargo), TypeScript/React (Vite) + Tauri, tauri-plugin-log, tokio, React, llama.cpp (new, vendored), cmake crate (build integration)
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->
