@@ -10,6 +10,7 @@ import {
   Inbox,
 } from "lucide-react";
 import { useSettings } from "../hooks/useSettings";
+import { FEATURE_FLAGS } from "../lib/constants/featureFlags";
 import {
   GeneralSettings,
   HistorySettings,
@@ -42,13 +43,13 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.notes",
     icon: FileText,
     component: NotesView,
-    enabled: () => true,
+    enabled: () => FEATURE_FLAGS.notes,
   },
   inbox: {
     labelKey: "sidebar.inbox",
     icon: Inbox,
     component: InboxView,
-    enabled: () => true,
+    enabled: () => FEATURE_FLAGS.inbox,
   },
   history: {
     labelKey: "sidebar.history",

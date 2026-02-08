@@ -582,6 +582,25 @@ impl HistoryManager {
     pub async fn delete_entry(&self, id: i64) -> Result<()> {
         let conn = self.get_connection()?;
 
+        // Clean up related QA data first, if any.
+        if let Some(thread_id) = conn
+            .query_row(
+                "SELECT id FROM qa_threads WHERE transcript_id = ?1",
+                params![id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+        {
+            conn.execute(
+                "DELETE FROM qa_entries WHERE thread_id = ?1",
+                params![thread_id],
+            )?;
+            conn.execute(
+                "DELETE FROM qa_threads WHERE id = ?1",
+                params![thread_id],
+            )?;
+        }
+
         // Get the entry to find the file name
         if let Some(entry) = self.get_entry_by_id(id).await? {
             // Delete the audio file first
