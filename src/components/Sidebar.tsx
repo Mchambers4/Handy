@@ -9,6 +9,7 @@ import {
   FileText,
   Inbox,
 } from "lucide-react";
+import appIcon from "../assets/icon.png";
 import { useSettings } from "../hooks/useSettings";
 import { FEATURE_FLAGS } from "../lib/constants/featureFlags";
 import {
@@ -98,7 +99,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { settings } = useSettings();
   const isCompact = activeSection === "history";
   const appName = t("sidebar.appName");
-  const appInitial = appName?.trim()?.[0] ?? "H";
 
   const availableSections = Object.entries(SECTIONS_CONFIG)
     .filter(([_, config]) => config.enabled(settings))
@@ -112,15 +112,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           : "w-32 px-2 border-mid-gray/15"
       }`}
     >
-      {isCompact ? (
-        <div className="mt-3 mb-2 flex items-center justify-center w-9 h-9 rounded-full border border-mid-gray/20 text-xs font-semibold text-text/60">
-          {appInitial}
-        </div>
-      ) : (
-        <div className="m-4 text-base font-semibold text-text/80">
-          {appName}
-        </div>
-      )}
+      <div
+        className={`mt-3 mb-2 flex items-center justify-center ${
+          isCompact ? "w-9 h-9" : "w-11 h-11"
+        }`}
+      >
+        <img
+          src={appIcon}
+          alt={appName}
+          className={isCompact ? "w-7 h-7" : "w-9 h-9"}
+        />
+      </div>
       <div
         className={`flex flex-col w-full items-center gap-1 pt-2 ${
           isCompact ? "border-t border-mid-gray/10" : "border-t border-mid-gray/15"
