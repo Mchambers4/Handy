@@ -114,6 +114,12 @@ impl QaAnswerState {
             .ok()
             .and_then(|mut state| state.take())
     }
+
+    pub fn clear_active(&self) {
+        if let Ok(mut state) = self.active_thread_id.lock() {
+            *state = None;
+        }
+    }
 }
 
 impl QAManager {

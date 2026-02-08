@@ -76,6 +76,35 @@ pub async fn start_qa_answer_recording(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn arm_qa_answer_thread(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_detail(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    if thread.is_none() {
+        return Err("QA thread not found".to_string());
+    }
+
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.set_active(thread_id);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn clear_qa_answer_thread(app: AppHandle) -> Result<(), String> {
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.clear_active();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn rerun_qa_thread(
     app: AppHandle,
     qa_manager: State<'_, Arc<QAManager>>,

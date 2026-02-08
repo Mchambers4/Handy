@@ -5,6 +5,7 @@ import { WordCorrectionThreshold } from "./WordCorrectionThreshold";
 import { LogLevelSelector } from "./LogLevelSelector";
 import { PasteDelay } from "./PasteDelay";
 import { SettingsGroup } from "../../ui/SettingsGroup";
+import { Button } from "../../ui/Button";
 import { AlwaysOnMicrophone } from "../AlwaysOnMicrophone";
 import { SoundPicker } from "../SoundPicker";
 import { ClamshellMicrophoneSelector } from "../ClamshellMicrophoneSelector";
@@ -14,12 +15,21 @@ import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
 import { LocalLlmHello } from "./LocalLlmHello";
 import { QaPromptSettings } from "./QaPromptSettings";
+import { commands } from "@/bindings";
 
 export const DebugSettings: React.FC = () => {
   const { t } = useTranslation();
   const { getSetting } = useSettings();
   const pushToTalk = getSetting("push_to_talk");
   const isLinux = type() === "linux";
+
+  const handleOpenRecordingsFolder = async () => {
+    try {
+      await commands.openRecordingsFolder();
+    } catch (error) {
+      console.error("Failed to open recordings folder:", error);
+    }
+  };
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
@@ -37,6 +47,13 @@ export const DebugSettings: React.FC = () => {
         <ClamshellMicrophoneSelector descriptionMode="tooltip" grouped={true} />
         <LocalLlmHello />
         <QaPromptSettings />
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={handleOpenRecordingsFolder}
+        >
+          {t("settings.history.openFolder")}
+        </Button>
         {/* Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration */}
         {!isLinux && (
           <ShortcutInput

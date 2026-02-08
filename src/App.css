@@ -115,6 +115,20 @@
   letter-spacing: 0.2em;
 }
 
+.recordings-transcript-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.recordings-transcript {
+  max-width: 44rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+  word-break: break-word;
+}
+
 @media (prefers-color-scheme: dark) {
   .recordings-hero {
     background: linear-gradient(

@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { produce } from "immer";
 import { commands, type ModelInfo } from "@/bindings";
 import { getTranslatedModelName } from "../../lib/utils/modelTranslation";
+import { useSettings } from "@/hooks/useSettings";
 import ModelStatusButton from "./ModelStatusButton";
 import DownloadProgressDisplay from "./DownloadProgressDisplay";
 
@@ -43,6 +44,7 @@ interface ModelSelectorProps {
 
 const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
   const { t } = useTranslation();
+  const { settings } = useSettings();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [currentModelId, setCurrentModelId] = useState<string>("");
   const [modelStatus, setModelStatus] = useState<ModelStatus>("unloaded");
@@ -372,6 +374,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
           displayText={getModelDisplayText()}
           showCaret={false}
           showText={false}
+          showIndicator={settings?.debug_mode ?? false}
         />
       </div>
 

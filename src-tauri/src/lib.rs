@@ -376,6 +376,8 @@ pub fn run() {
         commands::qa::list_qa_threads,
         commands::qa::get_qa_thread,
         commands::qa::start_qa_answer_recording,
+        commands::qa::arm_qa_answer_thread,
+        commands::qa::clear_qa_answer_thread,
         commands::qa::rerun_qa_thread,
         commands::notes::list_notes,
         commands::notes::create_note,

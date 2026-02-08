@@ -8,46 +8,29 @@ import React, {
 import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
-import { Copy, Check, Trash2, FolderOpen } from "lucide-react";
+import { Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { commands, type HistoryEntry } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
+import { useSettings } from "@/hooks/useSettings";
 import { getHeroEntry, groupRecordings } from "./recordingsQueue";
-
-interface OpenRecordingsButtonProps {
-  onClick: () => void;
-  label: string;
-}
-
-const OpenRecordingsButton: React.FC<OpenRecordingsButtonProps> = ({
-  onClick,
-  label,
-}) => (
-  <Button
-    onClick={onClick}
-    variant="secondary"
-    size="sm"
-    className="flex items-center gap-2"
-    title={label}
-  >
-    <FolderOpen className="w-4 h-4" />
-    <span>{label}</span>
-  </Button>
-);
 
 export const HistorySettings: React.FC = () => {
   const { t } = useTranslation();
+  const { settings } = useSettings();
   const osType = useOsType();
   const needsAttentionLabel = "Needs attention";
   const readyForReviewLabel = "Ready for review";
   const earlierLabel = "Earlier";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isHeroRecording, setIsHeroRecording] = useState(false);
+  const [isHeroArmed, setIsHeroArmed] = useState(false);
+  const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
+  const [expandedEntryId, setExpandedEntryId] = useState<number | null>(null);
 
   const nextQuestionEntry = useMemo(
     () => getHeroEntry(historyEntries),
@@ -145,34 +128,78 @@ export const HistorySettings: React.FC = () => {
     }
   };
 
-  const openRecordingsFolder = async () => {
-    try {
-      await commands.openRecordingsFolder();
-    } catch (error) {
-      console.error("Failed to open recordings folder:", error);
-    }
-  };
-
   const handleAnswerNextQuestion = () => {
     if (!nextQuestionEntry?.qa_thread_id) {
       return;
     }
     const threadId = nextQuestionEntry.qa_thread_id;
     commands
-      .startQaAnswerRecording(threadId)
+      .armQaAnswerThread(threadId)
       .then((result) => {
         if (result.status === "ok") {
-          setIsHeroRecording(result.data.recording);
+          setIsHeroArmed(true);
+          setArmedThreadId(threadId);
           setHeroRecordError(null);
         } else {
-          setHeroRecordError(result.error ?? "Failed to start recording");
+          setHeroRecordError(result.error ?? "Failed to arm recording");
         }
       })
       .catch((error) => {
-        console.error("Failed to start recording:", error);
-        setHeroRecordError("Failed to start recording");
+        console.error("Failed to arm recording:", error);
+        setHeroRecordError("Failed to arm recording");
       });
   };
+
+  const handleCancelHeroArm = () => {
+    setIsHeroArmed(false);
+    setArmedThreadId(null);
+    setHeroRecordError(null);
+    commands.clearQaAnswerThread().catch((error) => {
+      console.error("Failed to clear QA answer target:", error);
+    });
+  };
+
+  useEffect(() => {
+    if (!isHeroArmed) {
+      return;
+    }
+
+    if (!nextQuestionEntry?.qa_thread_id) {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+      return;
+    }
+
+    if (armedThreadId && nextQuestionEntry.qa_thread_id !== armedThreadId) {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+    }
+  }, [isHeroArmed, armedThreadId, nextQuestionEntry?.qa_thread_id]);
+
+  const recordBinding = settings?.bindings?.transcribe?.current_binding;
+  const formattedHotkey = recordBinding
+    ? recordBinding
+        .split("+")
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join("+")
+    : null;
+  const hotkeyInstruction = formattedHotkey
+    ? t(
+        "settings.history.recordHotkeyInstruction",
+        `Press ${formattedHotkey} to begin.`,
+      )
+    : t(
+        "settings.history.recordHotkeyInstructionGeneric",
+        "Press your record hotkey to begin.",
+      );
 
   if (loading) {
     return (
@@ -184,10 +211,6 @@ export const HistorySettings: React.FC = () => {
                 {t("settings.history.title")}
               </h2>
             </div>
-            <OpenRecordingsButton
-              onClick={openRecordingsFolder}
-              label={t("settings.history.openFolder")}
-            />
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -209,10 +232,6 @@ export const HistorySettings: React.FC = () => {
                 {t("settings.history.title")}
               </h2>
             </div>
-            <OpenRecordingsButton
-              onClick={openRecordingsFolder}
-              label={t("settings.history.openFolder")}
-            />
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -233,10 +252,6 @@ export const HistorySettings: React.FC = () => {
               {t("settings.history.title")}
             </h2>
           </div>
-          <OpenRecordingsButton
-            onClick={openRecordingsFolder}
-            label={t("settings.history.openFolder")}
-          />
         </div>
         {nextQuestionEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
@@ -247,11 +262,31 @@ export const HistorySettings: React.FC = () => {
               {nextQuestionEntry.qa_current_question}
             </div>
             <div className="mt-4">
-              <Button onClick={handleAnswerNextQuestion}>
-                {isHeroRecording
-                  ? t("inbox.recording")
-                  : t("settings.history.answerQuestion")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  onClick={handleAnswerNextQuestion}
+                  disabled={isHeroArmed}
+                >
+                  {isHeroArmed
+                    ? t("settings.history.waitingForHotkey", "Waiting for hotkey...")
+                    : t("settings.history.answerQuestion")}
+                </Button>
+                {isHeroArmed ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleCancelHeroArm}
+                    className="text-text/70 hover:text-text"
+                  >
+                    {t("settings.history.cancel", "Cancel")}
+                  </Button>
+                ) : null}
+              </div>
+              {isHeroArmed ? (
+                <div className="mt-2 text-xs text-text/60">
+                  {hotkeyInstruction}
+                </div>
+              ) : null}
             </div>
             {heroRecordError ? (
               <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
@@ -269,7 +304,10 @@ export const HistorySettings: React.FC = () => {
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
-                    onCopyText={() => copyToClipboard(entry.transcription_text)}
+                    isExpanded={expandedEntryId === entry.id}
+                    onSelect={() => setExpandedEntryId(entry.id)}
+                    onCollapse={() => setExpandedEntryId(null)}
+                    showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -288,7 +326,10 @@ export const HistorySettings: React.FC = () => {
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
-                    onCopyText={() => copyToClipboard(entry.transcription_text)}
+                    isExpanded={expandedEntryId === entry.id}
+                    onSelect={() => setExpandedEntryId(entry.id)}
+                    onCollapse={() => setExpandedEntryId(null)}
+                    showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -307,7 +348,10 @@ export const HistorySettings: React.FC = () => {
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
-                    onCopyText={() => copyToClipboard(entry.transcription_text)}
+                    isExpanded={expandedEntryId === entry.id}
+                    onSelect={() => setExpandedEntryId(entry.id)}
+                    onCollapse={() => setExpandedEntryId(null)}
+                    showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -324,7 +368,10 @@ export const HistorySettings: React.FC = () => {
 
 interface HistoryEntryProps {
   entry: HistoryEntry;
-  onCopyText: () => void;
+  isExpanded: boolean;
+  onSelect: () => void;
+  onCollapse: () => void;
+  showStatusIndicators: boolean;
   onCopyContent: (text: string) => void;
   getAudioUrl: (fileName: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
@@ -332,13 +379,15 @@ interface HistoryEntryProps {
 
 const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   entry,
-  onCopyText,
+  isExpanded,
+  onSelect,
+  onCollapse,
+  showStatusIndicators,
   onCopyContent,
   getAudioUrl,
   deleteAudio,
 }) => {
   const { t, i18n } = useTranslation();
-  const [showCopied, setShowCopied] = useState(false);
   const [copyIndicator, setCopyIndicator] = useState<"narrative" | "report" | null>(
     null,
   );
@@ -346,17 +395,13 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const deleteArmTimer = useRef<number | null>(null);
   const notAnsweredLabel = "Not yet answered.";
   const emptyNarrativeLabel = "No narrative yet";
+  const showDetailsLabel = t("settings.history.showDetails", "Show details");
+  const hideDetailsLabel = t("settings.history.hideDetails", "Hide details");
 
   const handleLoadAudio = useCallback(
     () => getAudioUrl(entry.file_name),
     [getAudioUrl, entry.file_name],
   );
-
-  const handleCopyText = () => {
-    onCopyText();
-    setShowCopied(true);
-    setTimeout(() => setShowCopied(false), 2000);
-  };
 
   const handleDeleteEntry = async () => {
     if (!isDeleteArmed) {
@@ -384,7 +429,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const needsAttention = Boolean(
     entry.qa_current_question && entry.qa_thread_id,
   );
-  const entryStateLabel = needsAttention ? "Needs attention" : "Ready for review";
+  const isFinalizing =
+    entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+  const entryStateLabel = needsAttention
+    ? "Needs attention"
+    : isFinalizing
+      ? "Finalizing"
+      : "Ready for review";
+  const attentionSublabel = needsAttention ? "Clarification required" : null;
 
   // Sync status indicator colors
   const getSyncStatusColor = () => {
@@ -531,131 +583,178 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }, []);
 
   return (
-    <div className="bg-background border border-mid-gray/20 rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4">
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-2">
-          <div
-            className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
-            title={getSyncStatusTitle()}
-          />
-          <div
-            className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
-            title={getAiStatusTitle()}
-          />
-          <p className="text-sm font-medium">{formattedDate}</p>
-          <span className="text-[11px] font-semibold tracking-[0.18em] uppercase text-mid-gray">
-            {entryStateLabel}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={handleCopyText}
-            className="text-text/50 hover:text-logo-primary  hover:border-logo-primary transition-colors cursor-pointer"
-            title={t("settings.history.copyToClipboard")}
-          >
-            {showCopied ? (
-              <Check width={16} height={16} />
-            ) : (
-              <Copy width={16} height={16} />
-            )}
-          </button>
-          <button
-            onClick={handleDeleteEntry}
-            className={`transition-colors cursor-pointer ${
-              isDeleteArmed
-                ? "text-red-400 hover:text-red-300"
-                : "text-text/50 hover:text-text/70"
-            }`}
-            title={t("settings.history.delete")}
-          >
-            <Trash2 width={16} height={16} />
-          </button>
-        </div>
-      </div>
-      <div className="space-y-5">
-        <section className="space-y-2">
-          <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-            {t("settings.history.transcriptLabel")}
-          </div>
-          <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-            {transcriptText.length > 0 ? transcriptText : "--"}
-          </p>
-        </section>
-
-        {qaItems.length > 0 ? (
-          <section className="space-y-3 border-t border-mid-gray/20 pt-4">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.followUpLabel")}
-            </div>
-            <div className="space-y-3">
-              {qaItems.map((item, index) => (
+    <div
+      className={`relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors ${
+        needsAttention
+          ? "border-logo-primary/30"
+          : "border-mid-gray/20"
+      } ${
+        isExpanded
+          ? "border-mid-gray/40 shadow-[0_8px_22px_-18px_rgba(15,15,15,0.6)] ring-1 ring-mid-gray/20"
+          : ""
+      }`}
+    >
+      {needsAttention ? (
+        <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-logo-primary/40" />
+      ) : null}
+      <button
+        type="button"
+        onClick={() => (isExpanded ? onCollapse() : onSelect())}
+        aria-expanded={isExpanded}
+        className="w-full flex justify-between items-center gap-4 text-left rounded-md px-1 -mx-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 hover:bg-mid-gray/5 transition-colors"
+      >
+        <div className="flex flex-col items-start gap-1">
+          <div className="flex items-center gap-2">
+            {showStatusIndicators ? (
+              <>
                 <div
-                  key={`${item.question}-${index}`}
-                  className="rounded-md border border-mid-gray/20 bg-mid-gray/5 p-3 space-y-1"
-                >
-                  <div className="text-sm text-text/90">
-                    <span className="text-mid-gray">
-                      {t("settings.history.questionPrefix")}
-                    </span>{" "}
-                    {item.question}
-                  </div>
-                  <div className="text-sm text-text/80">
-                    <span className="text-mid-gray">
-                      {t("settings.history.answerPrefix")}
-                    </span>{" "}
-                    {item.answer && item.answer.length > 0
-                      ? item.answer
-                      : notAnsweredLabel}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {showAiError ? (
-              <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
-                {entry.qa_last_error}
-              </div>
+                  className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
+                  title={getSyncStatusTitle()}
+                />
+                <div
+                  className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
+                  title={getAiStatusTitle()}
+                />
+              </>
             ) : null}
+            <p className="text-sm font-medium">{formattedDate}</p>
+            <span
+              className={`text-[11px] font-semibold tracking-[0.18em] uppercase ${
+                needsAttention
+                  ? "text-text/90"
+                  : "text-mid-gray"
+              }`}
+            >
+              {entryStateLabel}
+            </span>
+          </div>
+          {attentionSublabel ? (
+            <span className="text-xs text-text/60">
+              {attentionSublabel}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1 text-xs font-medium text-text/60">
+          <span>{isExpanded ? hideDetailsLabel : showDetailsLabel}</span>
+          {isExpanded ? (
+            <ChevronUp width={14} height={14} />
+          ) : (
+            <ChevronDown width={14} height={14} />
+          )}
+        </div>
+      </button>
+      {isExpanded ? (
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-3 border-t border-mid-gray/20 pt-3">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.actionsLabel", "Actions")}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap md:flex-nowrap">
+              {hasDraftNarrative ? (
+                <>
+                  <Button
+                    size="sm"
+                    onClick={handleCopyNarrative}
+                    className="h-7 whitespace-nowrap"
+                  >
+                    {t("settings.history.copyNarrative")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleCopyFullReport}
+                    className="h-7 whitespace-nowrap"
+                  >
+                    {t("settings.history.copyFullReport")}
+                  </Button>
+                </>
+              ) : null}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleDeleteEntry}
+                className={`h-7 whitespace-nowrap border ${
+                  isDeleteArmed
+                    ? "border-red-400 text-red-200 bg-red-500/10 hover:bg-red-500/15 hover:text-red-100 hover:border-red-400 focus-visible:ring-2 focus-visible:ring-red-400/60"
+                    : "border-mid-gray/30 text-text/60 hover:text-text hover:border-mid-gray/40 focus-visible:ring-2 focus-visible:ring-mid-gray/40"
+                }`}
+              >
+                {t("settings.history.delete")}
+              </Button>
+              {copyIndicator ? (
+                <span className="text-xs text-text/60 whitespace-nowrap">
+                  {t("settings.history.copiedLabel", "Copied")}
+                </span>
+              ) : null}
+            </div>
+          </div>
+          <section className="space-y-2">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.transcriptLabel")}
+            </div>
+            <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+              {transcriptText.length > 0 ? transcriptText : "--"}
+            </p>
           </section>
-        ) : null}
 
-        <section className="space-y-3 border-t border-mid-gray/20 pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {qaItems.length > 0 ? (
+            <section className="space-y-3 border-t border-mid-gray/20 pt-4 text-text/85">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                {t("settings.history.followUpLabel")}
+              </div>
+              <div className="space-y-2">
+                {qaItems.map((item, index) => (
+                  <div
+                    key={`${item.question}-${index}`}
+                    className="rounded-md border border-mid-gray/20 bg-mid-gray/5 px-3 py-2.5 space-y-1"
+                  >
+                    <div className="text-sm text-text/90">
+                      <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                        {t("settings.history.questionPrefix")}
+                      </span>{" "}
+                      {item.question}
+                    </div>
+                    <div className="text-sm text-text/80">
+                      <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                        {t("settings.history.answerPrefix")}
+                      </span>{" "}
+                      {item.answer && item.answer.length > 0 ? (
+                        item.answer
+                      ) : (
+                        <span className="text-text/50">{notAnsweredLabel}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {showAiError ? (
+                <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                  {entry.qa_last_error}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section className="space-y-3 border-t border-mid-gray/20 pt-4">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.draftNarrativeLabel")}
             </div>
-            {hasDraftNarrative ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleCopyNarrative}
-                >
-                  {t("settings.history.copyNarrative")}
-                  {copyIndicator === "narrative" ? (
-                    <Check width={14} height={14} className="ml-2" />
-                  ) : null}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleCopyFullReport}
-                >
-                  {t("settings.history.copyFullReport")}
-                  {copyIndicator === "report" ? (
-                    <Check width={14} height={14} className="ml-2" />
-                  ) : null}
-                </Button>
-              </div>
-            ) : null}
+            <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+              {hasDraftNarrative ? draftNarrativeText : emptyNarrativeLabel}
+            </p>
+          </section>
+
+          <div className="border-t border-mid-gray/20 pt-3">
+            <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
           </div>
-          <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-            {hasDraftNarrative ? draftNarrativeText : emptyNarrativeLabel}
+        </div>
+      ) : (
+        <div>
+          <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+            {transcriptText.length > 0 ? transcriptText : "--"}
           </p>
-        </section>
-      </div>
-      <div className="border-t border-mid-gray/20 pt-3">
-        <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
-      </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -16,6 +16,7 @@ interface ModelStatusButtonProps {
   onClick?: () => void;
   showCaret?: boolean;
   showText?: boolean;
+  showIndicator?: boolean;
   className?: string;
 }
 
@@ -26,6 +27,7 @@ const ModelStatusButton: React.FC<ModelStatusButtonProps> = ({
   onClick,
   showCaret = true,
   showText = true,
+  showIndicator = true,
   className = "",
 }) => {
   const getStatusColor = (status: ModelStatus): string => {
@@ -55,7 +57,9 @@ const ModelStatusButton: React.FC<ModelStatusButtonProps> = ({
 
   const content = (
     <>
-      <div className={`w-2 h-2 rounded-full ${getStatusColor(status)}`} />
+      {showIndicator ? (
+        <div className={`w-2 h-2 rounded-full ${getStatusColor(status)}`} />
+      ) : null}
       {showText && <span className="max-w-28 truncate">{displayText}</span>}
       {showCaret && (
         <svg

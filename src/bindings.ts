@@ -765,6 +765,22 @@ async startQaAnswerRecording(threadId: string) : Promise<Result<StartQaAnswerRec
     else return { status: "error", error: e  as any };
 }
 },
+async armQaAnswerThread(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("arm_qa_answer_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async clearQaAnswerThread() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clear_qa_answer_thread") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async rerunQaThread(threadId: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("rerun_qa_thread", { threadId }) };
