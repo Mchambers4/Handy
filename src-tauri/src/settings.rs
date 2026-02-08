@@ -712,7 +712,7 @@ pub fn get_default_settings() -> AppSettings {
         translate_to_english: false,
         selected_language: "auto".to_string(),
         overlay_position: default_overlay_position(),
-        debug_mode: false,
+        debug_mode: true,
         log_level: default_log_level(),
         local_llm_hello_model_path: None,
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),

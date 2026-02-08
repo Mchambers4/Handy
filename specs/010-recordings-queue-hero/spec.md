@@ -12,6 +12,7 @@
 - Q: How is the highest-priority question determined for the hero? → A: Oldest unanswered question across all recordings (FIFO).
 - Q: How should copy actions behave when narrative content is empty? → A: Hide copy actions and show a brief “No narrative yet” line.
 - Q: What localization scope applies to new/updated UI text? → A: English only.
+- Q: Which screen should be updated for this work? → A: The existing Recordings page (History settings), not the Inbox view, and keep current hero messaging copy unchanged.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -100,9 +101,11 @@ As an officer, I open a recording and see a consistent, calm detail layout with 
 - **FR-007**: The recording detail view MUST present three clearly labeled sections in a consistent order: Transcript, Follow-up Q&A, Draft Narrative.
 - **FR-008**: The Follow-up Q&A section MUST render questions and answers as structured pairs and label unanswered questions as "Not yet answered."
 - **FR-009**: The detail view MUST provide visible copy actions for narrative and full report, and confirm successful copy with light feedback.
+- **FR-010**: The page MUST minimize navigation choices so there is always one obvious next action at a time.
 - **FR-011**: When narrative content is empty, the detail view MUST hide copy actions and show a brief "No narrative yet" indicator.
 - **FR-012**: New or updated UI text for this feature MUST be English only.
-- **FR-010**: The page MUST minimize navigation choices so there is always one obvious next action at a time.
+- **FR-013**: Changes MUST be implemented on the existing Recordings page (History settings view) and MUST NOT rely on or resurrect the Inbox view.
+- **FR-014**: Existing hero messaging copy on the Recordings page MUST remain unchanged.
 
 ### Assumptions
 
@@ -124,6 +127,7 @@ As an officer, I open a recording and see a consistent, calm detail layout with 
 
 - Changes to transcription, model selection, or backend processing logic.
 - New settings, permissions flows, or onboarding changes.
+- Any work on the Inbox view or Inbox components.
 
 ### Dependencies
 

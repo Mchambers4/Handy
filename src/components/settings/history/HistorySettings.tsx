@@ -15,6 +15,7 @@ import { readFile } from "@tauri-apps/plugin-fs";
 import { commands, type HistoryEntry } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
+import { getHeroEntry, groupRecordings } from "./recordingsQueue";
 
 interface OpenRecordingsButtonProps {
   onClick: () => void;
@@ -40,16 +41,21 @@ const OpenRecordingsButton: React.FC<OpenRecordingsButtonProps> = ({
 export const HistorySettings: React.FC = () => {
   const { t } = useTranslation();
   const osType = useOsType();
+  const needsAttentionLabel = "Needs attention";
+  const readyForReviewLabel = "Ready for review";
+  const earlierLabel = "Earlier";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [isHeroRecording, setIsHeroRecording] = useState(false);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
 
   const nextQuestionEntry = useMemo(
-    () =>
-      historyEntries.find((entry) =>
-        Boolean(entry.qa_current_question && entry.qa_thread_id),
-      ) ?? null,
+    () => getHeroEntry(historyEntries),
+    [historyEntries],
+  );
+
+  const queueGroups = useMemo(
+    () => groupRecordings(historyEntries),
     [historyEntries],
   );
 
@@ -233,7 +239,7 @@ export const HistorySettings: React.FC = () => {
           />
         </div>
         {nextQuestionEntry ? (
-          <div className="rounded-xl border border-mid-gray/30 bg-background p-5 shadow-sm">
+          <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.nextQuestionLabel")}
             </div>
@@ -252,17 +258,64 @@ export const HistorySettings: React.FC = () => {
             ) : null}
           </div>
         ) : null}
-        <div className="space-y-4">
-          {historyEntries.map((entry) => (
-            <HistoryEntryComponent
-              key={entry.id}
-              entry={entry}
-              onCopyText={() => copyToClipboard(entry.transcription_text)}
-              onCopyContent={copyToClipboard}
-              getAudioUrl={getAudioUrl}
-              deleteAudio={deleteAudioEntry}
-            />
-          ))}
+        <div className="space-y-6">
+          {queueGroups.needsAttention.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {needsAttentionLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.needsAttention.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    onCopyText={() => copyToClipboard(entry.transcription_text)}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {queueGroups.readyForReview.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {readyForReviewLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.readyForReview.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    onCopyText={() => copyToClipboard(entry.transcription_text)}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {queueGroups.archived.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {earlierLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.archived.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    onCopyText={() => copyToClipboard(entry.transcription_text)}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -286,8 +339,13 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [showCopied, setShowCopied] = useState(false);
+  const [copyIndicator, setCopyIndicator] = useState<"narrative" | "report" | null>(
+    null,
+  );
   const [isDeleteArmed, setIsDeleteArmed] = useState(false);
   const deleteArmTimer = useRef<number | null>(null);
+  const notAnsweredLabel = "Not yet answered.";
+  const emptyNarrativeLabel = "No narrative yet";
 
   const handleLoadAudio = useCallback(
     () => getAudioUrl(entry.file_name),
@@ -323,6 +381,10 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   };
 
   const formattedDate = formatDateTime(String(entry.timestamp), i18n.language);
+  const needsAttention = Boolean(
+    entry.qa_current_question && entry.qa_thread_id,
+  );
+  const entryStateLabel = needsAttention ? "Needs attention" : "Ready for review";
 
   // Sync status indicator colors
   const getSyncStatusColor = () => {
@@ -423,11 +485,22 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     return items;
   }, [qaPairs, entry.qa_current_question]);
 
+  const draftNarrativeText = (entry.draft_narrative ?? "").trim();
+  const hasDraftNarrative = draftNarrativeText.length > 0;
+
   const handleCopyNarrative = () => {
-    onCopyContent(entry.draft_narrative ?? "");
+    if (!hasDraftNarrative) {
+      return;
+    }
+    onCopyContent(draftNarrativeText);
+    setCopyIndicator("narrative");
+    setTimeout(() => setCopyIndicator(null), 2000);
   };
 
   const handleCopyFullReport = () => {
+    if (!hasDraftNarrative) {
+      return;
+    }
     const sections: string[] = [];
     if (transcriptText.length > 0) {
       sections.push(`TRANSCRIPT\n${transcriptText}`);
@@ -436,21 +509,17 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       const qaText = qaItems
         .map((item) => {
           const answer =
-            item.answer && item.answer.length > 0 ? item.answer : "--";
+            item.answer && item.answer.length > 0 ? item.answer : notAnsweredLabel;
           return `Q: ${item.question}\nA: ${answer}`;
         })
         .join("\n\n");
       sections.push(`FOLLOW-UP Q&A\n${qaText}`);
     }
-    if (entry.draft_narrative !== null) {
-      const narrativeText =
-        entry.draft_narrative.trim().length > 0
-          ? entry.draft_narrative.trim()
-          : "--";
-      sections.push(`DRAFT NARRATIVE\n${narrativeText}`);
-    }
+    sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
 
     onCopyContent(sections.join("\n\n"));
+    setCopyIndicator("report");
+    setTimeout(() => setCopyIndicator(null), 2000);
   };
 
   useEffect(() => {
@@ -474,6 +543,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             title={getAiStatusTitle()}
           />
           <p className="text-sm font-medium">{formattedDate}</p>
+          <span className="text-[11px] font-semibold tracking-[0.18em] uppercase text-mid-gray">
+            {entryStateLabel}
+          </span>
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -531,7 +603,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                     <span className="text-mid-gray">
                       {t("settings.history.answerPrefix")}
                     </span>{" "}
-                    {item.answer && item.answer.length > 0 ? item.answer : "--"}
+                    {item.answer && item.answer.length > 0
+                      ? item.answer
+                      : notAnsweredLabel}
                   </div>
                 </div>
               ))}
@@ -544,12 +618,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           </section>
         ) : null}
 
-        {entry.draft_narrative !== null ? (
-          <section className="space-y-3 border-t border-mid-gray/20 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                {t("settings.history.draftNarrativeLabel")}
-              </div>
+        <section className="space-y-3 border-t border-mid-gray/20 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.draftNarrativeLabel")}
+            </div>
+            {hasDraftNarrative ? (
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
@@ -557,6 +631,9 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                   onClick={handleCopyNarrative}
                 >
                   {t("settings.history.copyNarrative")}
+                  {copyIndicator === "narrative" ? (
+                    <Check width={14} height={14} className="ml-2" />
+                  ) : null}
                 </Button>
                 <Button
                   size="sm"
@@ -564,16 +641,17 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                   onClick={handleCopyFullReport}
                 >
                   {t("settings.history.copyFullReport")}
+                  {copyIndicator === "report" ? (
+                    <Check width={14} height={14} className="ml-2" />
+                  ) : null}
                 </Button>
               </div>
-            </div>
-            <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-              {entry.draft_narrative.trim().length > 0
-                ? entry.draft_narrative
-                : "--"}
-            </p>
-          </section>
-        ) : null}
+            ) : null}
+          </div>
+          <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+            {hasDraftNarrative ? draftNarrativeText : emptyNarrativeLabel}
+          </p>
+        </section>
       </div>
       <div className="border-t border-mid-gray/20 pt-3">
         <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />

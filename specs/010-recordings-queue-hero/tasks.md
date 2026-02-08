@@ -21,7 +21,7 @@ description: "Task list for Recordings Queue Review Surface"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create queue helper module skeleton in src/lib/qaInboxQueue.ts
+- [x] T001 Create recordings queue helper module skeleton in src/components/settings/history/recordingsQueue.ts
 
 ---
 
@@ -31,8 +31,9 @@ description: "Task list for Recordings Queue Review Surface"
 
 **Critical**: No user story work can begin until this phase is complete
 
-- [ ] T002 Implement queue grouping and hero selection helpers in src/lib/qaInboxQueue.ts
-- [ ] T003 Update sidebar visual de-emphasis and hide debug entry in normal operation in src/components/Sidebar.tsx and src/App.css
+- [x] T002 Implement FIFO hero selection and queue grouping helpers in src/components/settings/history/recordingsQueue.ts
+- [x] T003 [P] De-emphasize sidebar styling and gate Debug visibility behind debug mode in src/components/Sidebar.tsx
+- [x] T004 [P] Add base hero/queue visual styling in src/App.css
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
 
@@ -46,9 +47,9 @@ description: "Task list for Recordings Queue Review Surface"
 
 ### Implementation for User Story 1
 
-- [ ] T004 [P] [US1] Create a dominant hero component in src/components/inbox/InboxHero.tsx with English-only copy for attention-required vs completed states
-- [ ] T005 [US1] Wire hero state selection and primary action in src/components/inbox/InboxView.tsx using helpers from src/lib/qaInboxQueue.ts
-- [ ] T006 [US1] Add hero layout styling in src/App.css to ensure visual dominance
+- [x] T005 [US1] Refine hero layout in src/components/settings/history/HistorySettings.tsx without changing existing copy
+- [x] T006 [US1] Wire hero state selection using helpers from src/components/settings/history/recordingsQueue.ts in src/components/settings/history/HistorySettings.tsx
+- [x] T007 [US1] Ensure hero action remains a single dominant action using existing copy in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently
 
@@ -62,9 +63,9 @@ description: "Task list for Recordings Queue Review Surface"
 
 ### Implementation for User Story 2
 
-- [ ] T007 [P] [US2] Create status pill component for queue items in src/components/inbox/InboxStatusPill.tsx
-- [ ] T008 [US2] Refactor list rendering into grouped sections in src/components/inbox/InboxView.tsx using queue helpers
-- [ ] T009 [US2] Add queue list styling (group headers, spacing, emphasis) in src/App.css
+- [x] T008 [US2] Refactor list rendering into grouped sections in src/components/settings/history/HistorySettings.tsx using queue helpers
+- [x] T009 [US2] Add queue list styling (group headers, spacing, emphasis) in src/App.css
+- [x] T010 [US2] Add per-entry state indicator derived from HistoryEntry fields in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: User Story 2 should be fully functional and testable independently
 
@@ -78,10 +79,9 @@ description: "Task list for Recordings Queue Review Surface"
 
 ### Implementation for User Story 3
 
-- [ ] T010 [P] [US3] Add clipboard helper with success toast in src/lib/clipboard.ts
-- [ ] T011 [US3] Fetch transcript text via history entries and render Transcript section in src/components/inbox/InboxDetail.tsx
-- [ ] T012 [US3] Render Follow-up Q&A pairs and Draft Narrative empty state in src/components/inbox/InboxDetail.tsx
-- [ ] T013 [US3] Add copy narrative and full report actions with confirmation in src/components/inbox/InboxDetail.tsx
+- [x] T011 [US3] Update transcript, Q&A, and draft narrative sections in src/components/settings/history/HistorySettings.tsx to match the required layout and labels
+- [x] T012 [US3] Render unanswered Q&A as "Not yet answered." and hide copy actions when narrative is empty in src/components/settings/history/HistorySettings.tsx
+- [x] T013 [US3] Add copy narrative and full report actions with confirmation feedback in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -112,7 +112,7 @@ description: "Task list for Recordings Queue Review Surface"
 
 ### Parallel Opportunities
 
-- T004 and T007 and T010 can proceed in parallel (new components/helpers)
+- T005 and T008 and T011 can proceed in parallel (separate sections/files)
 - After T002/T003, US1/US2/US3 can proceed in parallel if staffed
 
 ---
@@ -120,8 +120,8 @@ description: "Task list for Recordings Queue Review Surface"
 ## Parallel Example: User Story 1
 
 ```bash
-Task: "Create a dominant hero component in src/components/inbox/InboxHero.tsx"
-Task: "Add hero layout styling in src/App.css"
+Task: "Refine hero layout in src/components/settings/history/HistorySettings.tsx"
+Task: "Add base hero/queue visual styling in src/App.css"
 ```
 
 ---
@@ -129,7 +129,7 @@ Task: "Add hero layout styling in src/App.css"
 ## Parallel Example: User Story 2
 
 ```bash
-Task: "Create status pill component for queue items in src/components/inbox/InboxStatusPill.tsx"
+Task: "Create status pill component for queue items in src/components/settings/history/HistoryStatusPill.tsx"
 Task: "Add queue list styling (group headers, spacing, emphasis) in src/App.css"
 ```
 
@@ -138,8 +138,8 @@ Task: "Add queue list styling (group headers, spacing, emphasis) in src/App.css"
 ## Parallel Example: User Story 3
 
 ```bash
-Task: "Add clipboard helper with success toast in src/lib/clipboard.ts"
-Task: "Render Follow-up Q&A pairs and Draft Narrative empty state in src/components/inbox/InboxDetail.tsx"
+Task: "Update transcript, Q&A, and draft narrative sections in src/components/settings/history/HistorySettings.tsx"
+Task: "Render unanswered Q&A as \"Not yet answered.\" in src/components/settings/history/HistorySettings.tsx"
 ```
 
 ---
@@ -172,5 +172,7 @@ Task: "Render Follow-up Q&A pairs and Draft Narrative empty state in src/compone
 ## Notes
 
 - All new UI copy must be English only.
-- Hero prioritization uses the oldest unanswered question (FIFO) across all threads.
-- Queue grouping maps QaThreadStatus to Needs attention, Ready for review, or Earlier/archived.
+- Hero prioritization uses the oldest unanswered question (FIFO) across all recordings.
+- Queue grouping uses HistoryEntry fields (qa_status, qa_current_question, qa_thread_id) to map Needs attention, Ready for review, or Earlier/archived.
+- Do not modify existing hero messaging copy; adjust layout only.
+- Do not use or modify Inbox components.

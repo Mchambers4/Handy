@@ -7,7 +7,7 @@
 
 ## Summary
 
-Deliver a queue-driven Recordings page that highlights a single next action via a dominant hero, groups recordings by attention state, and standardizes the detail view into transcript, Q&A, and draft narrative sections. Implementation is a frontend UI polish in the existing React/Tauri app with no backend or storage changes.
+Deliver a queue-driven Recordings page in the existing History settings view that highlights a single next action via a dominant hero, groups recordings by attention state, and standardizes the detail view into transcript, Q&A, and draft narrative sections. Implementation is frontend-only UI polish in the React/Tauri app, with no backend or storage changes and no work on the Inbox view.
 
 ## Technical Context
 
@@ -24,7 +24,7 @@ Deliver a queue-driven Recordings page that highlights a single next action via 
 **Target Platform**: Windows/macOS/Linux desktop via Tauri
 **Project Type**: Tauri desktop app (frontend React + backend Rust)  
 **Performance Goals**: Maintain responsive UI; target 60 fps interactions on the Recordings page  
-**Constraints**: Offline-capable; minimize navigation and cognitive load; English-only UI text for this change  
+**Constraints**: Offline-capable; minimize navigation and cognitive load; English-only UI text for this change; keep existing hero copy unchanged; do not modify Inbox view  
 **Scale/Scope**: Single screen UI polish; no new backend flows
 
 ## Constitution Check
@@ -62,8 +62,11 @@ src/
 ├── App.tsx
 ├── App.css
 ├── components/
-│   ├── notes/
 │   ├── settings/
+│   │   └── history/
+│   │       ├── HistorySettings.tsx
+│   │       └── recordingsQueue.ts
+│   ├── notes/
 │   ├── shared/
 │   └── ui/
 ├── hooks/
@@ -75,7 +78,7 @@ src-tauri/
 └── tauri.conf.json
 ```
 
-**Structure Decision**: Tauri desktop app with React frontend in `src/` and Rust backend in `src-tauri/`. This feature is frontend-only and will focus on components/styles in `src/`.
+**Structure Decision**: Tauri desktop app with React frontend in `src/` and Rust backend in `src-tauri/`. This feature is frontend-only and will focus on the Recordings page in `src/components/settings/history/` plus shared styling in `src/App.css`.
 
 ## Complexity Tracking
 

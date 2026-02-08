@@ -98,3 +98,29 @@
   stroke: var(--color-logo-stroke);
   stroke-width: 1;
 }
+
+.recordings-hero {
+  background: linear-gradient(
+    135deg,
+    rgba(114, 166, 255, 0.18),
+    rgba(251, 251, 251, 0.85)
+  );
+}
+
+.recordings-queue-group {
+  padding-top: 0.25rem;
+}
+
+.recordings-queue-header {
+  letter-spacing: 0.2em;
+}
+
+@media (prefers-color-scheme: dark) {
+  .recordings-hero {
+    background: linear-gradient(
+      135deg,
+      rgba(75, 140, 255, 0.2),
+      rgba(44, 43, 41, 0.9)
+    );
+  }
+}
