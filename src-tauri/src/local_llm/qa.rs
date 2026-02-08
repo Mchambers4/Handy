@@ -114,6 +114,11 @@ pub fn run_final_prompt(
     transcript: &str,
     qa_entries: &[QaEntry],
 ) -> Result<FinalPromptOutput, LocalLlmError> {
+    let mut final_settings = settings.clone();
+    if final_settings.max_tokens < 64 {
+        final_settings.max_tokens = 128;
+    }
+
     let qa_block = render_qa_block(qa_entries);
     let prompt = format!(
     "You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.\n\n\
@@ -133,7 +138,7 @@ Paragraph guidance:\n\
 Return exactly ONE paragraph and nothing else."
 );
 
-    let result = runner.run_hello(Some(prompt), settings);
+    let result = runner.run_hello(Some(prompt.clone()), &final_settings);
 
     match &result {
         Ok(output) => {
@@ -162,9 +167,40 @@ Return exactly ONE paragraph and nothing else."
     }
 
     let result = result?;
-    Ok(FinalPromptOutput {
-        narrative: result.text.trim().to_string(),
-    })
+    let mut narrative = result.text.trim().to_string();
+    if narrative.is_empty() {
+        warn!(
+            "Local LLM QA: empty final narrative; retrying with higher token budget thread_id={} max_tokens={} temperature={} top_p={}",
+            thread_id,
+            final_settings.max_tokens,
+            final_settings.temperature,
+            final_settings.top_p
+        );
+
+        let mut retry_settings = final_settings.clone();
+        if retry_settings.max_tokens < 256 {
+            retry_settings.max_tokens = 256;
+        }
+        if retry_settings.temperature < 0.7 {
+            retry_settings.temperature = 0.7;
+        }
+        if retry_settings.top_p < 0.95 {
+            retry_settings.top_p = 0.95;
+        }
+
+        let retry_prompt = format!(
+            "{prompt}\n\nStart immediately with the narrative paragraph."
+        );
+        let retry_result = runner.run_hello(Some(retry_prompt), &retry_settings)?;
+        narrative = retry_result.text.trim().to_string();
+        if narrative.is_empty() {
+            return Err(LocalLlmError {
+                message: "Local LLM returned an empty draft narrative".to_string(),
+            });
+        }
+    }
+
+    Ok(FinalPromptOutput { narrative })
 }
 
 fn render_qa_block(entries: &[QaEntry]) -> String {

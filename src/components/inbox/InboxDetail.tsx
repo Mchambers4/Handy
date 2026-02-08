@@ -15,6 +15,7 @@ const InboxDetail: React.FC<InboxDetailProps> = ({ threadId }) => {
   const [thread, setThread] = useState<QaThreadDetail | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadThread = async () => {
@@ -44,6 +45,11 @@ const InboxDetail: React.FC<InboxDetailProps> = ({ threadId }) => {
   };
 
   const handleRerun = async () => {
+    if (isRetrying) {
+      return;
+    }
+
+    setIsRetrying(true);
     const result = await commands.rerunQaThread(threadId);
     if (result.status === "ok") {
       setError(null);
@@ -51,6 +57,7 @@ const InboxDetail: React.FC<InboxDetailProps> = ({ threadId }) => {
     } else {
       setError(result.error ?? "Failed to rerun prompt");
     }
+    setIsRetrying(false);
   };
 
   if (isLoading) {
@@ -115,7 +122,17 @@ const InboxDetail: React.FC<InboxDetailProps> = ({ threadId }) => {
 
       {thread.last_error ? (
         <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
-          {thread.last_error}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{thread.last_error}</span>
+            <Button
+              onClick={handleRerun}
+              size="sm"
+              variant="secondary"
+              disabled={isRetrying}
+            >
+              {t("inbox.rerunPrompt")}
+            </Button>
+          </div>
         </div>
       ) : null}
 
