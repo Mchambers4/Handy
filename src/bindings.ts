@@ -835,7 +835,7 @@ export type BindingResponse = { success: boolean; binding: ShortcutBinding | nul
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine"
-export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; draft_narrative: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
+export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
 /**
  * Result of changing keyboard implementation
  */

@@ -1,4 +1,8 @@
-use crate::local_llm::{run_final_prompt, run_question_prompt, LocalLlmHelloSettings, LocalLlmRunner};
+use crate::local_llm::{
+    run_final_prompt_server,
+    run_question_prompt_server,
+    LocalLlmHelloSettings,
+};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::qa::{QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary, QAManager};
 use crate::settings::get_settings;
@@ -104,25 +108,36 @@ pub async fn rerun_qa_thread(
         grammar_root: None,
     };
 
-    let runner = LocalLlmRunner::new();
-    let question_result = run_question_prompt(
-        &runner,
+    qa_manager
+        .update_thread_question(
+            &thread_id,
+            QaThreadStatus::Captured,
+            thread.step_index,
+            None,
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+
+    let question_result = run_question_prompt_server(
+        &app,
         &llm_settings,
         &thread_id,
         &transcript_text,
         &qa_entries,
         thread.step_index,
-    );
+    )
+    .await;
 
     match question_result {
         Ok(output) if output.is_done => {
-            let final_result = run_final_prompt(
-                &runner,
+            let final_result = run_final_prompt_server(
+                &app,
                 &llm_settings,
                 &thread_id,
                 &transcript_text,
                 &qa_entries,
-            );
+            )
+            .await;
             match final_result {
                 Ok(final_output) => qa_manager
                     .set_draft_narrative(&thread_id, final_output.narrative)

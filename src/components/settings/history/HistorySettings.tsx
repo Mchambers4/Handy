@@ -229,6 +229,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const { t, i18n } = useTranslation();
   const [showCopied, setShowCopied] = useState(false);
   const [isDeleteArmed, setIsDeleteArmed] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
   const deleteArmTimer = useRef<number | null>(null);
 
   const handleLoadAudio = useCallback(
@@ -264,6 +266,19 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     }
   };
 
+  const handleRecordAnswer = async () => {
+    if (!entry.qa_thread_id) {
+      return;
+    }
+    const result = await commands.startQaAnswerRecording(entry.qa_thread_id);
+    if (result.status === "ok") {
+      setIsRecording(result.data.recording);
+      setRecordError(null);
+    } else {
+      setRecordError(result.error ?? "Failed to start recording");
+    }
+  };
+
   const formattedDate = formatDateTime(String(entry.timestamp), i18n.language);
 
   // Sync status indicator colors
@@ -291,6 +306,43 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     }
   };
 
+  const getAiStatusColor = () => {
+    switch (entry.qa_status) {
+      case "error":
+        return "bg-red-500";
+      case "draft_ready":
+      case "needs_answer":
+      case "ready_for_final":
+        return "bg-green-500";
+      case "captured":
+        return "bg-yellow-400";
+      default:
+        return "bg-gray-400";
+    }
+  };
+
+  const getAiStatusTitle = () => {
+    switch (entry.qa_status) {
+      case "error":
+        return entry.qa_last_error
+          ? `AI error: ${entry.qa_last_error}`
+          : "AI error";
+      case "draft_ready":
+      case "needs_answer":
+      case "ready_for_final":
+        return "AI ready";
+      case "captured":
+        return "AI thinking";
+      default:
+        return "AI idle";
+    }
+  };
+
+  const showQuestionPanel = Boolean(
+    entry.qa_current_question && entry.qa_thread_id,
+  );
+  const showAiError = entry.qa_status === "error" && entry.qa_last_error;
+
   useEffect(() => {
     return () => {
       if (deleteArmTimer.current) {
@@ -306,6 +358,10 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           <div
             className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
             title={getSyncStatusTitle()}
+          />
+          <div
+            className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
+            title={getAiStatusTitle()}
           />
           <p className="text-sm font-medium">{formattedDate}</p>
         </div>
@@ -334,6 +390,26 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           </button>
         </div>
       </div>
+      {showQuestionPanel ? (
+        <div className="rounded-md border border-yellow-400/40 bg-yellow-400/10 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm text-text">
+              {entry.qa_current_question}
+            </div>
+            <Button onClick={handleRecordAnswer} size="sm">
+              {isRecording ? t("inbox.recording") : t("inbox.recordAnswer")}
+            </Button>
+          </div>
+          {recordError ? (
+            <div className="pt-2 text-xs text-red-300">{recordError}</div>
+          ) : null}
+        </div>
+      ) : null}
+      {showAiError ? (
+        <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+          {entry.qa_last_error}
+        </div>
+      ) : null}
       <p className="italic text-text/90 text-sm pb-2 select-text cursor-text">
         {entry.transcription_text}
       </p>

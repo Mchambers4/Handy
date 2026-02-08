@@ -41,7 +41,7 @@ fn build_llama_cpp() {
         .define("BUILD_SHARED_LIBS", "ON")
         .define("LLAMA_BUILD_TESTS", "OFF")
         .define("LLAMA_BUILD_EXAMPLES", "OFF")
-        .define("LLAMA_BUILD_SERVER", "OFF")
+        .define("LLAMA_BUILD_SERVER", "ON")
         .define("LLAMA_BUILD_BENCHMARK", "OFF")
         .define("GGML_OPENMP", "OFF");
 
@@ -75,12 +75,85 @@ fn build_llama_cpp() {
         }
     }
 
+    copy_llama_server_binary(&dst, &manifest_dir);
+
     cc::Build::new()
         .cpp(true)
         .file(&shim_path)
         .include(llama_dir.join("include"))
         .include(llama_dir.join("ggml").join("include"))
         .compile("handy_llama_shim");
+}
+
+fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::path::Path) {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::env;
+
+    if env::var("TAURI_ENV").ok().as_deref() == Some("dev")
+        || env::var("PROFILE").ok().as_deref() == Some("debug")
+        || env::var("CARGO_CFG_DEBUG_ASSERTIONS").ok().is_some()
+    {
+        return;
+    }
+
+    let (server_name, output_name) = if cfg!(target_os = "windows") {
+        ("llama-server.exe", "llama-server.exe")
+    } else {
+        ("llama-server", "llama-server")
+    };
+
+    let candidate_dirs: Vec<PathBuf> = vec![
+        build_dir.join("bin"),
+        build_dir.join("Release").join("bin"),
+        build_dir.join("Debug").join("bin"),
+        build_dir.join("RelWithDebInfo").join("bin"),
+        build_dir.join("MinSizeRel").join("bin"),
+    ];
+
+    let mut found = None;
+    for dir in candidate_dirs {
+        let candidate = dir.join(server_name);
+        if candidate.exists() {
+            found = Some(candidate);
+            break;
+        }
+    }
+
+    let Some(server_path) = found else {
+        println!(
+            "cargo:warning=llama-server binary not found in build output (skipping copy)"
+        );
+        return;
+    };
+
+    let resources_dir = manifest_dir.join("resources").join("llama");
+    if let Err(err) = fs::create_dir_all(&resources_dir) {
+        println!(
+            "cargo:warning=Failed to create resources/llama directory: {err}"
+        );
+        return;
+    }
+
+    let output_path = resources_dir.join(output_name);
+    let should_copy = match (fs::metadata(&server_path), fs::metadata(&output_path)) {
+        (Ok(src_meta), Ok(dst_meta)) => {
+            let size_changed = src_meta.len() != dst_meta.len();
+            let src_newer = match (src_meta.modified(), dst_meta.modified()) {
+                (Ok(src_time), Ok(dst_time)) => src_time > dst_time,
+                _ => false,
+            };
+            size_changed || src_newer
+        }
+        (Ok(_), Err(_)) => true,
+        _ => false,
+    };
+
+    if should_copy {
+        if let Err(err) = fs::copy(&server_path, &output_path) {
+            println!("cargo:warning=Failed to copy llama-server: {err}");
+        }
+    }
 }
 
 /// Generate tray menu translations from frontend locale files.

@@ -256,6 +256,7 @@ impl QAManager {
         )?;
 
         self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
 
         Ok(())
     }

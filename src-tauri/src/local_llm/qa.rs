@@ -1,14 +1,19 @@
-use crate::local_llm::{LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner};
+use crate::local_llm::{
+    run_llama_server_completion,
+    LocalLlmError,
+    LocalLlmHelloSettings,
+    LocalLlmRunner,
+};
 use crate::managers::qa::QaEntry;
 use log::{info, warn};
 use serde::Deserialize;
+use std::path::Path;
+use tauri::AppHandle;
 
 const SENTINEL_ACTION: &str = "done";
 const ALLOWED_FIELDS: [&str; 6] = [
     "location", "datetime", "reason", "people", "actions", "outcome",
 ];
-const FALLBACK_JSON: &str =
-    r#"{"action":"ask","field":"reason","question":"What was the reason for your response?"}"#;
 
 #[derive(Debug, Clone)]
 pub struct QuestionPromptOutput {
@@ -107,6 +112,66 @@ Example:\n\
     parse_question_output(&result.text)
 }
 
+pub async fn run_question_prompt_server(
+    app: &AppHandle,
+    settings: &LocalLlmHelloSettings,
+    thread_id: &str,
+    transcript: &str,
+    qa_entries: &[QaEntry],
+    step_index: i64,
+) -> Result<QuestionPromptOutput, LocalLlmError> {
+    if step_index >= 2 {
+        return Ok(QuestionPromptOutput {
+            question: None,
+            is_done: true,
+        });
+    }
+
+    let qa_block = render_qa_block(qa_entries);
+    let prompt = format!(
+        "You are selecting the next action for a police notes Q&A loop.\n\n\
+Transcript:\n{transcript}\n\n\
+Q&A:\n{qa_block}\n\n\
+TurnIndex: {step_index}\n\n\
+Return ONLY a JSON object. No commentary.\n\
+Allowed JSON forms:\n\
+{{\"action\":\"done\"}}\n\
+{{\"action\":\"ask\",\"field\":\"location\",\"question\":\"...\"}}\n\n\
+Rules:\n\
+- If TurnIndex is 0 or 1, action must be \"ask\".\n\
+- If TurnIndex is 2 or greater, action must be \"done\".\n\
+- field must be one of: location, datetime, reason, people, actions, outcome.\n\
+- question must be one sentence.\n\
+- Do NOT include the current date/time unless explicitly present in Transcript or Q&A.\n\n\
+Example:\n\
+{{\"action\":\"ask\",\"field\":\"location\",\"question\":\"What is the exact address or intersection?\"}}"
+    );
+
+    let mut question_settings = settings.clone();
+    question_settings.temperature = 0.0;
+    question_settings.top_p = 1.0;
+    question_settings.max_tokens = 96;
+    question_settings.stop_on_newline = false;
+    question_settings.grammar = None;
+    question_settings.grammar_root = None;
+
+    let model_path = resolve_model_path(settings)?;
+    let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &question_settings)
+        .await
+        .map_err(|err| LocalLlmError { message: err })?;
+
+    info!(
+        "Local LLM QA: thread_id={} prompt_kind=question step_index={} model_path={} tokens_generated={} elapsed_ms={} status=success",
+        thread_id,
+        step_index,
+        model_path,
+        result.tokens_generated,
+        result.elapsed_ms
+    );
+
+    parse_question_output(&result.text)
+}
+
 pub fn run_final_prompt(
     runner: &LocalLlmRunner,
     settings: &LocalLlmHelloSettings,
@@ -115,8 +180,8 @@ pub fn run_final_prompt(
     qa_entries: &[QaEntry],
 ) -> Result<FinalPromptOutput, LocalLlmError> {
     let mut final_settings = settings.clone();
-    if final_settings.max_tokens < 64 {
-        final_settings.max_tokens = 128;
+    if final_settings.max_tokens < 256 {
+        final_settings.max_tokens = 256;
     }
 
     let qa_block = render_qa_block(qa_entries);
@@ -178,8 +243,8 @@ Return exactly ONE paragraph and nothing else."
         );
 
         let mut retry_settings = final_settings.clone();
-        if retry_settings.max_tokens < 256 {
-            retry_settings.max_tokens = 256;
+        if retry_settings.max_tokens < 512 {
+            retry_settings.max_tokens = 512;
         }
         if retry_settings.temperature < 0.7 {
             retry_settings.temperature = 0.7;
@@ -192,6 +257,93 @@ Return exactly ONE paragraph and nothing else."
             "{prompt}\n\nStart immediately with the narrative paragraph."
         );
         let retry_result = runner.run_hello(Some(retry_prompt), &retry_settings)?;
+        narrative = retry_result.text.trim().to_string();
+        if narrative.is_empty() {
+            return Err(LocalLlmError {
+                message: "Local LLM returned an empty draft narrative".to_string(),
+            });
+        }
+    }
+
+    Ok(FinalPromptOutput { narrative })
+}
+
+pub async fn run_final_prompt_server(
+    app: &AppHandle,
+    settings: &LocalLlmHelloSettings,
+    thread_id: &str,
+    transcript: &str,
+    qa_entries: &[QaEntry],
+) -> Result<FinalPromptOutput, LocalLlmError> {
+    let mut final_settings = settings.clone();
+    if final_settings.max_tokens < 256 {
+        final_settings.max_tokens = 256;
+    }
+
+    let qa_block = render_qa_block(qa_entries);
+    let prompt = format!(
+    "You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.\n\n\
+Transcript:\n{transcript}\n\n\
+Q&A:\n{qa_block}\n\n\
+Rules:\n\
+- Use ONLY facts explicitly stated in the Transcript and Q&A. Do NOT invent or guess.\n\
+- If a detail is missing (date/time/location/names/actions), omit it.\n\
+- Keep it professional and factual. No opinions, no drama, no extra commentary.\n\
+- Prefer simple past tense. Avoid adjectives like \"clearly\", \"obviously\", \"suspicious\" unless the officer explicitly used them.\n\
+- If you refer to the officer, use \"I\" (first person) to match dictated notes.\n\
+- Do not include headings, bullet points, labels, or quotes.\n\n\
+Paragraph guidance:\n\
+- 3–6 sentences max.\n\
+- Include, if present: dispatch/reason for contact, location, time, who was contacted, what was observed, actions taken, and outcome.\n\
+- If there was no enforcement action, state the disposition plainly (e.g., \"The subject left without issue.\").\n\n\
+Return exactly ONE paragraph and nothing else."
+    );
+
+    let model_path = resolve_model_path(settings)?;
+    let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &final_settings)
+        .await
+        .map_err(|err| LocalLlmError { message: err })?;
+
+    info!(
+        "Local LLM QA: thread_id={} prompt_kind=final model_path={} tokens_generated={} elapsed_ms={} status=success",
+        thread_id,
+        model_path,
+        result.tokens_generated,
+        result.elapsed_ms
+    );
+
+    let mut narrative = result.text.trim().to_string();
+    if narrative.is_empty() {
+        warn!(
+            "Local LLM QA: empty final narrative; retrying with higher token budget thread_id={} max_tokens={} temperature={} top_p={}",
+            thread_id,
+            final_settings.max_tokens,
+            final_settings.temperature,
+            final_settings.top_p
+        );
+
+        let mut retry_settings = final_settings.clone();
+        if retry_settings.max_tokens < 512 {
+            retry_settings.max_tokens = 512;
+        }
+        if retry_settings.temperature < 0.7 {
+            retry_settings.temperature = 0.7;
+        }
+        if retry_settings.top_p < 0.95 {
+            retry_settings.top_p = 0.95;
+        }
+
+        let retry_prompt = format!(
+            "{prompt}\n\nStart immediately with the narrative paragraph."
+        );
+        let retry_result = run_llama_server_completion(
+            app,
+            Path::new(&model_path),
+            &retry_prompt,
+            &retry_settings,
+        )
+        .await
+        .map_err(|err| LocalLlmError { message: err })?;
         narrative = retry_result.text.trim().to_string();
         if narrative.is_empty() {
             return Err(LocalLlmError {
@@ -222,28 +374,13 @@ fn render_qa_block(entries: &[QaEntry]) -> String {
 }
 
 fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmError> {
-    let json = match extract_first_json_object(raw) {
-        Some(value) => value,
-        None => {
-            log::error!(
-                "No JSON object found in question output, falling back. Raw output: {}",
-                raw.trim()
-            );
-            return parse_question_output(FALLBACK_JSON);
-        }
-    };
+    let json = extract_first_json_object(raw).ok_or_else(|| LocalLlmError {
+        message: format!("No JSON object found in question output: {}", raw.trim()),
+    })?;
 
-    let action: QaAction = match serde_json::from_str(json) {
-        Ok(parsed) => parsed,
-        Err(err) => {
-            log::error!(
-                "Invalid question JSON, falling back. Error: {} JSON was: {}",
-                err,
-                json
-            );
-            return parse_question_output(FALLBACK_JSON);
-        }
-    };
+    let action: QaAction = serde_json::from_str(json).map_err(|err| LocalLlmError {
+        message: format!("Invalid question JSON: {err}. JSON was: {json}"),
+    })?;
 
     match action {
         QaAction::Done => Ok(QuestionPromptOutput {
@@ -271,6 +408,27 @@ fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmErro
             })
         }
     }
+}
+
+fn resolve_model_path(settings: &LocalLlmHelloSettings) -> Result<String, LocalLlmError> {
+    let model_path = settings.model_path.as_ref().ok_or_else(|| LocalLlmError {
+        message: "Local LLM model path is not set".to_string(),
+    })?;
+
+    let trimmed = model_path.trim();
+    if trimmed.is_empty() {
+        return Err(LocalLlmError {
+            message: "Local LLM model path is empty".to_string(),
+        });
+    }
+
+    if !Path::new(trimmed).exists() {
+        return Err(LocalLlmError {
+            message: format!("Local LLM model path not found: {}", trimmed),
+        });
+    }
+
+    Ok(trimmed.to_string())
 }
 
 fn extract_first_json_object(source: &str) -> Option<&str> {

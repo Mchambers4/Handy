@@ -2,10 +2,9 @@
 use crate::apple_intelligence;
 use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
 use crate::local_llm::{
-    run_final_prompt,
-    run_question_prompt,
+    run_final_prompt_server,
+    run_question_prompt_server,
     LocalLlmHelloSettings,
-    LocalLlmRunner,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
@@ -477,26 +476,35 @@ impl ShortcutAction for TranscribeAction {
                                         grammar: None,
                                         grammar_root: None,
                                     };
-                                    let runner = LocalLlmRunner::new();
                                     let next_step = thread_record.step_index + 1;
-                                    let question_result = run_question_prompt(
-                                        &runner,
+                                    let _ = qa_clone.update_thread_question(
+                                        &thread_id,
+                                        QaThreadStatus::Captured,
+                                        thread_record.step_index,
+                                        None,
+                                        None,
+                                    );
+
+                                    let question_result = run_question_prompt_server(
+                                        &ah_for_qa,
                                         &llm_settings,
                                         &thread_id,
                                         &transcript_text,
                                         &qa_entries,
                                         next_step,
-                                    );
+                                    )
+                                    .await;
 
                                     match question_result {
                                         Ok(output) if output.is_done => {
-                                            let final_result = run_final_prompt(
-                                                &runner,
+                                            let final_result = run_final_prompt_server(
+                                                &ah_for_qa,
                                                 &llm_settings,
                                                 &thread_id,
                                                 &transcript_text,
                                                 &qa_entries,
-                                            );
+                                            )
+                                            .await;
                                             match final_result {
                                                 Ok(final_output) => {
                                                     if let Err(e) = qa_clone.set_draft_narrative(
@@ -595,25 +603,34 @@ impl ShortcutAction for TranscribeAction {
                                     grammar_root: None,
                                 };
 
-                                let runner = LocalLlmRunner::new();
-                                let question_result = run_question_prompt(
-                                    &runner,
+                                let _ = qa_clone.update_thread_question(
+                                    &thread_id,
+                                    QaThreadStatus::Captured,
+                                    0,
+                                    None,
+                                    None,
+                                );
+
+                                let question_result = run_question_prompt_server(
+                                    &ah_for_qa,
                                     &llm_settings,
                                     &thread_id,
                                     &final_text_for_qa,
                                     &[],
                                     0,
-                                );
+                                )
+                                .await;
 
                                 match question_result {
                                     Ok(output) if output.is_done => {
-                                        let final_result = run_final_prompt(
-                                            &runner,
+                                        let final_result = run_final_prompt_server(
+                                            &ah_for_qa,
                                             &llm_settings,
                                             &thread_id,
                                             &final_text_for_qa,
                                             &[],
-                                        );
+                                        )
+                                        .await;
                                         match final_result {
                                             Ok(final_output) => {
                                                 if let Err(e) = qa_clone.set_draft_narrative(
