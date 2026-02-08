@@ -8,6 +8,7 @@ use tauri_plugin_store::StoreExt;
 
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
+pub const QA_PROMPT_MAX_LENGTH: usize = 8000;
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "lowercase")]
@@ -285,6 +286,12 @@ pub struct AppSettings {
     pub local_llm_hello_temperature: f32,
     #[serde(default = "default_local_llm_hello_top_p")]
     pub local_llm_hello_top_p: f32,
+    #[serde(default = "default_qa_question_prompt")]
+    pub qa_question_prompt: String,
+    #[serde(default = "default_qa_report_prompt")]
+    pub qa_report_prompt: String,
+    #[serde(default)]
+    pub qa_prompts_updated_at: Option<String>,
     #[serde(default)]
     pub custom_words: Vec<String>,
     #[serde(default)]
@@ -534,6 +541,60 @@ fn default_post_process_prompts() -> Vec<LLMPrompt> {
     }]
 }
 
+fn default_qa_question_prompt() -> String {
+    r#"You are selecting the next action for a police notes Q&A loop.
+
+Transcript:
+{{transcript}}
+
+Q&A:
+{{qa_block}}
+
+TurnIndex: {{turn_index}}
+
+Return ONLY a JSON object. No commentary.
+Allowed JSON forms:
+{"action":"done"}
+{"action":"ask","field":"location","question":"..."}
+
+Rules:
+- If TurnIndex is 0 or 1, action must be "ask".
+- If TurnIndex is 2 or greater, action must be "done".
+- field must be one of: location, datetime, reason, people, actions, outcome.
+- question must be one sentence.
+- Do NOT include the current date/time unless explicitly present in Transcript or Q&A.
+
+Example:
+{"action":"ask","field":"location","question":"What is the exact address or intersection?"}"#
+        .to_string()
+}
+
+fn default_qa_report_prompt() -> String {
+    r#"You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.
+
+Transcript:
+{{transcript}}
+
+Q&A:
+{{qa_block}}
+
+Rules:
+- Use ONLY facts explicitly stated in the Transcript and Q&A. Do NOT invent or guess.
+- If a detail is missing (date/time/location/names/actions), omit it.
+- Keep it professional and factual. No opinions, no drama, no extra commentary.
+- Prefer simple past tense. Avoid adjectives like "clearly", "obviously", "suspicious" unless the officer explicitly used them.
+- If you refer to the officer, use "I" (first person) to match dictated notes.
+- Do not include headings, bullet points, labels, or quotes.
+
+Paragraph guidance:
+- 3–6 sentences max.
+- Include, if present: dispatch/reason for contact, location, time, who was contacted, what was observed, actions taken, and outcome.
+- If there was no enforcement action, state the disposition plainly (e.g., "The subject left without issue.").
+
+Return exactly ONE paragraph and nothing else."#
+        .to_string()
+}
+
 fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
     let mut changed = false;
     for provider in default_post_process_providers() {
@@ -571,6 +632,33 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
     }
 
     changed
+}
+
+fn ensure_qa_prompt_defaults(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+    if settings.qa_question_prompt.trim().is_empty() {
+        settings.qa_question_prompt = default_qa_question_prompt();
+        changed = true;
+    }
+    if settings.qa_report_prompt.trim().is_empty() {
+        settings.qa_report_prompt = default_qa_report_prompt();
+        changed = true;
+    }
+    changed
+}
+
+pub fn validate_qa_prompt(prompt: &str) -> Result<(), String> {
+    let trimmed = prompt.trim();
+    if trimmed.is_empty() {
+        return Err("Prompt must be non-empty".to_string());
+    }
+    if trimmed.chars().count() > QA_PROMPT_MAX_LENGTH {
+        return Err(format!(
+            "Prompt exceeds {} characters",
+            QA_PROMPT_MAX_LENGTH
+        ));
+    }
+    Ok(())
 }
 
 pub const SETTINGS_STORE_PATH: &str = "settings_store.json";
@@ -630,6 +718,9 @@ pub fn get_default_settings() -> AppSettings {
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
         local_llm_hello_temperature: default_local_llm_hello_temperature(),
         local_llm_hello_top_p: default_local_llm_hello_top_p(),
+        qa_question_prompt: default_qa_question_prompt(),
+        qa_report_prompt: default_qa_report_prompt(),
+        qa_prompts_updated_at: None,
         custom_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::Never,
         word_correction_threshold: default_word_correction_threshold(),
@@ -727,6 +818,10 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    if ensure_qa_prompt_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
     settings
 }
 
@@ -748,6 +843,10 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
     };
 
     if ensure_post_process_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
+    if ensure_qa_prompt_defaults(&mut settings) {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 

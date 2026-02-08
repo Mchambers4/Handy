@@ -389,6 +389,25 @@
         "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
         "errorPrefix": "Error:"
       },
+      "qaPrompts": {
+        "question": {
+          "title": "Q&A Question Prompt",
+          "description": "Template used to select the next question in the Q&A loop.",
+          "placeholder": "Enter Q&A question prompt..."
+        },
+        "report": {
+          "title": "Report Generation Prompt",
+          "description": "Template used to draft the final report narrative.",
+          "placeholder": "Enter report prompt..."
+        },
+        "save": "Save",
+        "counter": "{{count}} / {{max}} chars",
+        "placeholders": "Available placeholders: {{transcript}}, {{qa_block}}, {{turn_index}}",
+        "errors": {
+          "empty": "Prompt cannot be empty",
+          "tooLong": "Prompt exceeds {{max}} characters"
+        }
+      },
       "historyLimit": {
         "title": "History Limit",
         "description": "Maximum number of history entries to keep",

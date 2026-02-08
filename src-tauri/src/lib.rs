@@ -318,6 +318,8 @@ pub fn run() {
         shortcut::change_local_llm_hello_max_tokens_setting,
         shortcut::change_local_llm_hello_temperature_setting,
         shortcut::change_local_llm_hello_top_p_setting,
+        shortcut::change_qa_question_prompt_setting,
+        shortcut::change_qa_report_prompt_setting,
         shortcut::change_keyboard_implementation_setting,
         shortcut::get_keyboard_implementation,
         shortcut::handy_keys::start_handy_keys_recording,

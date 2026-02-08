@@ -477,6 +477,8 @@ impl ShortcutAction for TranscribeAction {
                                         grammar: None,
                                         grammar_root: None,
                                     };
+                                    let question_prompt = settings.qa_question_prompt.clone();
+                                    let report_prompt = settings.qa_report_prompt.clone();
                                     let next_step = thread_record.step_index + 1;
                                     let _ = qa_clone.update_thread_question(
                                         &thread_id,
@@ -490,6 +492,7 @@ impl ShortcutAction for TranscribeAction {
                                         &ah_for_qa,
                                         &llm_settings,
                                         &thread_id,
+                                        &question_prompt,
                                         &transcript_text,
                                         &qa_entries,
                                         next_step,
@@ -502,6 +505,7 @@ impl ShortcutAction for TranscribeAction {
                                                 &ah_for_qa,
                                                 &llm_settings,
                                                 &thread_id,
+                                                &report_prompt,
                                                 &transcript_text,
                                                 &qa_entries,
                                             )
@@ -612,6 +616,8 @@ impl ShortcutAction for TranscribeAction {
                                     grammar: None,
                                     grammar_root: None,
                                 };
+                                let question_prompt = settings.qa_question_prompt.clone();
+                                let report_prompt = settings.qa_report_prompt.clone();
 
                                 let _ = qa_clone.update_thread_question(
                                     &thread_id,
@@ -625,6 +631,7 @@ impl ShortcutAction for TranscribeAction {
                                     &ah_for_qa,
                                     &llm_settings,
                                     &thread_id,
+                                    &question_prompt,
                                     &final_text_for_qa,
                                     &[],
                                     0,
@@ -637,6 +644,7 @@ impl ShortcutAction for TranscribeAction {
                                             &ah_for_qa,
                                             &llm_settings,
                                             &thread_id,
+                                            &report_prompt,
                                             &final_text_for_qa,
                                             &[],
                                         )

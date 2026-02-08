@@ -13,6 +13,7 @@ import { UpdateChecksToggle } from "../UpdateChecksToggle";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
 import { LocalLlmHello } from "./LocalLlmHello";
+import { QaPromptSettings } from "./QaPromptSettings";
 
 export const DebugSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -35,6 +36,7 @@ export const DebugSettings: React.FC = () => {
         <AlwaysOnMicrophone descriptionMode="tooltip" grouped={true} />
         <ClamshellMicrophoneSelector descriptionMode="tooltip" grouped={true} />
         <LocalLlmHello />
+        <QaPromptSettings />
         {/* Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration */}
         {!isLinux && (
           <ShortcutInput

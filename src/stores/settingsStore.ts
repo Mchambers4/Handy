@@ -135,6 +135,20 @@ const settingUpdaters: {
     commands.changeLocalLlmHelloTemperatureSetting(value as number),
   local_llm_hello_top_p: (value) =>
     commands.changeLocalLlmHelloTopPSetting(value as number),
+  qa_question_prompt: async (value) => {
+    const result = await commands.changeQaQuestionPromptSetting(
+      value as string,
+    );
+    if (result.status === "error") {
+      throw new Error(result.error);
+    }
+  },
+  qa_report_prompt: async (value) => {
+    const result = await commands.changeQaReportPromptSetting(value as string);
+    if (result.status === "error") {
+      throw new Error(result.error);
+    }
+  },
 };
 
 export const useSettingsStore = create<SettingsStore>()(

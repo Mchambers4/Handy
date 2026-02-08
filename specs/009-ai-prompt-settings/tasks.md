@@ -11,7 +11,7 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Capture current QA prompt defaults in src-tauri/src/settings.rs (mirror hard-coded templates from src-tauri/src/local_llm/qa.rs)
+- [x] T001 Capture current QA prompt defaults in src-tauri/src/settings.rs (mirror hard-coded templates from src-tauri/src/local_llm/qa.rs)
 
 ---
 
@@ -19,10 +19,10 @@
 
 **Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
 
-- [ ] T002 Add qa_question_prompt, qa_report_prompt, qa_prompts_updated_at to AppSettings with defaults in src-tauri/src/settings.rs
-- [ ] T003 [P] Add prompt validation helpers (non-empty, <= 8000 chars) and default backfill in src-tauri/src/settings.rs
-- [ ] T004 [P] Implement change_qa_question_prompt_setting and change_qa_report_prompt_setting commands in src-tauri/src/shortcut/mod.rs
-- [ ] T005 [P] Register new commands in src-tauri/src/lib.rs and update bindings in src/bindings.ts
+- [x] T002 Add qa_question_prompt, qa_report_prompt, qa_prompts_updated_at to AppSettings with defaults in src-tauri/src/settings.rs
+- [x] T003 [P] Add prompt validation helpers (non-empty, <= 8000 chars) and default backfill in src-tauri/src/settings.rs
+- [x] T004 [P] Implement change_qa_question_prompt_setting and change_qa_report_prompt_setting commands in src-tauri/src/shortcut/mod.rs
+- [x] T005 [P] Register new commands in src-tauri/src/lib.rs and update bindings in src/bindings.ts
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -36,9 +36,9 @@
 
 ### Implementation for User Story 1
 
-- [ ] T006 [P] [US1] Add settingsStore update handlers for qa_question_prompt and qa_report_prompt in src/stores/settingsStore.ts
-- [ ] T007 [P] [US1] Create a prompt editor component in src/components/settings/debug/QaPromptSettings.tsx with validation and error display
-- [ ] T008 [US1] Wire QaPromptSettings into src/components/settings/debug/DebugSettings.tsx and add labels in src/i18n/locales/en/translation.json
+- [x] T006 [P] [US1] Add settingsStore update handlers for qa_question_prompt and qa_report_prompt in src/stores/settingsStore.ts
+- [x] T007 [P] [US1] Create a prompt editor component in src/components/settings/debug/QaPromptSettings.tsx with validation and error display
+- [x] T008 [US1] Wire QaPromptSettings into src/components/settings/debug/DebugSettings.tsx and add labels in src/i18n/locales/en/translation.json
 
 **Checkpoint**: User Story 1 is fully functional and testable independently
 
@@ -52,9 +52,9 @@
 
 ### Implementation for User Story 2
 
-- [ ] T009 [P] [US2] Add prompt template rendering helper in src-tauri/src/local_llm/qa.rs (replace {{transcript}}, {{qa_block}}, {{turn_index}})
-- [ ] T010 [US2] Update run_question_prompt(_server) and run_final_prompt(_server) in src-tauri/src/local_llm/qa.rs to use settings templates
-- [ ] T011 [US2] Pass prompt templates from settings in src-tauri/src/actions.rs and src-tauri/src/commands/qa.rs
+- [x] T009 [P] [US2] Add prompt template rendering helper in src-tauri/src/local_llm/qa.rs (replace {{transcript}}, {{qa_block}}, {{turn_index}})
+- [x] T010 [US2] Update run_question_prompt(_server) and run_final_prompt(_server) in src-tauri/src/local_llm/qa.rs to use settings templates
+- [x] T011 [US2] Pass prompt templates from settings in src-tauri/src/actions.rs and src-tauri/src/commands/qa.rs
 
 **Checkpoint**: User Story 2 works independently with saved prompts
 
@@ -68,7 +68,7 @@
 
 ### Implementation for User Story 3
 
-- [ ] T012 [US3] Update settings load/backfill behavior for prompt fields in src-tauri/src/settings.rs to ensure persistence across restarts
+- [x] T012 [US3] Update settings load/backfill behavior for prompt fields in src-tauri/src/settings.rs to ensure persistence across restarts
 
 **Checkpoint**: User Story 3 is independently testable
 

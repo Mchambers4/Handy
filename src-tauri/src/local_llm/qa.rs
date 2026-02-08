@@ -36,6 +36,7 @@ pub fn run_question_prompt(
     runner: &LocalLlmRunner,
     settings: &LocalLlmHelloSettings,
     thread_id: &str,
+    prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
     step_index: i64,
@@ -48,23 +49,11 @@ pub fn run_question_prompt(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = format!(
-        "You are selecting the next action for a police notes Q&A loop.\n\n\
-Transcript:\n{transcript}\n\n\
-Q&A:\n{qa_block}\n\n\
-TurnIndex: {step_index}\n\n\
-Return ONLY a JSON object. No commentary.\n\
-Allowed JSON forms:\n\
-{{\"action\":\"done\"}}\n\
-{{\"action\":\"ask\",\"field\":\"location\",\"question\":\"...\"}}\n\n\
-Rules:\n\
-- If TurnIndex is 0 or 1, action must be \"ask\".\n\
-- If TurnIndex is 2 or greater, action must be \"done\".\n\
-- field must be one of: location, datetime, reason, people, actions, outcome.\n\
-- question must be one sentence.\n\
-- Do NOT include the current date/time unless explicitly present in Transcript or Q&A.\n\n\
-Example:\n\
-{{\"action\":\"ask\",\"field\":\"location\",\"question\":\"What is the exact address or intersection?\"}}"
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        &qa_block,
+        Some(step_index),
     );
 
     let mut question_settings = settings.clone();
@@ -113,6 +102,7 @@ pub async fn run_question_prompt_server(
     app: &AppHandle,
     settings: &LocalLlmHelloSettings,
     thread_id: &str,
+    prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
     step_index: i64,
@@ -125,23 +115,11 @@ pub async fn run_question_prompt_server(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = format!(
-        "You are selecting the next action for a police notes Q&A loop.\n\n\
-Transcript:\n{transcript}\n\n\
-Q&A:\n{qa_block}\n\n\
-TurnIndex: {step_index}\n\n\
-Return ONLY a JSON object. No commentary.\n\
-Allowed JSON forms:\n\
-{{\"action\":\"done\"}}\n\
-{{\"action\":\"ask\",\"field\":\"location\",\"question\":\"...\"}}\n\n\
-Rules:\n\
-- If TurnIndex is 0 or 1, action must be \"ask\".\n\
-- If TurnIndex is 2 or greater, action must be \"done\".\n\
-- field must be one of: location, datetime, reason, people, actions, outcome.\n\
-- question must be one sentence.\n\
-- Do NOT include the current date/time unless explicitly present in Transcript or Q&A.\n\n\
-Example:\n\
-{{\"action\":\"ask\",\"field\":\"location\",\"question\":\"What is the exact address or intersection?\"}}"
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        &qa_block,
+        Some(step_index),
     );
 
     let mut question_settings = settings.clone();
@@ -175,6 +153,7 @@ pub fn run_final_prompt(
     runner: &LocalLlmRunner,
     settings: &LocalLlmHelloSettings,
     thread_id: &str,
+    prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
 ) -> Result<FinalPromptOutput, LocalLlmError> {
@@ -184,23 +163,7 @@ pub fn run_final_prompt(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = format!(
-    "You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.\n\n\
-Transcript:\n{transcript}\n\n\
-Q&A:\n{qa_block}\n\n\
-Rules:\n\
-- Use ONLY facts explicitly stated in the Transcript and Q&A. Do NOT invent or guess.\n\
-- If a detail is missing (date/time/location/names/actions), omit it.\n\
-- Keep it professional and factual. No opinions, no drama, no extra commentary.\n\
-- Prefer simple past tense. Avoid adjectives like \"clearly\", \"obviously\", \"suspicious\" unless the officer explicitly used them.\n\
-- If you refer to the officer, use \"I\" (first person) to match dictated notes.\n\
-- Do not include headings, bullet points, labels, or quotes.\n\n\
-Paragraph guidance:\n\
-- 3–6 sentences max.\n\
-- Include, if present: dispatch/reason for contact, location, time, who was contacted, what was observed, actions taken, and outcome.\n\
-- If there was no enforcement action, state the disposition plainly (e.g., \"The subject left without issue.\").\n\n\
-Return exactly ONE paragraph and nothing else."
-);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, None);
 
     let result = runner.run_hello(Some(prompt.clone()), &final_settings);
 
@@ -269,6 +232,7 @@ pub async fn run_final_prompt_server(
     app: &AppHandle,
     settings: &LocalLlmHelloSettings,
     thread_id: &str,
+    prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
 ) -> Result<FinalPromptOutput, LocalLlmError> {
@@ -278,23 +242,7 @@ pub async fn run_final_prompt_server(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = format!(
-    "You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.\n\n\
-Transcript:\n{transcript}\n\n\
-Q&A:\n{qa_block}\n\n\
-Rules:\n\
-- Use ONLY facts explicitly stated in the Transcript and Q&A. Do NOT invent or guess.\n\
-- If a detail is missing (date/time/location/names/actions), omit it.\n\
-- Keep it professional and factual. No opinions, no drama, no extra commentary.\n\
-- Prefer simple past tense. Avoid adjectives like \"clearly\", \"obviously\", \"suspicious\" unless the officer explicitly used them.\n\
-- If you refer to the officer, use \"I\" (first person) to match dictated notes.\n\
-- Do not include headings, bullet points, labels, or quotes.\n\n\
-Paragraph guidance:\n\
-- 3–6 sentences max.\n\
-- Include, if present: dispatch/reason for contact, location, time, who was contacted, what was observed, actions taken, and outcome.\n\
-- If there was no enforcement action, state the disposition plainly (e.g., \"The subject left without issue.\").\n\n\
-Return exactly ONE paragraph and nothing else."
-    );
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, None);
 
     let model_path = resolve_model_path(settings)?;
     let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &final_settings)
@@ -366,6 +314,25 @@ fn render_qa_block(entries: &[QaEntry]) -> String {
         })
         .collect::<Vec<String>>()
         .join("\n")
+}
+
+fn render_prompt_template(
+    template: &str,
+    transcript: &str,
+    qa_block: &str,
+    turn_index: Option<i64>,
+) -> String {
+    let mut prompt = template
+        .replace("{{transcript}}", transcript)
+        .replace("{{qa_block}}", qa_block);
+
+    if let Some(index) = turn_index {
+        prompt = prompt.replace("{{turn_index}}", &index.to_string());
+    } else {
+        prompt = prompt.replace("{{turn_index}}", "");
+    }
+
+    prompt
 }
 
 fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmError> {

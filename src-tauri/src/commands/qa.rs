@@ -107,6 +107,8 @@ pub async fn rerun_qa_thread(
         grammar: None,
         grammar_root: None,
     };
+    let question_prompt = settings.qa_question_prompt.clone();
+    let report_prompt = settings.qa_report_prompt.clone();
 
     qa_manager
         .update_thread_question(
@@ -122,6 +124,7 @@ pub async fn rerun_qa_thread(
         &app,
         &llm_settings,
         &thread_id,
+        &question_prompt,
         &transcript_text,
         &qa_entries,
         thread.step_index,
@@ -134,6 +137,7 @@ pub async fn rerun_qa_thread(
                 &app,
                 &llm_settings,
                 &thread_id,
+                &report_prompt,
                 &transcript_text,
                 &qa_entries,
             )
