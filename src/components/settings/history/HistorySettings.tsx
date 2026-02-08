@@ -148,11 +148,12 @@ export const HistorySettings: React.FC = () => {
   };
 
   const handleAnswerNextQuestion = () => {
-    if (!nextQuestionEntry) {
+    if (!nextQuestionEntry?.qa_thread_id) {
       return;
     }
+    const threadId = nextQuestionEntry.qa_thread_id;
     commands
-      .startQaAnswerRecording(nextQuestionEntry.qa_thread_id)
+      .startQaAnswerRecording(threadId)
       .then((result) => {
         if (result.status === "ok") {
           setIsHeroRecording(result.data.recording);
