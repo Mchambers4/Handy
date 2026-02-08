@@ -196,43 +196,9 @@ impl LlmManager {
 
     async fn resolve_model_path(&self) -> Result<PathBuf, String> {
         let model_manager = self.app_handle.state::<Arc<LlmModelManager>>();
-
-        if let Some(selected_id) = model_manager.get_selected_model_id() {
-            if let Ok(path) = model_manager.get_model_path(&selected_id) {
-                return Ok(path);
-            }
-        }
-
-        let available_models = model_manager.get_available_models();
-        if let Some(downloaded) = available_models.iter().find(|model| model.is_downloaded) {
-            model_manager
-                .set_selected_model_id(&downloaded.id)
-                .map_err(|e| e.to_string())?;
-            let _ = self
-                .app_handle
-                .emit("llm-model-selection-changed", downloaded.id.clone());
-            return model_manager
-                .get_model_path(&downloaded.id)
-                .map_err(|e| e.to_string());
-        }
-
-        let default_id = model_manager.default_model_id().to_string();
-        info!(
-            "No LLM models available. Auto-downloading default model: {}",
-            default_id
-        );
         model_manager
-            .download_model(&default_id)
+            .resolve_active_model_path()
             .await
-            .map_err(|e| e.to_string())?;
-        model_manager
-            .set_selected_model_id(&default_id)
-            .map_err(|e| e.to_string())?;
-        let _ = self
-            .app_handle
-            .emit("llm-model-selection-changed", default_id.clone());
-        model_manager
-            .get_model_path(&default_id)
             .map_err(|e| e.to_string())
     }
 

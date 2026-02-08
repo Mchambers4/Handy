@@ -58,9 +58,9 @@ impl LlmModelManager {
             LlmModelInfo {
                 id: "meta-llama-3.1-8b-instruct-q5_k_m".to_string(),
                 name: "Meta-Llama-3.1-8B-Instruct-Q5_K_M".to_string(),
-                filename: "Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf".to_string(),
+                filename: "Meta-Llama-3.1-8B-Instruct.Q5_K_M.gguf".to_string(),
                 url: Some(
-                    "https://huggingface.co/QuantFactory/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct-Q5_K_M.gguf"
+                    "https://huggingface.co/QuantFactory/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct.Q5_K_M.gguf"
                         .to_string(),
                 ),
                 size_mb: 0,
@@ -75,9 +75,9 @@ impl LlmModelManager {
             LlmModelInfo {
                 id: "llama-3.2-3b-instruct-q5_k_m".to_string(),
                 name: "Llama-3.2-3B-Instruct-Q5_K_M".to_string(),
-                filename: "Llama-3.2-3B-Instruct-Q5_K_M.gguf".to_string(),
+                filename: "Llama-3.2-3B-Instruct.Q5_K_M.gguf".to_string(),
                 url: Some(
-                    "https://huggingface.co/QuantFactory/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q5_K_M.gguf"
+                    "https://huggingface.co/QuantFactory/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct.Q5_K_M.gguf"
                         .to_string(),
                 ),
                 size_mb: 0,
@@ -181,6 +181,35 @@ impl LlmModelManager {
         DEFAULT_LLM_MODEL_ID
     }
 
+    pub async fn resolve_active_model_path(&self) -> Result<PathBuf> {
+        if let Some(selected_id) = self.get_selected_model_id() {
+            if let Ok(path) = self.get_model_path(&selected_id) {
+                return Ok(path);
+            }
+        }
+
+        let available_models = self.get_available_models();
+        if let Some(downloaded) = available_models.iter().find(|model| model.is_downloaded) {
+            self.set_selected_model_id(&downloaded.id)?;
+            let _ = self
+                .app_handle
+                .emit("llm-model-selection-changed", downloaded.id.clone());
+            return self.get_model_path(&downloaded.id);
+        }
+
+        let default_id = self.default_model_id().to_string();
+        info!(
+            "No LLM models available. Auto-downloading default model: {}",
+            default_id
+        );
+        self.download_model(&default_id).await?;
+        self.set_selected_model_id(&default_id)?;
+        let _ = self
+            .app_handle
+            .emit("llm-model-selection-changed", default_id.clone());
+        self.get_model_path(&default_id)
+    }
+
     pub async fn download_model(&self, model_id: &str) -> Result<()> {
         let model_info = {
             let models = self.available_models.lock().unwrap();
@@ -240,7 +269,7 @@ impl LlmModelManager {
         }
 
         let mut response = request.send().await?;
-        debug!(
+        info!(
             "LLM download response {} (content-length: {:?}) for {}",
             response.status(),
             response.content_length(),
@@ -260,7 +289,7 @@ impl LlmModelManager {
                 .header("User-Agent", "handy-app")
                 .send()
                 .await?;
-            debug!(
+            info!(
                 "LLM download restart response {} (content-length: {:?}) for {}",
                 response.status(),
                 response.content_length(),

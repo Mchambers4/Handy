@@ -1,31 +1,18 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
-import { useSettings } from "@/hooks/useSettings";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { SettingContainer } from "@/components/ui/SettingContainer";
 import { TextDisplay } from "@/components/ui/TextDisplay";
 
 export const LocalLlmHello: React.FC = () => {
   const { t } = useTranslation();
-  const { getSetting, updateSetting, isUpdating } = useSettings();
-  const currentModelPath = (getSetting("local_llm_hello_model_path") as
-    | string
-    | null
-    | undefined) ?? "";
-
-  const [modelPath, setModelPath] = useState(currentModelPath);
   const [output, setOutput] = useState("");
   const [meta, setMeta] = useState("");
   const [status, setStatus] = useState<"idle" | "running" | "success" | "error">(
     "idle",
   );
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setModelPath(currentModelPath ?? "");
-  }, [currentModelPath]);
 
   const statusLabel = useMemo(() => {
     if (status === "running") {
@@ -39,11 +26,6 @@ export const LocalLlmHello: React.FC = () => {
     }
     return "";
   }, [status, t]);
-
-  const handleModelPathBlur = async () => {
-    const trimmed = modelPath.trim();
-    await updateSetting("local_llm_hello_model_path", trimmed || null);
-  };
 
   const handleRun = async () => {
     setStatus("running");
@@ -74,30 +56,10 @@ export const LocalLlmHello: React.FC = () => {
   };
 
   const isBusy = status === "running";
-  const isPathUpdating = isUpdating("local_llm_hello_model_path");
   const showError = status === "error" && error;
 
   return (
     <div className="space-y-2">
-      <SettingContainer
-        title={t("settings.debug.localLlmHello.modelPathTitle")}
-        description={t("settings.debug.localLlmHello.modelPathDescription")}
-        descriptionMode="tooltip"
-        grouped={true}
-        layout="horizontal"
-      >
-        <Input
-          type="text"
-          value={modelPath}
-          onChange={(event) => setModelPath(event.target.value)}
-          onBlur={handleModelPathBlur}
-          placeholder={t("settings.debug.localLlmHello.modelPathPlaceholder")}
-          variant="compact"
-          disabled={isBusy || isPathUpdating}
-          className="min-w-[320px]"
-        />
-      </SettingContainer>
-
       <SettingContainer
         title={t("settings.debug.localLlmHello.title")}
         description={t("settings.debug.localLlmHello.description")}
@@ -109,7 +71,7 @@ export const LocalLlmHello: React.FC = () => {
           <Button
             type="button"
             onClick={handleRun}
-            disabled={isBusy || isPathUpdating}
+            disabled={isBusy}
             size="sm"
           >
             {t("settings.debug.localLlmHello.runButton")}

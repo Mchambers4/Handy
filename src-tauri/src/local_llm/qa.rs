@@ -1,11 +1,13 @@
 use crate::local_llm::{
     run_llama_server_completion, LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner,
 };
+use crate::managers::llm_models::LlmModelManager;
 use crate::managers::qa::QaEntry;
 use log::{info, warn};
 use serde::Deserialize;
 use std::path::Path;
-use tauri::AppHandle;
+use std::sync::Arc;
+use tauri::{AppHandle, Manager};
 
 const ALLOWED_FIELDS: [&str; 6] = [
     "location", "datetime", "reason", "people", "actions", "outcome",
@@ -130,7 +132,7 @@ pub async fn run_question_prompt_server(
     question_settings.grammar = None;
     question_settings.grammar_root = None;
 
-    let model_path = resolve_model_path(settings)?;
+    let model_path = resolve_model_path(app, settings).await?;
     let result =
         run_llama_server_completion(app, Path::new(&model_path), &prompt, &question_settings)
             .await
@@ -244,7 +246,7 @@ pub async fn run_final_prompt_server(
     let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(prompt_template, transcript, &qa_block, None);
 
-    let model_path = resolve_model_path(settings)?;
+    let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &final_settings)
         .await
         .map_err(|err| LocalLlmError { message: err })?;
@@ -372,25 +374,35 @@ fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmErro
     }
 }
 
-fn resolve_model_path(settings: &LocalLlmHelloSettings) -> Result<String, LocalLlmError> {
-    let model_path = settings.model_path.as_ref().ok_or_else(|| LocalLlmError {
-        message: "Local LLM model path is not set".to_string(),
-    })?;
+async fn resolve_model_path(
+    app: &AppHandle,
+    settings: &LocalLlmHelloSettings,
+) -> Result<String, LocalLlmError> {
+    if let Some(model_path) = settings.model_path.as_ref() {
+        let trimmed = model_path.trim();
+        if trimmed.is_empty() {
+            return Err(LocalLlmError {
+                message: "Local LLM model path is empty".to_string(),
+            });
+        }
 
-    let trimmed = model_path.trim();
-    if trimmed.is_empty() {
-        return Err(LocalLlmError {
-            message: "Local LLM model path is empty".to_string(),
-        });
+        if !Path::new(trimmed).exists() {
+            return Err(LocalLlmError {
+                message: format!("Local LLM model path not found: {}", trimmed),
+            });
+        }
+
+        return Ok(trimmed.to_string());
     }
 
-    if !Path::new(trimmed).exists() {
-        return Err(LocalLlmError {
-            message: format!("Local LLM model path not found: {}", trimmed),
-        });
-    }
-
-    Ok(trimmed.to_string())
+    let model_manager = app.state::<Arc<LlmModelManager>>();
+    model_manager
+        .resolve_active_model_path()
+        .await
+        .map(|path| path.to_string_lossy().to_string())
+        .map_err(|err| LocalLlmError {
+            message: err.to_string(),
+        })
 }
 
 fn extract_first_json_object(source: &str) -> Option<&str> {
