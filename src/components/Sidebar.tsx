@@ -109,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       className={`flex flex-col h-full border-e items-center text-text/70 ${
         isCompact
           ? "w-14 px-1 border-mid-gray/10"
-          : "w-32 px-2 border-mid-gray/15"
+          : "w-[9.6rem] px-2 border-mid-gray/15"
       }`}
     >
       <div
@@ -155,7 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {isCompact ? (
                 <>
                   <span className="sr-only">{label}</span>
-                  <span className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-text/90 px-2 py-1 text-xs font-medium text-background opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-background/95 border border-mid-gray/30 px-2 py-1 text-xs font-medium text-text shadow-lg opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 z-50">
                     {label}
                   </span>
                 </>
