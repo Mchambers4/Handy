@@ -7,13 +7,13 @@
 
 ## Smoke Test Steps
 
-1. Start the app and ensure a local LLM model path is set in Debug Settings.
+1. Start the app and ensure a local LLM model path is set in the Debug section.
 2. Record a normal transcript using the existing shortcut workflow.
 3. Open the new Inbox section in the sidebar.
 4. Select the thread created for the new transcript and confirm the question text appears.
 5. Click Record Answer and speak a short response.
 6. Wait for transcription to complete; confirm a Q&A block was appended to the transcript.
-7. Verify the thread advances to Draft Ready with a stored draft narrative.
+7. Verify the status shows "draft ready" and a draft narrative is stored.
 
 ## Expected Results
 

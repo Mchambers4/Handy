@@ -79,6 +79,8 @@ Handy includes an advanced debug mode for development and troubleshooting. Acces
 
 For the embedded local LLM hello-world action, see [docs/local-llm-hello-world.md](docs/local-llm-hello-world.md).
 
+For the Local LLM Q&A Inbox smoke test, see [specs/008-local-llm-qa-inbox/quickstart.md](specs/008-local-llm-qa-inbox/quickstart.md).
+
 ## Known Issues & Current Limitations
 
 This project is actively being developed and has some [known issues](https://github.com/cjpais/Handy/issues). We believe in transparency about the current state:

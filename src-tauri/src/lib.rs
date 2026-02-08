@@ -25,6 +25,7 @@ use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
 use managers::model::ModelManager;
 use managers::notes::NotesManager;
+use managers::qa::{QaAnswerState, QAManager};
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
@@ -131,6 +132,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
+    let qa_manager =
+        Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let qa_answer_state = QaAnswerState::new();
 
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
@@ -138,6 +142,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
     app_handle.manage(notes_manager.clone());
+    app_handle.manage(qa_manager.clone());
+    app_handle.manage(qa_answer_state);
 
     // Schedule periodic sync for history entries and notes
     {
@@ -364,6 +370,10 @@ pub fn run() {
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
         commands::history::trigger_sync_now,
+        commands::qa::list_qa_threads,
+        commands::qa::get_qa_thread,
+        commands::qa::start_qa_answer_recording,
+        commands::qa::rerun_qa_thread,
         commands::notes::list_notes,
         commands::notes::create_note,
         commands::notes::get_note,

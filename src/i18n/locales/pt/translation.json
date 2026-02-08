@@ -8,11 +8,22 @@
   },
   "sidebar": {
     "general": "Geral",
+    "inbox": "Inbox",
     "advanced": "Avançado",
     "postProcessing": "Pós-Processamento",
     "history": "Histórico",
     "debug": "Depuração",
     "about": "Sobre"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question"
   },
   "onboarding": {
     "subtitle": "Para começar, escolha um modelo de transcrição",

@@ -26,6 +26,8 @@ use crate::settings::{
 };
 use crate::tray;
 
+pub use handler::handle_shortcut_event;
+
 // Note: Commands are accessed via shortcut::handy_keys:: in lib.rs
 
 /// Initialize shortcuts using the configured implementation

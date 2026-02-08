@@ -8,11 +8,22 @@
   },
   "sidebar": {
     "general": "Ogólne",
+    "inbox": "Inbox",
     "advanced": "Zaawansowane",
     "postProcessing": "Postproces",
     "history": "Historia",
     "debug": "Debugowanie",
     "about": "O programie"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question"
   },
   "onboarding": {
     "subtitle": "Aby rozpocząć, wybierz model transkrypcji",

@@ -1,0 +1,118 @@
+import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/Button";
+import { commands } from "@/bindings";
+import type { QaThreadDetail } from "@/lib/types";
+
+interface InboxDetailProps {
+  threadId: string;
+}
+
+const formatStatus = (status: string) => status.split("_").join(" ");
+
+const InboxDetail: React.FC<InboxDetailProps> = ({ threadId }) => {
+  const { t } = useTranslation();
+  const [thread, setThread] = useState<QaThreadDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadThread = async () => {
+    setIsLoading(true);
+    const result = await commands.getQaThread(threadId);
+    if (result.status === "ok") {
+      setThread(result.data);
+      setError(null);
+    } else {
+      setError(result.error ?? "Failed to load thread");
+    }
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    void loadThread();
+  }, [threadId]);
+
+  const handleRecord = async () => {
+    const result = await commands.startQaAnswerRecording(threadId);
+    if (result.status === "ok") {
+      setIsRecording(result.data.recording);
+      setError(null);
+    } else {
+      setError(result.error ?? "Failed to start recording");
+    }
+  };
+
+  const handleRerun = async () => {
+    const result = await commands.rerunQaThread(threadId);
+    if (result.status === "ok") {
+      setError(null);
+      await loadThread();
+    } else {
+      setError(result.error ?? "Failed to rerun prompt");
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 rounded-lg border border-mid-gray/20 p-4">
+        <div className="text-sm text-text/60">{t("inbox.loading")}</div>
+      </div>
+    );
+  }
+
+  if (!thread) {
+    return (
+      <div className="flex-1 rounded-lg border border-mid-gray/20 p-4">
+        <div className="text-sm text-text/60">
+          {error ?? t("inbox.selectPrompt")}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 rounded-lg border border-mid-gray/20 p-4 space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-xs uppercase tracking-wide text-mid-gray">
+            {t("inbox.statusLabel")}
+          </div>
+          <div className="text-sm font-medium text-text">
+            {formatStatus(thread.status)}
+          </div>
+        </div>
+        {thread.status === "needs_answer" ? (
+          <Button onClick={handleRecord} size="sm">
+            {isRecording ? t("inbox.recording") : t("inbox.recordAnswer")}
+          </Button>
+        ) : null}
+        {thread.status === "captured" || thread.status === "error" ? (
+          <Button onClick={handleRerun} size="sm" variant="secondary">
+            {t("inbox.rerunPrompt")}
+          </Button>
+        ) : null}
+      </div>
+
+      {thread.current_question ? (
+        <div className="rounded-md bg-mid-gray/10 p-3 text-sm text-text">
+          {thread.current_question}
+        </div>
+      ) : null}
+
+      {thread.last_error ? (
+        <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
+          {thread.last_error}
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
+          {error}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+export default InboxDetail;

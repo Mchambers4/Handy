@@ -39,6 +39,39 @@ static MIGRATIONS: &[M] = &[
     ),
     M::up("ALTER TABLE transcription_history ADD COLUMN last_sync_at INTEGER;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN last_sync_error TEXT;"),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS qa_threads (
+            id TEXT PRIMARY KEY,
+            transcript_id INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            step_index INTEGER NOT NULL DEFAULT 0,
+            current_question TEXT,
+            draft_narrative TEXT,
+            last_error TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY(transcript_id) REFERENCES transcription_history(id)
+        );",
+    ),
+    M::up(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_qa_threads_transcript_id
+         ON qa_threads(transcript_id);",
+    ),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS qa_entries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            thread_id TEXT NOT NULL,
+            step_index INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY(thread_id) REFERENCES qa_threads(id)
+        );",
+    ),
+    M::up(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_qa_entries_thread_step
+         ON qa_entries(thread_id, step_index);",
+    ),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -195,7 +228,7 @@ impl HistoryManager {
         transcription_text: String,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
-    ) -> Result<()> {
+    ) -> Result<i64> {
         let timestamp = Utc::now().timestamp();
         let file_name = format!("bp-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
@@ -205,7 +238,7 @@ impl HistoryManager {
         save_wav_file(file_path, &audio_samples).await?;
 
         // Save to database
-        self.save_to_database(
+        let entry_id = self.save_to_database(
             file_name,
             timestamp,
             title,
@@ -222,7 +255,7 @@ impl HistoryManager {
             error!("Failed to emit history-updated event: {}", e);
         }
 
-        Ok(())
+        Ok(entry_id)
     }
 
     fn save_to_database(
@@ -233,7 +266,7 @@ impl HistoryManager {
         transcription_text: String,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
-    ) -> Result<()> {
+    ) -> Result<i64> {
         let conn = self.get_connection()?;
         conn.execute(
             "INSERT INTO transcription_history (
@@ -265,7 +298,7 @@ impl HistoryManager {
         )?;
 
         debug!("Saved transcription to database");
-        Ok(())
+        Ok(conn.last_insert_rowid())
     }
 
     pub fn cleanup_old_entries(&self) -> Result<()> {

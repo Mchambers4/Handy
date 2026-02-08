@@ -1,0 +1,100 @@
+use super::qa::QAManager;
+use rusqlite::{params, Connection};
+use std::path::PathBuf;
+
+fn setup_db() -> (PathBuf, Connection) {
+    let db_path = std::env::temp_dir().join(format!(
+        "handy-qa-test-{}.db",
+        uuid::Uuid::new_v4()
+    ));
+    let conn = Connection::open(&db_path).expect("open test db");
+
+    conn.execute_batch(
+        "CREATE TABLE transcription_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_name TEXT NOT NULL,
+            timestamp INTEGER NOT NULL,
+            saved BOOLEAN NOT NULL DEFAULT 0,
+            title TEXT NOT NULL,
+            transcription_text TEXT NOT NULL,
+            post_processed_text TEXT,
+            post_process_prompt TEXT,
+            sync_status TEXT NOT NULL DEFAULT 'pending',
+            sync_attempts INTEGER NOT NULL DEFAULT 0,
+            last_sync_at INTEGER,
+            last_sync_error TEXT
+        );
+        CREATE TABLE qa_threads (
+            id TEXT PRIMARY KEY,
+            transcript_id INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            step_index INTEGER NOT NULL DEFAULT 0,
+            current_question TEXT,
+            draft_narrative TEXT,
+            last_error TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY(transcript_id) REFERENCES transcription_history(id)
+        );
+        CREATE UNIQUE INDEX idx_qa_threads_transcript_id ON qa_threads(transcript_id);
+        CREATE TABLE qa_entries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            thread_id TEXT NOT NULL,
+            step_index INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY(thread_id) REFERENCES qa_threads(id)
+        );
+        CREATE UNIQUE INDEX idx_qa_entries_thread_step ON qa_entries(thread_id, step_index);",
+    )
+    .expect("create qa tables");
+
+    (db_path, conn)
+}
+
+fn insert_transcript(conn: &Connection, id: i64) {
+    conn.execute(
+        "INSERT INTO transcription_history (id, file_name, timestamp, saved, title, transcription_text)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            id,
+            format!("bp-{}.wav", id),
+            123_i64,
+            false,
+            format!("Recording {}", id),
+            "Sample transcript"
+        ],
+    )
+    .expect("insert transcript");
+}
+
+#[test]
+fn create_or_get_thread_is_idempotent() {
+    let (db_path, conn) = setup_db();
+    insert_transcript(&conn, 1);
+
+    let manager = QAManager::new_with_db_path(db_path.clone());
+    let first_id = manager
+        .create_or_get_thread(1)
+        .expect("create thread");
+    let second_id = manager
+        .create_or_get_thread(1)
+        .expect("create thread again");
+
+    assert_eq!(first_id, second_id);
+
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM qa_threads", [], |row| row.get(0))
+        .expect("count threads");
+    assert_eq!(count, 1);
+
+    let _ = std::fs::remove_file(db_path);
+}
+
+#[test]
+fn format_qa_append_block_renders_delimited_section() {
+    let rendered = QAManager::format_qa_append_block("  Why?  ", "  Because.  ");
+    let expected = "---\nQ: Why?\nA: Because.\n---";
+    assert_eq!(rendered, expected);
+}

@@ -725,6 +725,38 @@ async triggerSyncNow() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async listQaThreads() : Promise<Result<QaThreadSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_qa_threads") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getQaThread(threadId: string) : Promise<Result<QaThreadDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_qa_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async startQaAnswerRecording(threadId: string) : Promise<Result<StartQaAnswerRecordingResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_qa_answer_recording", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async rerunQaThread(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rerun_qa_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listNotes() : Promise<Result<Note[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_notes") };
@@ -823,9 +855,14 @@ export type Note = { id: string; title: string | null; body: string; created_at:
 export type OverlayPosition = "none" | "top" | "bottom"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null }
+export type QaEntry = { thread_id: string; step_index: number; question: string; answer: string; created_at: string }
+export type QaThreadDetail = { thread_id: string; transcript_id: number; status: QaThreadStatus; step_index: number; current_question: string | null; draft_narrative: string | null; last_error: string | null; qa_entries: QaEntry[] }
+export type QaThreadStatus = "captured" | "needs_answer" | "ready_for_final" | "draft_ready" | "error"
+export type QaThreadSummary = { thread_id: string; transcript_id: number; title: string; status: QaThreadStatus; step_index: number; current_question: string | null; updated_at: string }
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type StartQaAnswerRecordingResponse = { thread_id: string; recording: boolean }
 
 /** tauri-specta globals **/
 

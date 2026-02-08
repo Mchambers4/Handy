@@ -1,8 +1,15 @@
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::apple_intelligence;
 use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
+use crate::local_llm::{
+    run_final_prompt,
+    run_question_prompt,
+    LocalLlmHelloSettings,
+    LocalLlmRunner,
+};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
+use crate::managers::qa::{QaAnswerState, QaThreadStatus, QAManager};
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{get_settings, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
@@ -294,6 +301,7 @@ impl ShortcutAction for TranscribeAction {
         let rm = Arc::clone(&app.state::<Arc<AudioRecordingManager>>());
         let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
         let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
+        let qa = Arc::clone(&app.state::<Arc<QAManager>>());
 
         change_tray_icon(app, TrayIconState::Transcribing);
         show_transcribing_overlay(app);
@@ -368,9 +376,170 @@ impl ShortcutAction for TranscribeAction {
 
                             // Save to history with post-processed text and prompt
                             let hm_clone = Arc::clone(&hm);
+                            let qa_clone = Arc::clone(&qa);
+                            let ah_for_qa = ah.clone();
+                            let final_text_for_qa = final_text.clone();
+                            let qa_thread_id = ah.state::<QaAnswerState>().take_active();
+                            let qa_thread_id_for_spawn = qa_thread_id.clone();
                             let transcription_for_history = transcription.clone();
                             tauri::async_runtime::spawn(async move {
-                                if let Err(e) = hm_clone
+                                if let Some(thread_id) = qa_thread_id_for_spawn {
+                                    let thread_record = match qa_clone.get_thread_record(&thread_id)
+                                    {
+                                        Ok(record) => record,
+                                        Err(e) => {
+                                            error!("Failed to fetch QA thread {}: {}", thread_id, e);
+                                            return;
+                                        }
+                                    };
+
+                                    let thread_record = match thread_record {
+                                        Some(record) => record,
+                                        None => {
+                                            error!("QA thread not found for answer recording");
+                                            return;
+                                        }
+                                    };
+
+                                    let question = match thread_record.current_question.clone() {
+                                        Some(question) => question,
+                                        None => {
+                                            let _ = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                thread_record.step_index,
+                                                None,
+                                                Some("Missing current question".to_string()),
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    let inserted = match qa_clone.insert_qa_entry(
+                                        &thread_id,
+                                        thread_record.step_index,
+                                        &question,
+                                        &final_text_for_qa,
+                                    ) {
+                                        Ok(inserted) => inserted,
+                                        Err(e) => {
+                                            error!("Failed to insert QA entry: {}", e);
+                                            let _ = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                thread_record.step_index,
+                                                None,
+                                                Some(e.to_string()),
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    if inserted {
+                                        let block = QAManager::format_qa_append_block(
+                                            &question,
+                                            &final_text_for_qa,
+                                        );
+                                        if let Err(e) = qa_clone
+                                            .append_to_transcript(thread_record.transcript_id, &block)
+                                        {
+                                            error!("Failed to append QA block: {}", e);
+                                        }
+                                    }
+
+                                    let transcript_text = match qa_clone
+                                        .get_transcript_text(thread_record.transcript_id)
+                                    {
+                                        Ok(text) => text,
+                                        Err(e) => {
+                                            error!("Failed to load transcript text: {}", e);
+                                            return;
+                                        }
+                                    };
+
+                                    let qa_entries = match qa_clone
+                                        .list_entries_for_thread(&thread_id)
+                                    {
+                                        Ok(entries) => entries,
+                                        Err(e) => {
+                                            error!("Failed to load QA entries: {}", e);
+                                            return;
+                                        }
+                                    };
+
+                                    let settings = get_settings(&ah_for_qa);
+                                    let llm_settings = LocalLlmHelloSettings {
+                                        model_path: settings.local_llm_hello_model_path.clone(),
+                                        max_tokens: settings.local_llm_hello_max_tokens,
+                                        temperature: settings.local_llm_hello_temperature,
+                                        top_p: settings.local_llm_hello_top_p,
+                                    };
+                                    let runner = LocalLlmRunner::new();
+                                    let next_step = thread_record.step_index + 1;
+                                    let question_result = run_question_prompt(
+                                        &runner,
+                                        &llm_settings,
+                                        &thread_id,
+                                        &transcript_text,
+                                        &qa_entries,
+                                        next_step,
+                                    );
+
+                                    match question_result {
+                                        Ok(output) if output.is_done => {
+                                            let final_result = run_final_prompt(
+                                                &runner,
+                                                &llm_settings,
+                                                &thread_id,
+                                                &transcript_text,
+                                                &qa_entries,
+                                            );
+                                            match final_result {
+                                                Ok(final_output) => {
+                                                    if let Err(e) = qa_clone.set_draft_narrative(
+                                                        &thread_id,
+                                                        final_output.narrative,
+                                                    ) {
+                                                        error!("Failed to set draft narrative: {}", e);
+                                                    }
+                                                }
+                                                Err(err) => {
+                                                    let _ = qa_clone.update_thread_question(
+                                                        &thread_id,
+                                                        QaThreadStatus::Error,
+                                                        next_step,
+                                                        None,
+                                                        Some(err.message),
+                                                    );
+                                                }
+                                            }
+                                        }
+                                        Ok(output) => {
+                                            if let Err(e) = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::NeedsAnswer,
+                                                next_step,
+                                                output.question,
+                                                None,
+                                            ) {
+                                                error!("Failed to update QA thread question: {}", e);
+                                            }
+                                        }
+                                        Err(err) => {
+                                            let _ = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                next_step,
+                                                None,
+                                                Some(err.message),
+                                            );
+                                        }
+                                    }
+
+                                    return;
+                                }
+
+                                let entry_id = match hm_clone
                                     .save_transcription(
                                         samples_clone,
                                         transcription_for_history,
@@ -379,30 +548,144 @@ impl ShortcutAction for TranscribeAction {
                                     )
                                     .await
                                 {
-                                    error!("Failed to save transcription to history: {}", e);
+                                    Ok(entry_id) => entry_id,
+                                    Err(e) => {
+                                        error!("Failed to save transcription to history: {}", e);
+                                        return;
+                                    }
+                                };
+
+                                let thread_record = match qa_clone.get_thread_by_transcript(entry_id)
+                                {
+                                    Ok(record) => record,
+                                    Err(e) => {
+                                        error!("Failed to fetch QA thread for transcript {}: {}", entry_id, e);
+                                        return;
+                                    }
+                                };
+
+                                let thread_id = match thread_record {
+                                    Some(record)
+                                        if record.status != QaThreadStatus::Captured
+                                            && record.status != QaThreadStatus::Error =>
+                                    {
+                                        return;
+                                    }
+                                    Some(record) => record.thread_id,
+                                    None => match qa_clone.create_or_get_thread(entry_id) {
+                                        Ok(thread_id) => thread_id,
+                                        Err(e) => {
+                                            error!("Failed to create QA thread: {}", e);
+                                            return;
+                                        }
+                                    },
+                                };
+
+                                let settings = get_settings(&ah_for_qa);
+                                let llm_settings = LocalLlmHelloSettings {
+                                    model_path: settings.local_llm_hello_model_path.clone(),
+                                    max_tokens: settings.local_llm_hello_max_tokens,
+                                    temperature: settings.local_llm_hello_temperature,
+                                    top_p: settings.local_llm_hello_top_p,
+                                };
+
+                                let runner = LocalLlmRunner::new();
+                                let question_result = run_question_prompt(
+                                    &runner,
+                                    &llm_settings,
+                                    &thread_id,
+                                    &final_text_for_qa,
+                                    &[],
+                                    0,
+                                );
+
+                                match question_result {
+                                    Ok(output) if output.is_done => {
+                                        let final_result = run_final_prompt(
+                                            &runner,
+                                            &llm_settings,
+                                            &thread_id,
+                                            &final_text_for_qa,
+                                            &[],
+                                        );
+                                        match final_result {
+                                            Ok(final_output) => {
+                                                if let Err(e) = qa_clone.set_draft_narrative(
+                                                    &thread_id,
+                                                    final_output.narrative,
+                                                ) {
+                                                    error!(
+                                                        "Failed to set draft narrative: {}",
+                                                        e
+                                                    );
+                                                }
+                                            }
+                                            Err(err) => {
+                                                if let Err(e) = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    0,
+                                                    None,
+                                                    Some(err.message),
+                                                ) {
+                                                    error!(
+                                                        "Failed to set QA thread error: {}",
+                                                        e
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Ok(output) => {
+                                        if let Err(e) = qa_clone.update_thread_question(
+                                            &thread_id,
+                                            QaThreadStatus::NeedsAnswer,
+                                            0,
+                                            output.question,
+                                            None,
+                                        ) {
+                                            error!("Failed to update QA thread question: {}", e);
+                                        }
+                                    }
+                                    Err(err) => {
+                                        if let Err(e) = qa_clone.update_thread_question(
+                                            &thread_id,
+                                            QaThreadStatus::Error,
+                                            0,
+                                            None,
+                                            Some(err.message),
+                                        ) {
+                                            error!("Failed to set QA thread error: {}", e);
+                                        }
+                                    }
                                 }
                             });
 
-                            // Paste the final text (either processed or original)
-                            let ah_clone = ah.clone();
-                            let paste_time = Instant::now();
-                            ah.run_on_main_thread(move || {
-                                match utils::paste(final_text, ah_clone.clone()) {
-                                    Ok(()) => debug!(
-                                        "Text pasted successfully in {:?}",
-                                        paste_time.elapsed()
-                                    ),
-                                    Err(e) => error!("Failed to paste transcription: {}", e),
-                                }
-                                // Hide the overlay after transcription is complete
-                                utils::hide_recording_overlay(&ah_clone);
-                                change_tray_icon(&ah_clone, TrayIconState::Idle);
-                            })
-                            .unwrap_or_else(|e| {
-                                error!("Failed to run paste on main thread: {:?}", e);
+                            if qa_thread_id.is_none() {
+                                // Paste the final text (either processed or original)
+                                let ah_clone = ah.clone();
+                                let paste_time = Instant::now();
+                                ah.run_on_main_thread(move || {
+                                    match utils::paste(final_text, ah_clone.clone()) {
+                                        Ok(()) => debug!(
+                                            "Text pasted successfully in {:?}",
+                                            paste_time.elapsed()
+                                        ),
+                                        Err(e) => error!("Failed to paste transcription: {}", e),
+                                    }
+                                    // Hide the overlay after transcription is complete
+                                    utils::hide_recording_overlay(&ah_clone);
+                                    change_tray_icon(&ah_clone, TrayIconState::Idle);
+                                })
+                                .unwrap_or_else(|e| {
+                                    error!("Failed to run paste on main thread: {:?}", e);
+                                    utils::hide_recording_overlay(&ah);
+                                    change_tray_icon(&ah, TrayIconState::Idle);
+                                });
+                            } else {
                                 utils::hide_recording_overlay(&ah);
                                 change_tray_icon(&ah, TrayIconState::Idle);
-                            });
+                            }
                         } else {
                             utils::hide_recording_overlay(&ah);
                             change_tray_icon(&ah, TrayIconState::Idle);

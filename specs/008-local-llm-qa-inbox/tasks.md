@@ -9,7 +9,7 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create QA module stubs in src-tauri/src/managers/qa.rs and src-tauri/src/local_llm/qa.rs
+- [x] T001 Create QA module stubs in src-tauri/src/managers/qa.rs and src-tauri/src/local_llm/qa.rs
 
 ---
 
@@ -17,12 +17,12 @@
 
 **Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
 
-- [ ] T002 Add qa_threads and qa_entries migrations in src-tauri/src/managers/history.rs
-- [ ] T003 Implement QAManager data access and idempotency helpers in src-tauri/src/managers/qa.rs
-- [ ] T004 Wire QAManager into app state in src-tauri/src/managers/mod.rs and src-tauri/src/lib.rs
-- [ ] T005 Add local LLM prompt runner helpers in src-tauri/src/local_llm/qa.rs and export in src-tauri/src/local_llm/mod.rs
-- [ ] T006 Create QA Tauri commands module in src-tauri/src/commands/qa.rs and register in src-tauri/src/commands/mod.rs and src-tauri/src/lib.rs
-- [ ] T007 Update shared types and bindings for QA commands in src/lib/types.ts and src/bindings.ts
+- [x] T002 Add qa_threads and qa_entries migrations in src-tauri/src/managers/history.rs
+- [x] T003 Implement QAManager data access and idempotency helpers in src-tauri/src/managers/qa.rs
+- [x] T004 Wire QAManager into app state in src-tauri/src/managers/mod.rs and src-tauri/src/lib.rs
+- [x] T005 Add local LLM prompt runner helpers in src-tauri/src/local_llm/qa.rs and export in src-tauri/src/local_llm/mod.rs
+- [x] T006 Create QA Tauri commands module in src-tauri/src/commands/qa.rs and register in src-tauri/src/commands/mod.rs and src-tauri/src/lib.rs
+- [x] T007 Update shared types and bindings for QA commands in src/lib/types.ts and src/bindings.ts
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -36,11 +36,11 @@
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] Return history entry id on save in src-tauri/src/managers/history.rs and propagate in src-tauri/src/actions.rs
-- [ ] T009 [US1] Create/reuse thread on transcript save and run question prompt in src-tauri/src/managers/qa.rs and src-tauri/src/actions.rs
-- [ ] T010 [US1] Implement list_qa_threads command response in src-tauri/src/commands/qa.rs
-- [ ] T011 [US1] Add Inbox sidebar entry and list view in src/components/Sidebar.tsx and src/components/inbox/InboxView.tsx
-- [ ] T012 [US1] Add Inbox store/hook to load thread list and react to events in src/stores/qaInboxStore.ts and src/hooks/useQaInbox.ts
+- [x] T008 [US1] Return history entry id on save in src-tauri/src/managers/history.rs and propagate in src-tauri/src/actions.rs
+- [x] T009 [US1] Create/reuse thread on transcript save and run question prompt in src-tauri/src/managers/qa.rs and src-tauri/src/actions.rs
+- [x] T010 [US1] Implement list_qa_threads command response in src-tauri/src/commands/qa.rs
+- [x] T011 [US1] Add Inbox sidebar entry and list view in src/components/Sidebar.tsx and src/components/inbox/InboxView.tsx
+- [x] T012 [US1] Add Inbox store/hook to load thread list and react to events in src/stores/qaInboxStore.ts and src/hooks/useQaInbox.ts
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently
 
@@ -54,20 +54,20 @@
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] Add unit test for thread creation/idempotency in src-tauri/src/managers/qa_tests.rs
-- [ ] T014 [P] [US2] Add unit test for QA entry append formatting in src-tauri/src/managers/qa_tests.rs
-- [ ] T015 [P] [US2] Add unit test for invalid model path -> error status in src-tauri/src/local_llm/qa_tests.rs
+- [x] T013 [P] [US2] Add unit test for thread creation/idempotency in src-tauri/src/managers/qa_tests.rs
+- [x] T014 [P] [US2] Add unit test for QA entry append formatting in src-tauri/src/managers/qa_tests.rs
+- [x] T015 [P] [US2] Add unit test for invalid model path -> error status in src-tauri/src/local_llm/qa_tests.rs
 
 ### Implementation for User Story 2
 
-- [ ] T016 [US2] Implement get_qa_thread command (with QA entries) in src-tauri/src/commands/qa.rs
-- [ ] T017 [US2] Implement start_qa_answer_recording command and hook to recording pipeline in src-tauri/src/commands/qa.rs and src-tauri/src/actions.rs
-- [ ] T018 [US2] Persist QAEntry and append Q&A block to transcript text in src-tauri/src/managers/qa.rs and src-tauri/src/managers/history.rs
-- [ ] T019 [US2] Run question prompt after answer and final prompt on sentinel in src-tauri/src/local_llm/qa.rs and src-tauri/src/managers/qa.rs
-- [ ] T020 [US2] Render Inbox detail view with question text, Record Answer button, and status in src/components/inbox/InboxDetail.tsx and src/components/inbox/InboxView.tsx
-- [ ] T021 [US2] Surface model/path errors in thread status and UI in src-tauri/src/managers/qa.rs and src/components/inbox/InboxDetail.tsx
-- [ ] T022 [US2] Add prompt/run logging fields in src-tauri/src/local_llm/qa.rs
-- [ ] T023 [US2] Regenerate bindings/types after adding QA commands in src/bindings.ts and src/lib/types.ts
+- [x] T016 [US2] Implement get_qa_thread command (with QA entries) in src-tauri/src/commands/qa.rs
+- [x] T017 [US2] Implement start_qa_answer_recording command and hook to recording pipeline in src-tauri/src/commands/qa.rs and src-tauri/src/actions.rs
+- [x] T018 [US2] Persist QAEntry and append Q&A block to transcript text in src-tauri/src/managers/qa.rs and src-tauri/src/managers/history.rs
+- [x] T019 [US2] Run question prompt after answer and final prompt on sentinel in src-tauri/src/local_llm/qa.rs and src-tauri/src/managers/qa.rs
+- [x] T020 [US2] Render Inbox detail view with question text, Record Answer button, and status in src/components/inbox/InboxDetail.tsx and src/components/inbox/InboxView.tsx
+- [x] T021 [US2] Surface model/path errors in thread status and UI in src-tauri/src/managers/qa.rs and src/components/inbox/InboxDetail.tsx
+- [x] T022 [US2] Add prompt/run logging fields in src-tauri/src/local_llm/qa.rs
+- [x] T023 [US2] Regenerate bindings/types after adding QA commands in src/bindings.ts and src/lib/types.ts
 
 **Checkpoint**: User Story 2 should be fully functional and testable independently
 
@@ -81,10 +81,10 @@
 
 ### Implementation for User Story 3
 
-- [ ] T024 [US3] Emit qa-thread-updated events on thread/entry changes in src-tauri/src/managers/qa.rs
-- [ ] T025 [US3] Reload Inbox on app start and qa-thread-updated in src/hooks/useQaInbox.ts and src/stores/qaInboxStore.ts
-- [ ] T026 [US3] Add manual rerun button for captured/error threads in src/components/inbox/InboxDetail.tsx and command in src-tauri/src/commands/qa.rs
-- [ ] T027 [US3] Add Inbox i18n strings in src/i18n/locales/en/translation.json and mirror keys in src/i18n/locales/*/translation.json
+- [x] T024 [US3] Emit qa-thread-updated events on thread/entry changes in src-tauri/src/managers/qa.rs
+- [x] T025 [US3] Reload Inbox on app start and qa-thread-updated in src/hooks/useQaInbox.ts and src/stores/qaInboxStore.ts
+- [x] T026 [US3] Add manual rerun button for captured/error threads in src/components/inbox/InboxDetail.tsx and command in src-tauri/src/commands/qa.rs
+- [x] T027 [US3] Add Inbox i18n strings in src/i18n/locales/en/translation.json and mirror keys in src/i18n/locales/*/translation.json
 
 **Checkpoint**: User Story 3 should be fully functional and testable independently
 
@@ -94,8 +94,8 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T028 [P] Align quickstart steps with final UI labels in specs/008-local-llm-qa-inbox/quickstart.md
-- [ ] T029 [P] Link the smoke-test quickstart from README.md
+- [x] T028 [P] Align quickstart steps with final UI labels in specs/008-local-llm-qa-inbox/quickstart.md
+- [x] T029 [P] Link the smoke-test quickstart from README.md
 
 ---
 

@@ -8,11 +8,22 @@
   },
   "sidebar": {
     "general": "通用",
+    "inbox": "Inbox",
     "advanced": "高级",
     "postProcessing": "后处理",
     "history": "历史记录",
     "debug": "调试",
     "about": "关于"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question"
   },
   "onboarding": {
     "subtitle": "请选择一个转录模型以开始使用",

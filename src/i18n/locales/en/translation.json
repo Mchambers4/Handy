@@ -10,11 +10,22 @@
     "appName": "Blue Partner",
     "general": "Settings",
     "notes": "Notes",
+    "inbox": "Inbox",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
     "history": "Recordings",
     "debug": "Debug",
     "about": "About"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question"
   },
   "notes": {
     "localNotes": "Local Notes",

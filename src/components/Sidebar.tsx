@@ -7,6 +7,7 @@ import {
   Mic,
   Cog,
   FileText,
+  Inbox,
 } from "lucide-react";
 import { useSettings } from "../hooks/useSettings";
 import {
@@ -17,6 +18,7 @@ import {
   PostProcessingSettings,
 } from "./settings";
 import NotesView from "./notes/NotesView";
+import InboxView from "./inbox/InboxView";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -40,6 +42,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.notes",
     icon: FileText,
     component: NotesView,
+    enabled: () => true,
+  },
+  inbox: {
+    labelKey: "sidebar.inbox",
+    icon: Inbox,
+    component: InboxView,
     enabled: () => true,
   },
   history: {

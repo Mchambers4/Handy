@@ -1,0 +1,19 @@
+use super::{run_question_prompt, LocalLlmHelloSettings, LocalLlmRunner};
+use crate::managers::qa::QaEntry;
+
+#[test]
+fn question_prompt_errors_on_missing_model_path() {
+    let runner = LocalLlmRunner::new();
+    let settings = LocalLlmHelloSettings {
+        model_path: None,
+        max_tokens: 4,
+        temperature: 0.1,
+        top_p: 0.9,
+    };
+    let transcript = "Sample transcript";
+    let qa_entries: Vec<QaEntry> = Vec::new();
+
+    let result = run_question_prompt(&runner, &settings, "thread-1", transcript, &qa_entries, 0);
+    let err = result.expect_err("expected missing model path error");
+    assert!(err.message.contains("model path"));
+}
