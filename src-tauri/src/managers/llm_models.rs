@@ -109,10 +109,6 @@ impl LlmModelManager {
         models.get(model_id).cloned()
     }
 
-    pub fn models_dir(&self) -> &PathBuf {
-        &self.models_dir
-    }
-
     fn update_download_status(&self) -> Result<()> {
         let mut models = self.available_models.lock().unwrap();
 
