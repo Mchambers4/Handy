@@ -909,21 +909,10 @@ pub fn add_post_process_prompt(
     name: String,
     prompt: String,
 ) -> Result<LLMPrompt, String> {
-    let mut settings = settings::get_settings(&app);
-
-    // Generate unique ID using timestamp and random component
-    let id = format!("prompt_{}", chrono::Utc::now().timestamp_millis());
-
-    let new_prompt = LLMPrompt {
-        id: id.clone(),
-        name,
-        prompt,
-    };
-
-    settings.post_process_prompts.push(new_prompt.clone());
-    settings::write_settings(&app, settings);
-
-    Ok(new_prompt)
+    let _ = app;
+    let _ = name;
+    let _ = prompt;
+    Err("Post-processing prompt creation is disabled".to_string())
 }
 
 #[tauri::command]
@@ -934,15 +923,26 @@ pub fn update_post_process_prompt(
     name: String,
     prompt: String,
 ) -> Result<(), String> {
+    settings::validate_qa_prompt(&prompt)?;
+
     let mut settings = settings::get_settings(&app);
+    let allowed_names = ["Cleanup", "Q&A", "Report"];
 
     if let Some(existing_prompt) = settings
         .post_process_prompts
         .iter_mut()
         .find(|p| p.id == id)
     {
-        existing_prompt.name = name;
-        existing_prompt.prompt = prompt;
+        if !allowed_names
+            .iter()
+            .any(|allowed| allowed.eq_ignore_ascii_case(&existing_prompt.name))
+            && !["cleanup", "qa", "report"].contains(&existing_prompt.id.as_str())
+        {
+            return Err("Only Cleanup, Q&A, and Report prompts can be updated".to_string());
+        }
+
+        let _ = name;
+        existing_prompt.prompt = prompt.trim().to_string();
         settings::write_settings(&app, settings);
         Ok(())
     } else {
@@ -953,29 +953,9 @@ pub fn update_post_process_prompt(
 #[tauri::command]
 #[specta::specta]
 pub fn delete_post_process_prompt(app: AppHandle, id: String) -> Result<(), String> {
-    let mut settings = settings::get_settings(&app);
-
-    // Don't allow deleting the last prompt
-    if settings.post_process_prompts.len() <= 1 {
-        return Err("Cannot delete the last prompt".to_string());
-    }
-
-    // Find and remove the prompt
-    let original_len = settings.post_process_prompts.len();
-    settings.post_process_prompts.retain(|p| p.id != id);
-
-    if settings.post_process_prompts.len() == original_len {
-        return Err(format!("Prompt with id '{}' not found", id));
-    }
-
-    // If the deleted prompt was selected, select the first one or None
-    if settings.post_process_selected_prompt_id.as_ref() == Some(&id) {
-        settings.post_process_selected_prompt_id =
-            settings.post_process_prompts.first().map(|p| p.id.clone());
-    }
-
-    settings::write_settings(&app, settings);
-    Ok(())
+    let _ = app;
+    let _ = id;
+    Err("Post-processing prompt deletion is disabled".to_string())
 }
 
 #[tauri::command]

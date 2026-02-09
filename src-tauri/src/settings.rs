@@ -8,6 +8,7 @@ use tauri_plugin_store::StoreExt;
 
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
+pub const INTERNAL_POST_PROCESS_PROVIDER_ID: &str = "internal";
 pub const QA_PROMPT_MAX_LENGTH: usize = 8000;
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
@@ -440,11 +441,18 @@ fn default_app_language() -> String {
 }
 
 fn default_post_process_provider_id() -> String {
-    "openai".to_string()
+    INTERNAL_POST_PROCESS_PROVIDER_ID.to_string()
 }
 
 fn default_post_process_providers() -> Vec<PostProcessProvider> {
     let mut providers = vec![
+        PostProcessProvider {
+            id: INTERNAL_POST_PROCESS_PROVIDER_ID.to_string(),
+            label: "Internal".to_string(),
+            base_url: "".to_string(),
+            allow_base_url_edit: false,
+            models_endpoint: None,
+        },
         PostProcessProvider {
             id: "openai".to_string(),
             label: "OpenAI".to_string(),
@@ -536,11 +544,39 @@ fn default_post_process_models() -> HashMap<String, String> {
 }
 
 fn default_post_process_prompts() -> Vec<LLMPrompt> {
-    vec![LLMPrompt {
-        id: "default_improve_transcriptions".to_string(),
-        name: "Improve Transcriptions".to_string(),
-        prompt: "Clean this transcript:\n1. Fix spelling, capitalization, and punctuation errors\n2. Convert number words to digits (twenty-five → 25, ten percent → 10%, five dollars → $5)\n3. Replace spoken punctuation with symbols (period → ., comma → ,, question mark → ?)\n4. Remove filler words (um, uh, like as filler)\n5. Keep the language in the original version (if it was french, keep it in french for example)\n\nPreserve exact meaning and word order. Do not paraphrase or reorder content.\n\nReturn only the cleaned transcript.\n\nTranscript:\n${output}".to_string(),
-    }]
+    vec![
+        LLMPrompt {
+            id: "cleanup".to_string(),
+            name: "Cleanup".to_string(),
+            prompt: "Clean this transcript:\n1. Fix spelling, capitalization, and punctuation errors\n2. Convert number words to digits (twenty-five -> 25, ten percent -> 10%, five dollars -> $5)\n3. Replace spoken punctuation with symbols (period -> ., comma -> ,, question mark -> ?)\n4. Remove filler words (um, uh, like as filler)\n5. Keep the language in the original version (if it was French, keep it in French for example)\n\nPreserve exact meaning and word order. Do not paraphrase or reorder content.\n\nReturn only the cleaned transcript.\n\nTranscript:\n${output}"
+                .to_string(),
+        },
+        LLMPrompt {
+            id: "qa".to_string(),
+            name: "Q&A".to_string(),
+            prompt: default_qa_question_prompt(),
+        },
+        LLMPrompt {
+            id: "report".to_string(),
+            name: "Report".to_string(),
+            prompt: default_qa_report_prompt(),
+        },
+    ]
+}
+
+fn ensure_post_process_prompt_defaults(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+    for prompt in default_post_process_prompts() {
+        if settings
+            .post_process_prompts
+            .iter()
+            .all(|existing| existing.id != prompt.id)
+        {
+            settings.post_process_prompts.push(prompt);
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn default_qa_question_prompt() -> String {
@@ -821,6 +857,10 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    if ensure_post_process_prompt_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
     if ensure_qa_prompt_defaults(&mut settings) {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
@@ -846,6 +886,10 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
     };
 
     if ensure_post_process_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
+    if ensure_post_process_prompt_defaults(&mut settings) {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 

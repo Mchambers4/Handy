@@ -182,6 +182,25 @@ export const HistorySettings: React.FC = () => {
     }
   }, [isHeroArmed, armedThreadId, nextQuestionEntry?.qa_thread_id]);
 
+  useEffect(() => {
+    if (!isHeroArmed || !armedThreadId) {
+      return;
+    }
+
+    const armedEntry = historyEntries.find(
+      (entry) => entry.qa_thread_id === armedThreadId,
+    );
+
+    if (!armedEntry || !armedEntry.qa_current_question) {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      setHeroRecordError(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+    }
+  }, [historyEntries, isHeroArmed, armedThreadId]);
+
   const recordBinding = settings?.bindings?.transcribe?.current_binding;
   const formattedHotkey = recordBinding
     ? recordBinding
@@ -434,7 +453,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const entryStateLabel = needsAttention
     ? "Needs attention"
     : isFinalizing
-      ? "Finalizing"
+      ? "Analyzing"
       : "Ready for review";
   const attentionSublabel = needsAttention ? "Clarification required" : null;
 

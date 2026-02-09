@@ -194,6 +194,7 @@ impl QAManager {
         )?;
 
         self.emit_thread_updated(&thread_id);
+        self.emit_history_updated();
 
         Ok(thread_id)
     }
@@ -428,6 +429,7 @@ impl QAManager {
         match result {
             Ok(_) => {
                 self.emit_thread_updated(thread_id);
+                self.emit_history_updated();
                 Ok(true)
             }
             Err(err) => match err {
@@ -454,6 +456,70 @@ impl QAManager {
             next_text.push_str("\n\n");
         }
         next_text.push_str(block);
+
+        conn.execute(
+            "UPDATE transcription_history SET transcription_text = ?1 WHERE id = ?2",
+            params![next_text, transcript_id],
+        )?;
+
+        self.emit_history_updated();
+
+        Ok(())
+    }
+
+    pub fn set_transcript_text(&self, transcript_id: i64, text: &str) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "UPDATE transcription_history SET transcription_text = ?1 WHERE id = ?2",
+            params![text, transcript_id],
+        )?;
+
+        self.emit_history_updated();
+
+        Ok(())
+    }
+
+    pub fn update_qa_entry_answer(
+        &self,
+        thread_id: &str,
+        step_index: i64,
+        answer: &str,
+    ) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "UPDATE qa_entries SET answer = ?1 WHERE thread_id = ?2 AND step_index = ?3",
+            params![answer, thread_id, step_index],
+        )?;
+
+        self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
+
+        Ok(())
+    }
+
+    pub fn replace_transcript_block(
+        &self,
+        transcript_id: i64,
+        old_block: &str,
+        new_block: &str,
+    ) -> Result<()> {
+        let conn = self.get_connection()?;
+        let current_text: String = conn.query_row(
+            "SELECT transcription_text FROM transcription_history WHERE id = ?1",
+            params![transcript_id],
+            |row| row.get(0),
+        )?;
+
+        let mut next_text = current_text;
+        if let Some(index) = next_text.rfind(old_block) {
+            let end = index + old_block.len();
+            next_text.replace_range(index..end, new_block);
+        } else {
+            if !next_text.trim_end().is_empty() {
+                next_text.push_str("\n\n");
+            }
+            next_text.push_str(new_block);
+        }
 
         conn.execute(
             "UPDATE transcription_history SET transcription_text = ?1 WHERE id = ?2",

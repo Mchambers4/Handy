@@ -14,7 +14,6 @@ import { UpdateChecksToggle } from "../UpdateChecksToggle";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
 import { LocalLlmHello } from "./LocalLlmHello";
-import { QaPromptSettings } from "./QaPromptSettings";
 import { commands } from "@/bindings";
 
 export const DebugSettings: React.FC = () => {
@@ -46,7 +45,6 @@ export const DebugSettings: React.FC = () => {
         <AlwaysOnMicrophone descriptionMode="tooltip" grouped={true} />
         <ClamshellMicrophoneSelector descriptionMode="tooltip" grouped={true} />
         <LocalLlmHello />
-        <QaPromptSettings />
         <Button
           size="sm"
           variant="secondary"

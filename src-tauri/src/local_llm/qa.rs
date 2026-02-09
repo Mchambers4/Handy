@@ -300,7 +300,48 @@ pub async fn run_final_prompt_server(
     Ok(FinalPromptOutput { narrative })
 }
 
-fn render_qa_block(entries: &[QaEntry]) -> String {
+pub async fn run_cleanup_prompt_server(
+    app: &AppHandle,
+    settings: &LocalLlmHelloSettings,
+    thread_id: &str,
+    prompt_template: &str,
+    transcript: &str,
+) -> Result<String, LocalLlmError> {
+    let mut cleanup_settings = settings.clone();
+    if cleanup_settings.max_tokens < 256 {
+        cleanup_settings.max_tokens = 256;
+    }
+
+    let prompt = prompt_template.replace("${output}", transcript);
+    let model_path = resolve_model_path(app, settings).await?;
+    let result = run_llama_server_completion(
+        app,
+        Path::new(&model_path),
+        &prompt,
+        &cleanup_settings,
+    )
+    .await
+    .map_err(|err| LocalLlmError { message: err })?;
+
+    info!(
+        "Local LLM QA: thread_id={} prompt_kind=cleanup model_path={} tokens_generated={} elapsed_ms={} status=success",
+        thread_id,
+        model_path,
+        result.tokens_generated,
+        result.elapsed_ms
+    );
+
+    let cleaned = result.text.trim().to_string();
+    if cleaned.is_empty() {
+        return Err(LocalLlmError {
+            message: "Local LLM returned an empty cleanup output".to_string(),
+        });
+    }
+
+    Ok(cleaned)
+}
+
+pub fn render_qa_block(entries: &[QaEntry]) -> String {
     if entries.is_empty() {
         return "(none)".to_string();
     }
@@ -318,7 +359,7 @@ fn render_qa_block(entries: &[QaEntry]) -> String {
         .join("\n")
 }
 
-fn render_prompt_template(
+pub fn render_prompt_template(
     template: &str,
     transcript: &str,
     qa_block: &str,
@@ -337,7 +378,7 @@ fn render_prompt_template(
     prompt
 }
 
-fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmError> {
+pub fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmError> {
     let json = extract_first_json_object(raw).ok_or_else(|| LocalLlmError {
         message: format!("No JSON object found in question output: {}", raw.trim()),
     })?;

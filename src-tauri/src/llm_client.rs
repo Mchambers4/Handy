@@ -130,6 +130,32 @@ pub async fn send_chat_completion(
         .and_then(|choice| choice.message.content.clone()))
 }
 
+/// Send a chat completion request and return cleaned content or an error if empty
+pub async fn send_chat_completion_text(
+    provider: &PostProcessProvider,
+    api_key: String,
+    model: &str,
+    prompt: String,
+) -> Result<String, String> {
+    match send_chat_completion(provider, api_key, model, prompt).await? {
+        Some(content) => {
+            let cleaned = content
+                .replace('\u{200B}', "")
+                .replace('\u{200C}', "")
+                .replace('\u{200D}', "")
+                .replace('\u{FEFF}', "")
+                .trim()
+                .to_string();
+            if cleaned.is_empty() {
+                Err("LLM response content was empty".to_string())
+            } else {
+                Ok(cleaned)
+            }
+        }
+        None => Err("LLM response has no content".to_string()),
+    }
+}
+
 /// Fetch available models from an OpenAI-compatible API
 /// Returns a list of model IDs
 pub async fn fetch_models(

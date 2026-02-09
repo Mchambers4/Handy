@@ -1,18 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshCcw } from "lucide-react";
 import { commands } from "@/bindings";
 
 import { Alert } from "../../ui/Alert";
-import {
-  Dropdown,
-  SettingContainer,
-  SettingsGroup,
-  Textarea,
-} from "@/components/ui";
+import { SettingContainer, SettingsGroup, Textarea } from "@/components/ui";
 import { Button } from "../../ui/Button";
 import { ResetButton } from "../../ui/ResetButton";
-import { Input } from "../../ui/Input";
 
 import { ProviderSelect } from "../PostProcessingSettingsApi/ProviderSelect";
 import { BaseUrlField } from "../PostProcessingSettingsApi/BaseUrlField";
@@ -65,7 +59,7 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
             {t("settings.postProcessing.api.appleIntelligence.unavailable")}
           </Alert>
         ) : null
-      ) : (
+      ) : state.isInternalProvider ? null : (
         <>
           {state.selectedProvider?.id === "custom" && (
             <SettingContainer
@@ -111,7 +105,7 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
         </>
       )}
 
-      {!state.isAppleProvider && (
+      {!state.isAppleProvider && !state.isInternalProvider && (
         <SettingContainer
           title={t("settings.postProcessing.api.model.title")}
           description={
@@ -158,103 +152,110 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
   );
 };
 
+const MAX_PROMPT_LENGTH = 8000;
+
+const PROMPT_DEFS = [
+  {
+    id: "cleanup",
+    name: "Cleanup",
+    titleKey: "settings.postProcessing.prompts.cleanup.title",
+    descriptionKey: "settings.postProcessing.prompts.cleanup.description",
+    placeholderKey: "settings.postProcessing.prompts.cleanup.placeholder",
+  },
+  {
+    id: "qa",
+    name: "Q&A",
+    titleKey: "settings.postProcessing.prompts.qa.title",
+    descriptionKey: "settings.postProcessing.prompts.qa.description",
+    placeholderKey: "settings.postProcessing.prompts.qa.placeholder",
+  },
+  {
+    id: "report",
+    name: "Report",
+    titleKey: "settings.postProcessing.prompts.report.title",
+    descriptionKey: "settings.postProcessing.prompts.report.description",
+    placeholderKey: "settings.postProcessing.prompts.report.placeholder",
+  },
+];
+
 const PostProcessingSettingsPromptsComponent: React.FC = () => {
   const { t } = useTranslation();
-  const { getSetting, updateSetting, isUpdating, refreshSettings } =
-    useSettings();
-  const [isCreating, setIsCreating] = useState(false);
-  const [draftName, setDraftName] = useState("");
-  const [draftText, setDraftText] = useState("");
+  const { getSetting, refreshSettings } = useSettings();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [isSaving, setIsSaving] = useState<Record<string, boolean>>({});
 
   const enabled = getSetting("post_process_enabled") || false;
   const prompts = getSetting("post_process_prompts") || [];
-  const selectedPromptId = getSetting("post_process_selected_prompt_id") || "";
-  const selectedPrompt =
-    prompts.find((prompt) => prompt.id === selectedPromptId) || null;
+  const promptLookup = useMemo(() => {
+    const byId = new Map<string, (typeof prompts)[number]>();
+    const byName = new Map<string, (typeof prompts)[number]>();
+    prompts.forEach((prompt) => {
+      byId.set(prompt.id, prompt);
+      byName.set(prompt.name.toLowerCase(), prompt);
+    });
+    return { byId, byName };
+  }, [prompts]);
 
   useEffect(() => {
-    if (isCreating) return;
+    setDrafts((prev) => {
+      const next = { ...prev };
+      PROMPT_DEFS.forEach((def) => {
+        const prompt =
+          promptLookup.byId.get(def.id) ||
+          promptLookup.byName.get(def.name.toLowerCase());
+        const nextValue = prompt?.prompt ?? "";
+        if (!prev[def.id] || prev[def.id].trim() === nextValue.trim()) {
+          next[def.id] = nextValue;
+        }
+      });
+      return next;
+    });
+  }, [promptLookup]);
 
-    if (selectedPrompt) {
-      setDraftName(selectedPrompt.name);
-      setDraftText(selectedPrompt.prompt);
-    } else {
-      setDraftName("");
-      setDraftText("");
+  const validatePrompt = (value: string): string | null => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return t("settings.postProcessing.prompts.errors.empty");
     }
-  }, [
-    isCreating,
-    selectedPromptId,
-    selectedPrompt?.name,
-    selectedPrompt?.prompt,
-  ]);
-
-  const handlePromptSelect = (promptId: string | null) => {
-    if (!promptId) return;
-    updateSetting("post_process_selected_prompt_id", promptId);
-    setIsCreating(false);
+    if (trimmed.length > MAX_PROMPT_LENGTH) {
+      return t("settings.postProcessing.prompts.errors.tooLong", {
+        max: MAX_PROMPT_LENGTH,
+      });
+    }
+    return null;
   };
 
-  const handleCreatePrompt = async () => {
-    if (!draftName.trim() || !draftText.trim()) return;
+  const handleSave = async (promptId: string, name: string) => {
+    const value = drafts[promptId] ?? "";
+    const error = validatePrompt(value);
+    setErrors((prev) => ({ ...prev, [promptId]: error }));
+    if (error) return;
 
-    try {
-      const result = await commands.addPostProcessPrompt(
-        draftName.trim(),
-        draftText.trim(),
-      );
-      if (result.status === "ok") {
-        await refreshSettings();
-        updateSetting("post_process_selected_prompt_id", result.data.id);
-        setIsCreating(false);
-      }
-    } catch (error) {
-      console.error("Failed to create prompt:", error);
+    const prompt =
+      promptLookup.byId.get(promptId) ||
+      promptLookup.byName.get(name.toLowerCase());
+    if (!prompt) {
+      setErrors((prev) => ({
+        ...prev,
+        [promptId]: t("settings.postProcessing.prompts.errors.missing"),
+      }));
+      return;
     }
-  };
 
-  const handleUpdatePrompt = async () => {
-    if (!selectedPromptId || !draftName.trim() || !draftText.trim()) return;
-
+    setIsSaving((prev) => ({ ...prev, [promptId]: true }));
     try {
       await commands.updatePostProcessPrompt(
-        selectedPromptId,
-        draftName.trim(),
-        draftText.trim(),
+        prompt.id,
+        prompt.name,
+        value.trim(),
       );
       await refreshSettings();
     } catch (error) {
       console.error("Failed to update prompt:", error);
+    } finally {
+      setIsSaving((prev) => ({ ...prev, [promptId]: false }));
     }
-  };
-
-  const handleDeletePrompt = async (promptId: string) => {
-    if (!promptId) return;
-
-    try {
-      await commands.deletePostProcessPrompt(promptId);
-      await refreshSettings();
-      setIsCreating(false);
-    } catch (error) {
-      console.error("Failed to delete prompt:", error);
-    }
-  };
-
-  const handleCancelCreate = () => {
-    setIsCreating(false);
-    if (selectedPrompt) {
-      setDraftName(selectedPrompt.name);
-      setDraftText(selectedPrompt.prompt);
-    } else {
-      setDraftName("");
-      setDraftText("");
-    }
-  };
-
-  const handleStartCreate = () => {
-    setIsCreating(true);
-    setDraftName("");
-    setDraftText("");
   };
 
   if (!enabled) {
@@ -265,175 +266,65 @@ const PostProcessingSettingsPromptsComponent: React.FC = () => {
     );
   }
 
-  const hasPrompts = prompts.length > 0;
-  const isDirty =
-    !!selectedPrompt &&
-    (draftName.trim() !== selectedPrompt.name ||
-      draftText.trim() !== selectedPrompt.prompt.trim());
-
   return (
-    <SettingContainer
-      title={t("settings.postProcessing.prompts.selectedPrompt.title")}
-      description={t(
-        "settings.postProcessing.prompts.selectedPrompt.description",
-      )}
-      descriptionMode="tooltip"
-      layout="stacked"
-      grouped={true}
-    >
-      <div className="space-y-3">
-        <div className="flex gap-2">
-          <Dropdown
-            selectedValue={selectedPromptId || null}
-            options={prompts.map((p) => ({
-              value: p.id,
-              label: p.name,
-            }))}
-            onSelect={(value) => handlePromptSelect(value)}
-            placeholder={
-              prompts.length === 0
-                ? t("settings.postProcessing.prompts.noPrompts")
-                : t("settings.postProcessing.prompts.selectPrompt")
-            }
-            disabled={
-              isUpdating("post_process_selected_prompt_id") || isCreating
-            }
-            className="flex-1"
-          />
-          <Button
-            onClick={handleStartCreate}
-            variant="primary"
-            size="md"
-            disabled={isCreating}
+    <div className="space-y-4">
+      {PROMPT_DEFS.map((def) => {
+        const prompt =
+          promptLookup.byId.get(def.id) ||
+          promptLookup.byName.get(def.name.toLowerCase());
+        const draftValue = drafts[def.id] ?? prompt?.prompt ?? "";
+        const originalValue = prompt?.prompt ?? "";
+        const isDirty = draftValue.trim() !== originalValue.trim();
+        const error = errors[def.id] ?? null;
+        const saving = isSaving[def.id] ?? false;
+
+        return (
+          <SettingContainer
+            key={def.id}
+            title={t(def.titleKey)}
+            description={t(def.descriptionKey)}
+            descriptionMode="tooltip"
+            layout="stacked"
+            grouped={true}
           >
-            {t("settings.postProcessing.prompts.createNew")}
-          </Button>
-        </div>
-
-        {!isCreating && hasPrompts && selectedPrompt && (
-          <div className="space-y-3">
-            <div className="space-y-2 flex flex-col">
-              <label className="text-sm font-semibold">
-                {t("settings.postProcessing.prompts.promptLabel")}
-              </label>
-              <Input
-                type="text"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                placeholder={t(
-                  "settings.postProcessing.prompts.promptLabelPlaceholder",
-                )}
-                variant="compact"
-              />
-            </div>
-
-            <div className="space-y-2 flex flex-col">
-              <label className="text-sm font-semibold">
-                {t("settings.postProcessing.prompts.promptInstructions")}
-              </label>
+            <div className="space-y-2">
               <Textarea
-                value={draftText}
-                onChange={(e) => setDraftText(e.target.value)}
-                placeholder={t(
-                  "settings.postProcessing.prompts.promptInstructionsPlaceholder",
-                )}
+                value={draftValue}
+                onChange={(event) =>
+                  setDrafts((prev) => ({
+                    ...prev,
+                    [def.id]: event.target.value,
+                  }))
+                }
+                placeholder={t(def.placeholderKey)}
+                className="min-h-[160px] w-full max-w-none"
+                disabled={saving}
               />
-              <p
-                className="text-xs text-mid-gray/70"
-                dangerouslySetInnerHTML={{
-                  __html: t("settings.postProcessing.prompts.promptTip"),
-                }}
-              />
+              <div className="flex items-center justify-between text-xs text-mid-gray">
+                <span>
+                  {t("settings.postProcessing.prompts.counter", {
+                    count: draftValue.length,
+                    max: MAX_PROMPT_LENGTH,
+                  })}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleSave(def.id, def.name)}
+                  disabled={!isDirty || saving}
+                >
+                  {t("settings.postProcessing.prompts.save")}
+                </Button>
+              </div>
+              {error && <div className="text-xs text-red-500">{error}</div>}
             </div>
-
-            <div className="flex gap-2 pt-2">
-              <Button
-                onClick={handleUpdatePrompt}
-                variant="primary"
-                size="md"
-                disabled={!draftName.trim() || !draftText.trim() || !isDirty}
-              >
-                {t("settings.postProcessing.prompts.updatePrompt")}
-              </Button>
-              <Button
-                onClick={() => handleDeletePrompt(selectedPromptId)}
-                variant="secondary"
-                size="md"
-                disabled={!selectedPromptId || prompts.length <= 1}
-              >
-                {t("settings.postProcessing.prompts.deletePrompt")}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {!isCreating && !selectedPrompt && (
-          <div className="p-3 bg-mid-gray/5 rounded border border-mid-gray/20">
-            <p className="text-sm text-mid-gray">
-              {hasPrompts
-                ? t("settings.postProcessing.prompts.selectToEdit")
-                : t("settings.postProcessing.prompts.createFirst")}
-            </p>
-          </div>
-        )}
-
-        {isCreating && (
-          <div className="space-y-3">
-            <div className="space-y-2 block flex flex-col">
-              <label className="text-sm font-semibold text-text">
-                {t("settings.postProcessing.prompts.promptLabel")}
-              </label>
-              <Input
-                type="text"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                placeholder={t(
-                  "settings.postProcessing.prompts.promptLabelPlaceholder",
-                )}
-                variant="compact"
-              />
-            </div>
-
-            <div className="space-y-2 flex flex-col">
-              <label className="text-sm font-semibold">
-                {t("settings.postProcessing.prompts.promptInstructions")}
-              </label>
-              <Textarea
-                value={draftText}
-                onChange={(e) => setDraftText(e.target.value)}
-                placeholder={t(
-                  "settings.postProcessing.prompts.promptInstructionsPlaceholder",
-                )}
-              />
-              <p
-                className="text-xs text-mid-gray/70"
-                dangerouslySetInnerHTML={{
-                  __html: t("settings.postProcessing.prompts.promptTip"),
-                }}
-              />
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <Button
-                onClick={handleCreatePrompt}
-                variant="primary"
-                size="md"
-                disabled={!draftName.trim() || !draftText.trim()}
-              >
-                {t("settings.postProcessing.prompts.createPrompt")}
-              </Button>
-              <Button
-                onClick={handleCancelCreate}
-                variant="secondary"
-                size="md"
-              >
-                {t("settings.postProcessing.prompts.cancel")}
-              </Button>
-            </div>
-          </div>
-        )}
+          </SettingContainer>
+        );
+      })}
+      <div className="text-xs text-mid-gray">
+        {t("settings.postProcessing.prompts.promptTip")}
       </div>
-    </SettingContainer>
+    </div>
   );
 };
 

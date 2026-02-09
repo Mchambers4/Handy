@@ -3,7 +3,6 @@ use crate::managers::llm_models::LlmModelManager;
 use crate::settings::get_settings;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::path::Path;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 

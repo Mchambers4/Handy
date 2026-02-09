@@ -303,25 +303,30 @@
         }
       },
       "prompts": {
-        "title": "Prompt",
-        "selectedPrompt": {
-          "title": "Selected Prompt",
-          "description": "Select a template for refining transcriptions or create a new one. Use ${output} inside the prompt text to reference the captured transcript."
+        "title": "Prompts",
+        "cleanup": {
+          "title": "Cleanup Prompt",
+          "description": "Fix spelling and formatting in the raw transcript.",
+          "placeholder": "Enter cleanup prompt..."
         },
-        "noPrompts": "No prompts available",
-        "selectPrompt": "Select a prompt",
-        "createNew": "Create New Prompt",
-        "promptLabel": "Prompt Label",
-        "promptLabelPlaceholder": "Enter prompt name",
-        "promptInstructions": "Prompt Instructions",
-        "promptInstructionsPlaceholder": "Write the instructions to run after transcription. Example: Improve grammar and clarity for the following text: ${output}",
+        "qa": {
+          "title": "Q&A Prompt",
+          "description": "Generate the next follow-up question during the Q&A loop.",
+          "placeholder": "Enter Q&A prompt..."
+        },
+        "report": {
+          "title": "Report Prompt",
+          "description": "Generate the final report output.",
+          "placeholder": "Enter report prompt..."
+        },
+        "counter": "{{count}} / {{max}} chars",
+        "save": "Save",
         "promptTip": "Tip: Use <code>${output}</code> to insert the transcribed text in your prompt.",
-        "updatePrompt": "Update Prompt",
-        "deletePrompt": "Delete Prompt",
-        "createPrompt": "Create Prompt",
-        "cancel": "Cancel",
-        "selectToEdit": "Select a prompt above to view and edit its details.",
-        "createFirst": "Click 'Create New Prompt' above to create your first post-processing prompt."
+        "errors": {
+          "empty": "Prompt cannot be empty",
+          "tooLong": "Prompt exceeds {{max}} characters",
+          "missing": "Prompt not found"
+        }
       }
     },
     "history": {
@@ -433,7 +438,7 @@
       },
       "postProcessingToggle": {
         "label": "Post Processing",
-        "description": "Enable AI-powered text refinement after transcription"
+        "description": "Enable post-processing in the sidebar (debug only)"
       },
       "muteWhileRecording": {
         "label": "Mute While Recording",
