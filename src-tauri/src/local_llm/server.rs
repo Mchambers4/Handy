@@ -1,5 +1,6 @@
 use crate::llm_inference::acquire_llm_inference_permit;
 use crate::local_llm::LocalLlmHelloSettings;
+use log::info;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -81,6 +82,10 @@ pub async fn run_llama_server_completion(
         top_p: settings.top_p,
         stream: false,
     };
+
+    let payload = serde_json::to_string_pretty(&request_body)
+        .unwrap_or_else(|_| "<failed to serialize request body>".to_string());
+    info!("Local LLM chat completion request body: {}", payload);
 
     let response = http_client
         .post(format!("{}/v1/chat/completions", server_url))

@@ -100,6 +100,10 @@ pub async fn send_chat_completion(
         }],
     };
 
+    let payload = serde_json::to_string_pretty(&request_body)
+        .unwrap_or_else(|_| "<failed to serialize request body>".to_string());
+    log::info!("Chat completion request body: {}", payload);
+
     let response = client
         .post(&url)
         .json(&request_body)
