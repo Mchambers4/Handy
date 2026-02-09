@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info:
+  title: Handy Post-Processing Settings API
+  version: 0.1.0
+paths:
+  /settings/post-processing:
+    get:
+      summary: Get post-processing settings
+      responses:
+        "200":
+          description: Current post-processing settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostProcessingSettings"
+    patch:
+      summary: Update post-processing settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostProcessingSettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostProcessingSettings"
+  /settings/post-processing/prompts:
+    get:
+      summary: List post-processing prompts
+      responses:
+        "200":
+          description: Prompt list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PostProcessingPrompt"
+  /settings/post-processing/prompts/{promptId}:
+    put:
+      summary: Update a post-processing prompt
+      parameters:
+        - name: promptId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostProcessingPromptUpdate"
+      responses:
+        "200":
+          description: Updated prompt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostProcessingPrompt"
+  /settings/post-processing/providers:
+    get:
+      summary: List post-processing providers
+      responses:
+        "200":
+          description: Provider list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PostProcessingProvider"
+components:
+  schemas:
+    PostProcessingSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        provider_id:
+          type: string
+        model:
+          type: string
+        prompts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostProcessingPrompt"
+      required: [enabled, provider_id, prompts]
+    PostProcessingSettingsUpdate:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        provider_id:
+          type: string
+        model:
+          type: string
+    PostProcessingPrompt:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          enum: [Cleanup, Q&A, Report]
+        prompt:
+          type: string
+      required: [id, name, prompt]
+    PostProcessingPromptUpdate:
+      type: object
+      properties:
+        prompt:
+          type: string
+      required: [prompt]
+    PostProcessingProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        base_url:
+          type: string
+        supports_internal:
+          type: boolean
+      required: [id, label]

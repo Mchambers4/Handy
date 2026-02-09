@@ -9,6 +9,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 - N/A (no new storage for this UI-only change) (010-recordings-queue-hero)
 - Rust (stable) backend, TypeScript/React frontend + Tauri, React, Vite, tokio, reqwest, transcribe_rs (011-llm-model-dropdown)
 - Tauri app data directory + settings store (011-llm-model-dropdown)
+- Rust (Tauri backend), TypeScript/React (frontend) + Tauri, tauri-plugin-store, React, Vite, Specta bindings (012-post-processing-pipeline)
+- Tauri store (settings persisted locally) (012-post-processing-pipeline)
 
 - Rust (stable), TypeScript 5.6, React 18, Tauri 2 + tauri, rusqlite, rusqlite_migration, tauri-plugin-store, tauri-specta, Vite (002-history-sync-status)
 - SQLite (history.db) and recordings on disk (002-history-sync-status)
@@ -39,9 +41,9 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 012-post-processing-pipeline: Added Rust (Tauri backend), TypeScript/React (frontend) + Tauri, tauri-plugin-store, React, Vite, Specta bindings
 - 011-llm-model-dropdown: Added Rust (stable) backend, TypeScript/React frontend + Tauri, React, Vite, tokio, reqwest, transcribe_rs
 - 010-recordings-queue-hero: Added TypeScript ~5.6.3 (React 18.3), Rust 2021 (Tauri 2.9) + React, Vite, Tailwind CSS, Zustand, Tauri APIs
-- 009-ai-prompt-settings: Added Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-store, serde, zustand, react, vite
 
 
 <!-- MANUAL ADDITIONS START -->
