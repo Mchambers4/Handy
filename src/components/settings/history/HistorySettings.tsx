@@ -40,6 +40,13 @@ export const HistorySettings: React.FC = () => {
     [historyEntries],
   );
 
+  const selectedEntry = useMemo(() => {
+    if (!expandedEntryId) {
+      return null;
+    }
+    return historyEntries.find((entry) => entry.id === expandedEntryId) ?? null;
+  }, [expandedEntryId, historyEntries]);
+
   const queueGroups = useMemo(
     () => groupRecordings(historyEntries),
     [historyEntries],
@@ -53,6 +60,20 @@ export const HistorySettings: React.FC = () => {
       entry.timestamp < oldest.timestamp ? entry : oldest,
     );
   }, [queueGroups.readyForReview]);
+
+  const selectedNeedsAttention = Boolean(
+    selectedEntry?.qa_thread_id && selectedEntry.qa_status === "needs_answer",
+  );
+
+  const heroQuestionEntry = selectedNeedsAttention
+    ? selectedEntry
+    : selectedEntry
+      ? null
+      : nextQuestionEntry;
+
+  const heroReadyEntry = heroQuestionEntry
+    ? null
+    : selectedEntry ?? readyHeroEntry;
 
   const loadHistoryEntries = useCallback(async () => {
     try {
@@ -142,10 +163,10 @@ export const HistorySettings: React.FC = () => {
   };
 
   const handleAnswerNextQuestion = () => {
-    if (!nextQuestionEntry?.qa_thread_id) {
+    if (!heroQuestionEntry?.qa_thread_id) {
       return;
     }
-    const threadId = nextQuestionEntry.qa_thread_id;
+    const threadId = heroQuestionEntry.qa_thread_id;
     commands
       .armQaAnswerThread(threadId)
       .then((result) => {
@@ -177,14 +198,14 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
-    if (nextQuestionEntry?.qa_thread_id && nextQuestionEntry.qa_thread_id !== armedThreadId) {
+    if (heroQuestionEntry?.qa_thread_id && heroQuestionEntry.qa_thread_id !== armedThreadId) {
       setIsHeroArmed(false);
       setArmedThreadId(null);
       commands.clearQaAnswerThread().catch((error) => {
         console.error("Failed to clear QA answer target:", error);
       });
     }
-  }, [isHeroArmed, armedThreadId, nextQuestionEntry?.qa_thread_id]);
+  }, [isHeroArmed, armedThreadId, heroQuestionEntry?.qa_thread_id]);
 
   useEffect(() => {
     if (!isHeroArmed || !armedThreadId) {
@@ -315,13 +336,13 @@ export const HistorySettings: React.FC = () => {
             </h2>
           </div>
         </div>
-        {nextQuestionEntry ? (
+        {heroQuestionEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.nextQuestionLabel")}
             </div>
             <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-              {nextQuestionEntry.qa_current_question ??
+              {heroQuestionEntry.qa_current_question ??
                 t(
                   "settings.history.waitingForQuestion",
                   "Waiting for next question...",
@@ -358,7 +379,7 @@ export const HistorySettings: React.FC = () => {
               <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
             ) : null}
           </div>
-        ) : readyHeroEntry ? (
+        ) : heroReadyEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.readyLabel", "Ready to draft")}
