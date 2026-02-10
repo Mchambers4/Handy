@@ -31,7 +31,6 @@ export const HistorySettings: React.FC = () => {
   const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
   const [expandedEntryId, setExpandedEntryId] = useState<number | null>(null);
-  const lastHeroQuestionRef = useRef<string | null>(null);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
@@ -215,34 +214,6 @@ export const HistorySettings: React.FC = () => {
       });
     }
   }, [historyEntries, isHeroArmed, armedThreadId]);
-
-  useEffect(() => {
-    if (!isHeroArmed || !nextQuestionEntry?.qa_thread_id) {
-      return;
-    }
-
-    const currentQuestion = nextQuestionEntry.qa_current_question ?? null;
-    if (lastHeroQuestionRef.current === currentQuestion) {
-      return;
-    }
-
-    lastHeroQuestionRef.current = currentQuestion;
-
-    commands
-      .armQaAnswerThread(nextQuestionEntry.qa_thread_id)
-      .then((result) => {
-        if (result.status === "ok") {
-          setArmedThreadId(nextQuestionEntry.qa_thread_id as string);
-          setHeroRecordError(null);
-        } else {
-          setHeroRecordError(result.error ?? "Failed to arm recording");
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to arm recording:", error);
-        setHeroRecordError("Failed to arm recording");
-      });
-  }, [isHeroArmed, nextQuestionEntry?.qa_thread_id, nextQuestionEntry?.qa_current_question]);
 
   useEffect(() => {
     if (!expandedEntryId) {
