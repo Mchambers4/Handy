@@ -8,6 +8,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
+use crate::local_llm::LlmQuestionItem;
+
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum QaThreadStatus {
@@ -45,6 +47,46 @@ impl TryFrom<&str> for QaThreadStatus {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum QaPendingQuestionStatus {
+    Unanswered,
+    Answered,
+}
+
+impl QaPendingQuestionStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            QaPendingQuestionStatus::Unanswered => "unanswered",
+            QaPendingQuestionStatus::Answered => "answered",
+        }
+    }
+}
+
+impl TryFrom<&str> for QaPendingQuestionStatus {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &str) -> Result<Self> {
+        match value {
+            "unanswered" => Ok(QaPendingQuestionStatus::Unanswered),
+            "answered" => Ok(QaPendingQuestionStatus::Answered),
+            _ => Err(anyhow::anyhow!("Unknown pending question status: {}", value)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct QaPendingQuestion {
+    pub id: i64,
+    pub thread_id: String,
+    pub field: String,
+    pub question: String,
+    pub status: QaPendingQuestionStatus,
+    pub order_index: i64,
+    pub created_at: String,
+    pub answered_at: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct QaThreadSummary {
     pub thread_id: String,
@@ -75,6 +117,7 @@ pub struct QaThreadDetail {
     pub draft_narrative: Option<String>,
     pub last_error: Option<String>,
     pub qa_entries: Vec<QaEntry>,
+    pub pending_questions: Vec<QaPendingQuestion>,
 }
 
 #[derive(Clone, Debug)]
@@ -83,7 +126,6 @@ pub struct QaThreadRecord {
     pub transcript_id: i64,
     pub status: QaThreadStatus,
     pub step_index: i64,
-    pub current_question: Option<String>,
 }
 
 pub struct QAManager {
@@ -213,7 +255,7 @@ impl QAManager {
     pub fn get_thread_by_transcript(&self, transcript_id: i64) -> Result<Option<QaThreadRecord>> {
         let conn = self.get_connection()?;
         conn.query_row(
-            "SELECT id, transcript_id, status, step_index, current_question
+            "SELECT id, transcript_id, status, step_index
              FROM qa_threads WHERE transcript_id = ?1",
             params![transcript_id],
             |row| {
@@ -229,7 +271,6 @@ impl QAManager {
                         )
                     })?,
                     step_index: row.get("step_index")?,
-                    current_question: row.get("current_question")?,
                 })
             },
         )
@@ -327,6 +368,7 @@ impl QAManager {
                         draft_narrative: row.get("draft_narrative")?,
                         last_error: row.get("last_error")?,
                         qa_entries: Vec::new(),
+                        pending_questions: Vec::new(),
                     })
                 },
             )
@@ -357,13 +399,161 @@ impl QAManager {
         }
         thread.qa_entries = qa_entries;
 
+        thread.pending_questions = self.list_pending_questions(thread_id)?;
+
         Ok(Some(thread))
+    }
+
+    pub fn list_pending_questions(&self, thread_id: &str) -> Result<Vec<QaPendingQuestion>> {
+        let conn = self.get_connection()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, thread_id, field, question, status, order_index, created_at, answered_at
+             FROM qa_pending_questions WHERE thread_id = ?1 ORDER BY order_index ASC",
+        )?;
+        let rows = stmt.query_map(params![thread_id], |row| {
+            let status_raw: String = row.get("status")?;
+            Ok(QaPendingQuestion {
+                id: row.get("id")?,
+                thread_id: row.get("thread_id")?,
+                field: row.get("field")?,
+                question: row.get("question")?,
+                status: QaPendingQuestionStatus::try_from(status_raw.as_str()).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        0,
+                        rusqlite::types::Type::Text,
+                        e.into(),
+                    )
+                })?,
+                order_index: row.get("order_index")?,
+                created_at: Self::timestamp_to_string(row.get::<_, i64>("created_at")?),
+                answered_at: row
+                    .get::<_, Option<i64>>("answered_at")?
+                    .map(Self::timestamp_to_string),
+            })
+        })?;
+
+        let mut questions = Vec::new();
+        for row in rows {
+            questions.push(row?);
+        }
+
+        Ok(questions)
+    }
+
+    pub fn next_unanswered_question(&self, thread_id: &str) -> Result<Option<QaPendingQuestion>> {
+        let conn = self.get_connection()?;
+        conn.query_row(
+            "SELECT id, thread_id, field, question, status, order_index, created_at, answered_at
+             FROM qa_pending_questions
+             WHERE thread_id = ?1 AND status = 'unanswered'
+             ORDER BY order_index ASC LIMIT 1",
+            params![thread_id],
+            |row| {
+                let status_raw: String = row.get("status")?;
+                Ok(QaPendingQuestion {
+                    id: row.get("id")?,
+                    thread_id: row.get("thread_id")?,
+                    field: row.get("field")?,
+                    question: row.get("question")?,
+                    status: QaPendingQuestionStatus::try_from(status_raw.as_str()).map_err(|e| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            0,
+                            rusqlite::types::Type::Text,
+                            e.into(),
+                        )
+                    })?,
+                    order_index: row.get("order_index")?,
+                    created_at: Self::timestamp_to_string(row.get::<_, i64>("created_at")?),
+                    answered_at: row
+                        .get::<_, Option<i64>>("answered_at")?
+                        .map(Self::timestamp_to_string),
+                })
+            },
+        )
+        .optional()
+        .map_err(Into::into)
+    }
+
+    pub fn clear_pending_questions(&self, thread_id: &str) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "DELETE FROM qa_pending_questions WHERE thread_id = ?1",
+            params![thread_id],
+        )?;
+        self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
+        Ok(())
+    }
+
+    pub fn insert_pending_questions(
+        &self,
+        thread_id: &str,
+        questions: &[LlmQuestionItem],
+    ) -> Result<Vec<QaPendingQuestion>> {
+        let conn = self.get_connection()?;
+        let now = Utc::now().timestamp();
+        let mut inserted = Vec::new();
+
+        for (index, question) in questions.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO qa_pending_questions (thread_id, field, question, status, order_index, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    thread_id,
+                    question.field.trim(),
+                    question.question.trim(),
+                    QaPendingQuestionStatus::Unanswered.as_str(),
+                    index as i64,
+                    now
+                ],
+            )?;
+
+            let id = conn.last_insert_rowid();
+            inserted.push(QaPendingQuestion {
+                id,
+                thread_id: thread_id.to_string(),
+                field: question.field.trim().to_string(),
+                question: question.question.trim().to_string(),
+                status: QaPendingQuestionStatus::Unanswered,
+                order_index: index as i64,
+                created_at: Self::timestamp_to_string(now),
+                answered_at: None,
+            });
+        }
+
+        self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
+
+        Ok(inserted)
+    }
+
+    pub fn mark_pending_question_answered(
+        &self,
+        thread_id: &str,
+        question_id: i64,
+    ) -> Result<()> {
+        let conn = self.get_connection()?;
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE qa_pending_questions
+             SET status = ?1, answered_at = ?2
+             WHERE id = ?3 AND thread_id = ?4",
+            params![
+                QaPendingQuestionStatus::Answered.as_str(),
+                now,
+                question_id,
+                thread_id
+            ],
+        )?;
+        self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
+        Ok(())
     }
 
     pub fn get_thread_record(&self, thread_id: &str) -> Result<Option<QaThreadRecord>> {
         let conn = self.get_connection()?;
         conn.query_row(
-            "SELECT id, transcript_id, status, step_index, current_question
+            "SELECT id, transcript_id, status, step_index
              FROM qa_threads WHERE id = ?1",
             params![thread_id],
             |row| {
@@ -379,7 +569,6 @@ impl QAManager {
                         )
                     })?,
                     step_index: row.get("step_index")?,
-                    current_question: row.get("current_question")?,
                 })
             },
         )
@@ -415,15 +604,24 @@ impl QAManager {
         &self,
         thread_id: &str,
         step_index: i64,
+        pending_question_id: Option<i64>,
         question: &str,
         answer: &str,
     ) -> Result<bool> {
         let conn = self.get_connection()?;
         let now = Utc::now().timestamp();
         let result = conn.execute(
-            "INSERT INTO qa_entries (thread_id, step_index, question, answer, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![thread_id, step_index, question, answer, now],
+            "INSERT INTO qa_entries (thread_id, step_index, pending_question_id, question, answer, created_at, cleaned_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                thread_id,
+                step_index,
+                pending_question_id,
+                question,
+                answer,
+                now,
+                Option::<i64>::None
+            ],
         );
 
         match result {
@@ -486,15 +684,40 @@ impl QAManager {
         answer: &str,
     ) -> Result<()> {
         let conn = self.get_connection()?;
+        let now = Utc::now().timestamp();
         conn.execute(
-            "UPDATE qa_entries SET answer = ?1 WHERE thread_id = ?2 AND step_index = ?3",
-            params![answer, thread_id, step_index],
+            "UPDATE qa_entries SET answer = ?1, cleaned_at = ?2 WHERE thread_id = ?3 AND step_index = ?4",
+            params![answer, now, thread_id, step_index],
         )?;
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
 
         Ok(())
+    }
+
+    pub fn mark_qa_entry_cleaned(&self, thread_id: &str, step_index: i64) -> Result<()> {
+        let conn = self.get_connection()?;
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE qa_entries SET cleaned_at = ?1 WHERE thread_id = ?2 AND step_index = ?3",
+            params![now, thread_id, step_index],
+        )?;
+
+        self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
+
+        Ok(())
+    }
+
+    pub fn all_answers_cleaned(&self, thread_id: &str) -> Result<bool> {
+        let conn = self.get_connection()?;
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM qa_entries WHERE thread_id = ?1 AND cleaned_at IS NULL",
+            params![thread_id],
+            |row| row.get(0),
+        )?;
+        Ok(count == 0)
     }
 
     pub fn replace_transcript_block(

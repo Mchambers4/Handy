@@ -149,6 +149,10 @@ pub async fn rerun_qa_thread(
         )
         .map_err(|e| e.to_string())?;
 
+    if let Err(e) = qa_manager.clear_pending_questions(&thread_id) {
+        return Err(e.to_string());
+    }
+
     let question_result = run_question_prompt_server(
         &app,
         &llm_settings,
@@ -156,12 +160,18 @@ pub async fn rerun_qa_thread(
         &question_prompt,
         &transcript_text,
         &qa_entries,
-        thread.step_index,
     )
     .await;
 
     match question_result {
-        Ok(output) if output.is_done => {
+        Ok(output) if output.questions.is_empty() => {
+            let _ = qa_manager.update_thread_question(
+                &thread_id,
+                QaThreadStatus::ReadyForFinal,
+                thread.step_index,
+                None,
+                None,
+            );
             let final_result = run_final_prompt_server(
                 &app,
                 &llm_settings,
@@ -186,15 +196,24 @@ pub async fn rerun_qa_thread(
                     .map_err(|e| e.to_string())?,
             }
         }
-        Ok(output) => qa_manager
-            .update_thread_question(
-                &thread_id,
-                QaThreadStatus::NeedsAnswer,
-                thread.step_index,
-                output.question,
-                None,
-            )
-            .map_err(|e| e.to_string())?,
+        Ok(output) => {
+            let inserted = qa_manager
+                .insert_pending_questions(&thread_id, &output.questions)
+                .map_err(|e| e.to_string())?;
+            let next_question = inserted.first().cloned();
+            qa_manager
+                .update_thread_question(
+                    &thread_id,
+                    QaThreadStatus::NeedsAnswer,
+                    next_question
+                        .as_ref()
+                        .map(|question| question.order_index)
+                        .unwrap_or(thread.step_index),
+                    next_question.map(|question| question.question),
+                    None,
+                )
+                .map_err(|e| e.to_string())?
+        }
         Err(err) => qa_manager
             .update_thread_question(
                 &thread_id,

@@ -1,4 +1,4 @@
-use super::qa::run_question_prompt;
+use super::qa::{parse_questions_batch, run_question_prompt};
 use super::{LocalLlmHelloSettings, LocalLlmRunner};
 use crate::managers::qa::QaEntry;
 use crate::settings::get_default_settings;
@@ -26,8 +26,40 @@ fn question_prompt_errors_on_missing_model_path() {
         &default_prompts.qa_question_prompt,
         transcript,
         &qa_entries,
-        0,
     );
     let err = result.expect_err("expected missing model path error");
     assert!(err.message.contains("model path"));
+}
+
+#[test]
+fn parse_questions_batch_allows_empty() {
+    let raw = r#"{"questions":[]}"#;
+    let batch = parse_questions_batch(raw);
+    assert!(batch.questions.is_empty());
+}
+
+#[test]
+fn parse_questions_batch_allows_single_question() {
+    let raw = r#"{"questions":[{"field":"location","question":"Where did this happen?"}]}"#;
+    let batch = parse_questions_batch(raw);
+    assert_eq!(batch.questions.len(), 1);
+    assert_eq!(batch.questions[0].field, "location");
+}
+
+#[test]
+fn parse_questions_batch_allows_three_questions() {
+    let raw = r#"{"questions":[
+        {"field":"location","question":"Where did this happen?"},
+        {"field":"datetime","question":"When did this occur?"},
+        {"field":"outcome","question":"What was the outcome?"}
+    ]}"#;
+    let batch = parse_questions_batch(raw);
+    assert_eq!(batch.questions.len(), 3);
+}
+
+#[test]
+fn parse_questions_batch_drops_invalid_fields() {
+    let raw = r#"{"questions":[{"field":"invalid","question":"What happened?"}]}"#;
+    let batch = parse_questions_batch(raw);
+    assert!(batch.questions.is_empty());
 }

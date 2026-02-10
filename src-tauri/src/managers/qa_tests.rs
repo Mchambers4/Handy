@@ -1,4 +1,5 @@
 use super::qa::QAManager;
+use crate::local_llm::LlmQuestionItem;
 use rusqlite::{params, Connection};
 use std::path::PathBuf;
 
@@ -38,12 +39,27 @@ fn setup_db() -> (PathBuf, Connection) {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             thread_id TEXT NOT NULL,
             step_index INTEGER NOT NULL,
+            pending_question_id INTEGER,
             question TEXT NOT NULL,
             answer TEXT NOT NULL,
+            cleaned_at INTEGER,
             created_at INTEGER NOT NULL,
             FOREIGN KEY(thread_id) REFERENCES qa_threads(id)
         );
-        CREATE UNIQUE INDEX idx_qa_entries_thread_step ON qa_entries(thread_id, step_index);",
+        CREATE UNIQUE INDEX idx_qa_entries_thread_step ON qa_entries(thread_id, step_index);
+        CREATE TABLE qa_pending_questions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            thread_id TEXT NOT NULL,
+            field TEXT NOT NULL,
+            question TEXT NOT NULL,
+            status TEXT NOT NULL,
+            order_index INTEGER NOT NULL,
+            created_at INTEGER NOT NULL,
+            answered_at INTEGER,
+            FOREIGN KEY(thread_id) REFERENCES qa_threads(id)
+        );
+        CREATE INDEX idx_qa_pending_questions_thread_status
+            ON qa_pending_questions(thread_id, status, order_index);",
     )
     .expect("create qa tables");
 
@@ -92,4 +108,93 @@ fn format_qa_append_block_renders_delimited_section() {
     let rendered = QAManager::format_qa_append_block("  Why?  ", "  Because.  ");
     let expected = "---\nQ: Why?\nA: Because.\n---";
     assert_eq!(rendered, expected);
+}
+
+#[test]
+fn pending_questions_flow_to_draft_ready() {
+    let (db_path, conn) = setup_db();
+    insert_transcript(&conn, 1);
+
+    let manager = QAManager::new_with_db_path(db_path.clone());
+    let thread_id = manager.create_or_get_thread(1).expect("create thread");
+
+    let questions = vec![
+        LlmQuestionItem {
+            field: "location".to_string(),
+            question: "Where did this happen?".to_string(),
+        },
+        LlmQuestionItem {
+            field: "outcome".to_string(),
+            question: "What was the outcome?".to_string(),
+        },
+    ];
+
+    manager
+        .insert_pending_questions(&thread_id, &questions)
+        .expect("insert pending questions");
+
+    let next = manager
+        .next_unanswered_question(&thread_id)
+        .expect("next question")
+        .expect("expected question");
+
+    manager
+        .update_thread_question(
+            &thread_id,
+            super::qa::QaThreadStatus::NeedsAnswer,
+            next.order_index,
+            Some(next.question.clone()),
+            None,
+        )
+        .expect("update thread");
+
+    manager
+        .insert_qa_entry(
+            &thread_id,
+            next.order_index,
+            Some(next.id),
+            &next.question,
+            "Test answer",
+        )
+        .expect("insert qa entry");
+
+    manager
+        .mark_pending_question_answered(&thread_id, next.id)
+        .expect("mark answered");
+
+    let remaining = manager
+        .next_unanswered_question(&thread_id)
+        .expect("next question");
+    assert!(remaining.is_some());
+
+    let second = remaining.expect("second question");
+    manager
+        .insert_qa_entry(
+            &thread_id,
+            second.order_index,
+            Some(second.id),
+            &second.question,
+            "Second answer",
+        )
+        .expect("insert qa entry");
+    manager
+        .mark_pending_question_answered(&thread_id, second.id)
+        .expect("mark answered");
+
+    let remaining = manager
+        .next_unanswered_question(&thread_id)
+        .expect("next question");
+    assert!(remaining.is_none());
+
+    manager
+        .set_draft_narrative(&thread_id, "Draft narrative".to_string())
+        .expect("set draft");
+
+    let detail = manager
+        .get_thread_detail(&thread_id)
+        .expect("thread detail")
+        .expect("thread exists");
+    assert_eq!(detail.status, super::qa::QaThreadStatus::DraftReady);
+
+    let _ = std::fs::remove_file(db_path);
 }

@@ -7,7 +7,7 @@ export interface RecordingsQueueGroups {
 }
 
 const hasUnansweredQuestion = (entry: HistoryEntry) =>
-  Boolean(entry.qa_current_question && entry.qa_thread_id);
+  Boolean(entry.qa_thread_id && entry.qa_status === "needs_answer");
 
 export const getHeroEntry = (entries: HistoryEntry[]) => {
   const needsAttention = entries.filter(hasUnansweredQuestion);

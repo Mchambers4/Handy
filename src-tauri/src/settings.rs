@@ -580,7 +580,7 @@ fn ensure_post_process_prompt_defaults(settings: &mut AppSettings) -> bool {
 }
 
 fn default_qa_question_prompt() -> String {
-    r#"You are selecting the next action for a police notes Q&A loop.
+        r#"You are generating a batch of follow-up questions for a police notes Q&A workflow.
 
 Transcript:
 {{transcript}}
@@ -588,22 +588,22 @@ Transcript:
 Q&A:
 {{qa_block}}
 
-TurnIndex: {{turn_index}}
-
-Return ONLY a JSON object. No commentary.
-Allowed JSON forms:
-{"action":"done"}
-{"action":"ask","field":"location","question":"..."}
+Return ONLY one JSON object. No commentary and no extra keys.
+Schema:
+{
+    "questions": [
+        { "field": "location|datetime|reason|people|actions|outcome", "question": "..." }
+    ]
+}
 
 Rules:
-- If TurnIndex is 0 or 1, action must be "ask".
-- If TurnIndex is 2 or greater, action must be "done".
+- questions length must be 0 to 3.
 - field must be one of: location, datetime, reason, people, actions, outcome.
-- question must be one sentence.
+- question must be one sentence and answerable.
 - Do NOT include the current date/time unless explicitly present in Transcript or Q&A.
 
 Example:
-{"action":"ask","field":"location","question":"What is the exact address or intersection?"}"#
+{"questions":[{"field":"location","question":"What is the exact address or intersection?"}]}"#
         .to_string()
 }
 

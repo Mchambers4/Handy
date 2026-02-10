@@ -70,6 +70,26 @@ static MIGRATIONS: &[M] = &[
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_qa_entries_thread_step
          ON qa_entries(thread_id, step_index);",
     ),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS qa_pending_questions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            thread_id TEXT NOT NULL,
+            field TEXT NOT NULL,
+            question TEXT NOT NULL,
+            status TEXT NOT NULL,
+            order_index INTEGER NOT NULL,
+            created_at INTEGER NOT NULL,
+            answered_at INTEGER,
+            FOREIGN KEY(thread_id) REFERENCES qa_threads(id)
+        );",
+    ),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_qa_pending_questions_thread_status
+         ON qa_pending_questions(thread_id, status, order_index);",
+    ),
+    M::up("ALTER TABLE qa_entries ADD COLUMN pending_question_id INTEGER;"),
+    M::up("ALTER TABLE qa_entries ADD COLUMN cleaned_at INTEGER;"),
+    M::up("UPDATE qa_entries SET cleaned_at = created_at WHERE cleaned_at IS NULL;"),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -591,6 +611,10 @@ impl HistoryManager {
         {
             conn.execute(
                 "DELETE FROM qa_entries WHERE thread_id = ?1",
+                params![thread_id],
+            )?;
+            conn.execute(
+                "DELETE FROM qa_pending_questions WHERE thread_id = ?1",
                 params![thread_id],
             )?;
             conn.execute("DELETE FROM qa_threads WHERE id = ?1", params![thread_id])?;

@@ -13,24 +13,20 @@ const ALLOWED_FIELDS: [&str; 6] = [
     "location", "datetime", "reason", "people", "actions", "outcome",
 ];
 
-#[derive(Debug, Clone)]
-pub struct QuestionPromptOutput {
-    pub question: Option<String>,
-    pub is_done: bool,
+#[derive(Debug, Clone, Deserialize)]
+pub struct LlmQuestionsBatch {
+    pub questions: Vec<LlmQuestionItem>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LlmQuestionItem {
+    pub field: String,
+    pub question: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct FinalPromptOutput {
     pub narrative: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(tag = "action")]
-enum QaAction {
-    #[serde(rename = "done")]
-    Done,
-    #[serde(rename = "ask")]
-    Ask { field: String, question: String },
 }
 
 #[allow(dead_code)]
@@ -41,27 +37,15 @@ pub fn run_question_prompt(
     prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
-    step_index: i64,
-) -> Result<QuestionPromptOutput, LocalLlmError> {
-    if step_index >= 2 {
-        return Ok(QuestionPromptOutput {
-            question: None,
-            is_done: true,
-        });
-    }
+)-> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(
-        prompt_template,
-        transcript,
-        &qa_block,
-        Some(step_index),
-    );
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
 
     let mut question_settings = settings.clone();
     question_settings.temperature = 0.0;
     question_settings.top_p = 1.0;
-    question_settings.max_tokens = 96;
+    question_settings.max_tokens = 192;
     question_settings.stop_on_newline = false;
     question_settings.grammar = None;
     question_settings.grammar_root = None;
@@ -71,9 +55,8 @@ pub fn run_question_prompt(
     match &result {
         Ok(output) => {
             info!(
-                "Local LLM QA: thread_id={} prompt_kind=question step_index={} model_path={} tokens_generated={} elapsed_ms={} status=success",
+                "Local LLM QA: thread_id={} prompt_kind=questions_batch model_path={} tokens_generated={} elapsed_ms={} status=success",
                 thread_id,
-                step_index,
                 settings
                     .model_path
                     .as_deref()
@@ -84,9 +67,8 @@ pub fn run_question_prompt(
         }
         Err(err) => {
             warn!(
-                "Local LLM QA: thread_id={} prompt_kind=question step_index={} model_path={} status=failure error={}",
+                "Local LLM QA: thread_id={} prompt_kind=questions_batch model_path={} status=failure error={}",
                 thread_id,
-                step_index,
                 settings
                     .model_path
                     .as_deref()
@@ -97,7 +79,7 @@ pub fn run_question_prompt(
     }
 
     let result = result?;
-    parse_question_output(&result.text)
+    Ok(parse_questions_batch(&result.text))
 }
 
 pub async fn run_question_prompt_server(
@@ -107,27 +89,15 @@ pub async fn run_question_prompt_server(
     prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
-    step_index: i64,
-) -> Result<QuestionPromptOutput, LocalLlmError> {
-    if step_index >= 2 {
-        return Ok(QuestionPromptOutput {
-            question: None,
-            is_done: true,
-        });
-    }
+) -> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(
-        prompt_template,
-        transcript,
-        &qa_block,
-        Some(step_index),
-    );
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
 
     let mut question_settings = settings.clone();
     question_settings.temperature = 0.0;
     question_settings.top_p = 1.0;
-    question_settings.max_tokens = 96;
+    question_settings.max_tokens = 192;
     question_settings.stop_on_newline = false;
     question_settings.grammar = None;
     question_settings.grammar_root = None;
@@ -139,15 +109,14 @@ pub async fn run_question_prompt_server(
             .map_err(|err| LocalLlmError { message: err })?;
 
     info!(
-        "Local LLM QA: thread_id={} prompt_kind=question step_index={} model_path={} tokens_generated={} elapsed_ms={} status=success",
+        "Local LLM QA: thread_id={} prompt_kind=questions_batch model_path={} tokens_generated={} elapsed_ms={} status=success",
         thread_id,
-        step_index,
         model_path,
         result.tokens_generated,
         result.elapsed_ms
     );
 
-    parse_question_output(&result.text)
+    Ok(parse_questions_batch(&result.text))
 }
 
 #[allow(dead_code)]
@@ -165,7 +134,7 @@ pub fn run_final_prompt(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, None);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
 
     let result = runner.run_hello(Some(prompt.clone()), &final_settings);
 
@@ -244,7 +213,7 @@ pub async fn run_final_prompt_server(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, None);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
 
     let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &final_settings)
@@ -363,56 +332,105 @@ pub fn render_prompt_template(
     template: &str,
     transcript: &str,
     qa_block: &str,
-    turn_index: Option<i64>,
 ) -> String {
-    let mut prompt = template
+    template
         .replace("{{transcript}}", transcript)
-        .replace("{{qa_block}}", qa_block);
-
-    if let Some(index) = turn_index {
-        prompt = prompt.replace("{{turn_index}}", &index.to_string());
-    } else {
-        prompt = prompt.replace("{{turn_index}}", "");
-    }
-
-    prompt
+        .replace("{{qa_block}}", qa_block)
+        .replace("{{turn_index}}", "")
 }
 
-pub fn parse_question_output(raw: &str) -> Result<QuestionPromptOutput, LocalLlmError> {
-    let json = extract_first_json_object(raw).ok_or_else(|| LocalLlmError {
-        message: format!("No JSON object found in question output: {}", raw.trim()),
-    })?;
+pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
+    let json = match extract_first_json_object(raw) {
+        Some(json) => json,
+        None => {
+            warn!(
+                "Invalid question batch JSON: missing object. Expected {{\"questions\":[{{\"field\":...,\"question\":...}}]}}. Raw was: {}",
+                raw.trim()
+            );
+            return LlmQuestionsBatch { questions: Vec::new() };
+        }
+    };
 
-    let action: QaAction = serde_json::from_str(json).map_err(|err| LocalLlmError {
-        message: format!("Invalid question JSON: {err}. JSON was: {json}"),
-    })?;
+    let value: serde_json::Value = match serde_json::from_str(json) {
+        Ok(value) => value,
+        Err(err) => {
+            warn!(
+                "Invalid question batch JSON: {err}. Expected {{\"questions\":[{{\"field\":...,\"question\":...}}]}}. JSON was: {json}"
+            );
+            return LlmQuestionsBatch { questions: Vec::new() };
+        }
+    };
 
-    match action {
-        QaAction::Done => Ok(QuestionPromptOutput {
-            question: None,
-            is_done: true,
-        }),
-        QaAction::Ask { field, question } => {
-            let field_lc = field.trim().to_ascii_lowercase();
-            if !ALLOWED_FIELDS.contains(&field_lc.as_str()) {
-                return Err(LocalLlmError {
-                    message: format!("Unknown field '{field_lc}'"),
-                });
+    let root_object = match value.as_object() {
+        Some(object) => object,
+        None => {
+            warn!(
+                "Invalid question batch JSON: expected object with 'questions' array. JSON was: {json}"
+            );
+            return LlmQuestionsBatch { questions: Vec::new() };
+        }
+    };
+
+    if root_object.len() != 1 || !root_object.contains_key("questions") {
+        warn!(
+            "Invalid question batch JSON: unexpected keys. JSON was: {json}"
+        );
+        return LlmQuestionsBatch { questions: Vec::new() };
+    }
+
+    let questions_value = match root_object.get("questions") {
+        Some(value) => value,
+        None => {
+            warn!(
+                "Invalid question batch JSON: missing 'questions' array. JSON was: {json}"
+            );
+            return LlmQuestionsBatch { questions: Vec::new() };
+        }
+    };
+
+    let items = match questions_value.as_array() {
+        Some(items) => items,
+        None => {
+            warn!(
+                "Invalid question batch JSON: 'questions' is not an array. JSON was: {json}"
+            );
+            return LlmQuestionsBatch { questions: Vec::new() };
+        }
+    };
+
+    let mut questions = Vec::new();
+    for item in items {
+        if let Some(obj) = item.as_object() {
+            if obj.len() != 2 || !obj.contains_key("field") || !obj.contains_key("question") {
+                continue;
             }
+        }
 
-            let question = question.trim().to_string();
-            if question.is_empty() {
-                return Err(LocalLlmError {
-                    message: "Empty question".to_string(),
-                });
-            }
+        let parsed: Result<LlmQuestionItem, _> = serde_json::from_value(item.clone());
+        let mut parsed = match parsed {
+            Ok(parsed) => parsed,
+            Err(_) => continue,
+        };
 
-            Ok(QuestionPromptOutput {
-                question: Some(question),
-                is_done: false,
-            })
+        let field_lc = parsed.field.trim().to_ascii_lowercase();
+        if !ALLOWED_FIELDS.contains(&field_lc.as_str()) {
+            continue;
+        }
+        parsed.field = field_lc;
+
+        let question = parsed.question.trim().to_string();
+        if question.is_empty() {
+            continue;
+        }
+        parsed.question = question;
+
+        questions.push(parsed);
+        if questions.len() >= 3 {
+            break;
         }
     }
+
+    LlmQuestionsBatch { questions }
 }
 
 async fn resolve_model_path(

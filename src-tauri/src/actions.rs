@@ -2,9 +2,8 @@
 use crate::apple_intelligence;
 use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
 use crate::local_llm::{
-    parse_question_output, render_qa_block, render_prompt_template, run_cleanup_prompt_server,
-    run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings,
-    QuestionPromptOutput,
+    parse_questions_batch, render_qa_block, render_prompt_template, run_cleanup_prompt_server,
+    run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings, LlmQuestionsBatch,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
@@ -143,18 +142,11 @@ async fn run_question_step(
     thread_id: &str,
     transcript: &str,
     qa_entries: &[crate::managers::qa::QaEntry],
-    step_index: i64,
-) -> Result<QuestionPromptOutput, String> {
-    if step_index >= 2 {
-        return Ok(QuestionPromptOutput {
-            question: None,
-            is_done: true,
-        });
-    }
+) -> Result<LlmQuestionsBatch, String> {
 
     let prompt_template = resolve_post_process_prompt(settings, "qa", "Q&A")?;
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block, Some(step_index));
+    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block);
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -168,7 +160,6 @@ async fn run_question_step(
             &prompt_template,
             transcript,
             qa_entries,
-            step_index,
         )
         .await
         .map_err(|err| err.message);
@@ -200,7 +191,7 @@ async fn run_question_step(
         crate::llm_client::send_chat_completion_text(&provider, api_key, &model, prompt).await?
     };
 
-    parse_question_output(&raw).map_err(|err| err.message)
+    Ok(parse_questions_batch(&raw))
 }
 
 async fn run_report_step(
@@ -212,7 +203,7 @@ async fn run_report_step(
 ) -> Result<String, String> {
     let prompt_template = resolve_post_process_prompt(settings, "report", "Report")?;
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block, None);
+    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block);
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -474,33 +465,40 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     };
 
-                                    let question = match thread_record.current_question.clone() {
-                                        Some(question) => question,
-                                        None => {
+                                    let pending_question = match qa_clone
+                                        .next_unanswered_question(&thread_id)
+                                    {
+                                        Ok(Some(question)) => question,
+                                        Ok(None) => {
                                             let _ = qa_clone.update_thread_question(
                                                 &thread_id,
                                                 QaThreadStatus::Error,
                                                 thread_record.step_index,
                                                 None,
-                                                Some("Missing current question".to_string()),
+                                                Some("Missing pending question".to_string()),
+                                            );
+                                            return;
+                                        }
+                                        Err(e) => {
+                                            let _ = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                thread_record.step_index,
+                                                None,
+                                                Some(e.to_string()),
                                             );
                                             return;
                                         }
                                     };
 
-                                    let _ = qa_clone.update_thread_question(
-                                        &thread_id,
-                                        QaThreadStatus::Captured,
-                                        thread_record.step_index,
-                                        None,
-                                        None,
-                                    );
+                                    let question = pending_question.question.clone();
 
                                     let raw_answer = final_text_for_qa.clone();
 
                                     let inserted = match qa_clone.insert_qa_entry(
                                         &thread_id,
-                                        thread_record.step_index,
+                                        pending_question.order_index,
+                                        Some(pending_question.id),
                                         &question,
                                         &raw_answer,
                                     ) {
@@ -510,7 +508,7 @@ impl ShortcutAction for TranscribeAction {
                                             let _ = qa_clone.update_thread_question(
                                                 &thread_id,
                                                 QaThreadStatus::Error,
-                                                thread_record.step_index,
+                                                pending_question.order_index,
                                                 None,
                                                 Some(e.to_string()),
                                             );
@@ -531,22 +529,89 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     }
 
+                                    if let Err(e) = qa_clone.mark_pending_question_answered(
+                                        &thread_id,
+                                        pending_question.id,
+                                    ) {
+                                        let _ = qa_clone.update_thread_question(
+                                            &thread_id,
+                                            QaThreadStatus::Error,
+                                            pending_question.order_index,
+                                            None,
+                                            Some(e.to_string()),
+                                        );
+                                        return;
+                                    }
+
+                                    let transcript_text = match qa_clone
+                                        .get_transcript_text(thread_record.transcript_id)
+                                    {
+                                        Ok(text) => text,
+                                        Err(e) => {
+                                            error!("Failed to load transcript text: {}", e);
+                                            return;
+                                        }
+                                    };
+
+                                    let next_pending = match qa_clone
+                                        .next_unanswered_question(&thread_id)
+                                    {
+                                        Ok(next) => next,
+                                        Err(err) => {
+                                            let _ = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                pending_question.order_index,
+                                                None,
+                                                Some(err.to_string()),
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    let ready_for_final = next_pending.is_none();
+                                    let thread_status = if ready_for_final {
+                                        QaThreadStatus::ReadyForFinal
+                                    } else {
+                                        QaThreadStatus::NeedsAnswer
+                                    };
+
+                                    let current_question = next_pending
+                                        .as_ref()
+                                        .map(|question| question.question.clone());
+
+                                    if let Err(e) = qa_clone.update_thread_question(
+                                        &thread_id,
+                                        thread_status.clone(),
+                                        next_pending
+                                            .as_ref()
+                                            .map(|question| question.order_index)
+                                            .unwrap_or(pending_question.order_index),
+                                        current_question.clone(),
+                                        None,
+                                    ) {
+                                        error!("Failed to update QA thread question: {}", e);
+                                    }
+
                                     let settings = get_settings(&ah_for_qa);
-                                    let cleaned_answer = match run_cleanup_step(
+                                    let cleaned_transcript = transcript_text;
+
+                                    let cleanup_result = run_cleanup_step(
                                         &ah_for_qa,
                                         &settings,
                                         &thread_id,
                                         &raw_answer,
                                     )
-                                    .await
-                                    {
+                                    .await;
+
+                                    let cleaned_answer = match cleanup_result {
                                         Ok(cleaned) => cleaned,
                                         Err(err) => {
                                             let _ = qa_clone.update_thread_question(
                                                 &thread_id,
-                                                QaThreadStatus::Error,
-                                                thread_record.step_index,
-                                                None,
+                                                thread_status.clone(),
+                                                pending_question.order_index,
+                                                current_question,
                                                 Some(err),
                                             );
                                             return;
@@ -556,7 +621,7 @@ impl ShortcutAction for TranscribeAction {
                                     if cleaned_answer.trim() != raw_answer.trim() {
                                         if let Err(e) = qa_clone.update_qa_entry_answer(
                                             &thread_id,
-                                            thread_record.step_index,
+                                            pending_question.order_index,
                                             &cleaned_answer,
                                         ) {
                                             error!("Failed to update QA answer: {}", e);
@@ -577,96 +642,76 @@ impl ShortcutAction for TranscribeAction {
                                         ) {
                                             error!("Failed to update transcript QA block: {}", e);
                                         }
+                                    } else if let Err(e) = qa_clone.mark_qa_entry_cleaned(
+                                        &thread_id,
+                                        pending_question.order_index,
+                                    ) {
+                                        error!("Failed to mark QA entry cleaned: {}", e);
                                     }
 
-                                    let transcript_text = match qa_clone
-                                        .get_transcript_text(thread_record.transcript_id)
+                                    let all_cleaned = match qa_clone
+                                        .all_answers_cleaned(&thread_id)
                                     {
-                                        Ok(text) => text,
-                                        Err(e) => {
-                                            error!("Failed to load transcript text: {}", e);
+                                        Ok(done) => done,
+                                        Err(err) => {
+                                            let _ = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                thread_status.clone(),
+                                                pending_question.order_index,
+                                                current_question,
+                                                Some(err.to_string()),
+                                            );
                                             return;
                                         }
                                     };
 
-                                    let qa_entries =
-                                        match qa_clone.list_entries_for_thread(&thread_id) {
+                                    if ready_for_final && all_cleaned {
+                                        let qa_entries = match qa_clone
+                                            .list_entries_for_thread(&thread_id)
+                                        {
                                             Ok(entries) => entries,
                                             Err(e) => {
-                                                error!("Failed to load QA entries: {}", e);
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    pending_question.order_index,
+                                                    None,
+                                                    Some(e.to_string()),
+                                                );
                                                 return;
                                             }
                                         };
 
-                                    let settings = get_settings(&ah_for_qa);
-                                    let next_step = thread_record.step_index + 1;
-                                    let cleaned_transcript = transcript_text;
+                                        let final_result = run_report_step(
+                                            &ah_for_qa,
+                                            &settings,
+                                            &thread_id,
+                                            &cleaned_transcript,
+                                            &qa_entries,
+                                        )
+                                        .await;
 
-                                    let question_result = run_question_step(
-                                        &ah_for_qa,
-                                        &settings,
-                                        &thread_id,
-                                        &cleaned_transcript,
-                                        &qa_entries,
-                                        next_step,
-                                    )
-                                    .await;
-
-                                    match question_result {
-                                        Ok(output) if output.is_done => {
-                                            let final_result = run_report_step(
-                                                &ah_for_qa,
-                                                &settings,
-                                                &thread_id,
-                                                &cleaned_transcript,
-                                                &qa_entries,
-                                            )
-                                            .await;
-                                            match final_result {
-                                                Ok(narrative) => {
-                                                    if let Err(e) = qa_clone.set_draft_narrative(
-                                                        &thread_id,
-                                                        narrative,
-                                                    ) {
-                                                        error!(
-                                                            "Failed to set draft narrative: {}",
-                                                            e
-                                                        );
-                                                    }
-                                                }
-                                                Err(err) => {
-                                                    let _ = qa_clone.update_thread_question(
-                                                        &thread_id,
-                                                        QaThreadStatus::Error,
-                                                        next_step,
-                                                        None,
-                                                        Some(err),
+                                        match final_result {
+                                            Ok(narrative) => {
+                                                if let Err(e) = qa_clone.set_draft_narrative(
+                                                    &thread_id,
+                                                    narrative,
+                                                ) {
+                                                    error!(
+                                                        "Failed to set draft narrative: {}",
+                                                        e
                                                     );
                                                 }
                                             }
-                                        }
-                                        Ok(output) => {
-                                            if let Err(e) = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                QaThreadStatus::NeedsAnswer,
-                                                next_step,
-                                                output.question,
-                                                None,
-                                            ) {
-                                                error!(
-                                                    "Failed to update QA thread question: {}",
-                                                    e
+                                            Err(err) => {
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    pending_question.order_index,
+                                                    None,
+                                                    Some(err),
                                                 );
                                             }
-                                        }
-                                        Err(err) => {
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                QaThreadStatus::Error,
-                                                next_step,
-                                                None,
-                                                Some(err),
-                                            );
                                         }
                                     }
 
@@ -754,18 +799,29 @@ impl ShortcutAction for TranscribeAction {
                                     }
                                 }
 
+                                if let Err(e) = qa_clone.clear_pending_questions(&thread_id) {
+                                    error!("Failed to clear pending questions: {}", e);
+                                }
+
                                 let question_result = run_question_step(
                                     &ah_for_qa,
                                     &settings,
                                     &thread_id,
                                     &cleaned_transcript,
                                     &[],
-                                    0,
                                 )
                                 .await;
 
                                 match question_result {
-                                    Ok(output) if output.is_done => {
+                                    Ok(output) if output.questions.is_empty() => {
+                                        let _ = qa_clone.update_thread_question(
+                                            &thread_id,
+                                            QaThreadStatus::ReadyForFinal,
+                                            0,
+                                            None,
+                                            None,
+                                        );
+
                                         let final_result = run_report_step(
                                             &ah_for_qa,
                                             &settings,
@@ -797,27 +853,50 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     }
                                     Ok(output) => {
-                                        if let Err(e) = qa_clone.update_thread_question(
+                                        let inserted = match qa_clone.insert_pending_questions(
                                             &thread_id,
-                                            QaThreadStatus::NeedsAnswer,
-                                            0,
-                                            output.question,
-                                            None,
+                                            &output.questions,
                                         ) {
-                                            error!("Failed to update QA thread question: {}", e);
-                                        }
-                                    }
+                                            Ok(inserted) => inserted,
                                             Err(err) => {
-                                                if let Err(e) = qa_clone.update_thread_question(
+                                                let _ = qa_clone.update_thread_question(
                                                     &thread_id,
                                                     QaThreadStatus::Error,
                                                     0,
                                                     None,
-                                                    Some(err),
-                                                ) {
-                                                    error!("Failed to set QA thread error: {}", e);
-                                                }
+                                                    Some(err.to_string()),
+                                                );
+                                                return;
                                             }
+                                        };
+
+                                        let next_question = inserted.first().cloned().or_else(|| {
+                                            qa_clone.next_unanswered_question(&thread_id).ok().flatten()
+                                        });
+
+                                        if let Some(next_question) = next_question {
+                                            if let Err(e) = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::NeedsAnswer,
+                                                next_question.order_index,
+                                                Some(next_question.question.clone()),
+                                                None,
+                                            ) {
+                                                error!("Failed to update QA thread question: {}", e);
+                                            }
+                                        }
+                                    }
+                                    Err(err) => {
+                                        if let Err(e) = qa_clone.update_thread_question(
+                                            &thread_id,
+                                            QaThreadStatus::Error,
+                                            0,
+                                            None,
+                                            Some(err),
+                                        ) {
+                                            error!("Failed to set QA thread error: {}", e);
+                                        }
+                                    }
                                 }
                             });
 

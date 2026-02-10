@@ -12,7 +12,7 @@ import { Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { commands, type HistoryEntry } from "@/bindings";
+import { commands, type HistoryEntry, type QaThreadDetail } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
@@ -31,6 +31,10 @@ export const HistorySettings: React.FC = () => {
   const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
   const [expandedEntryId, setExpandedEntryId] = useState<number | null>(null);
+  const lastHeroQuestionRef = useRef<string | null>(null);
+  const [qaThreadDetails, setQaThreadDetails] = useState<
+    Record<string, QaThreadDetail>
+  >({});
 
   const nextQuestionEntry = useMemo(
     () => getHeroEntry(historyEntries),
@@ -42,11 +46,21 @@ export const HistorySettings: React.FC = () => {
     [historyEntries],
   );
 
+  const readyHeroEntry = useMemo(() => {
+    if (queueGroups.readyForReview.length === 0) {
+      return null;
+    }
+    return queueGroups.readyForReview.reduce((oldest, entry) =>
+      entry.timestamp < oldest.timestamp ? entry : oldest,
+    );
+  }, [queueGroups.readyForReview]);
+
   const loadHistoryEntries = useCallback(async () => {
     try {
       const result = await commands.getHistoryEntries();
       if (result.status === "ok") {
         setHistoryEntries(result.data);
+        setQaThreadDetails({});
       }
     } catch (error) {
       console.error("Failed to load history entries:", error);
@@ -160,20 +174,11 @@ export const HistorySettings: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!isHeroArmed) {
+    if (!isHeroArmed || !armedThreadId) {
       return;
     }
 
-    if (!nextQuestionEntry?.qa_thread_id) {
-      setIsHeroArmed(false);
-      setArmedThreadId(null);
-      commands.clearQaAnswerThread().catch((error) => {
-        console.error("Failed to clear QA answer target:", error);
-      });
-      return;
-    }
-
-    if (armedThreadId && nextQuestionEntry.qa_thread_id !== armedThreadId) {
+    if (nextQuestionEntry?.qa_thread_id && nextQuestionEntry.qa_thread_id !== armedThreadId) {
       setIsHeroArmed(false);
       setArmedThreadId(null);
       commands.clearQaAnswerThread().catch((error) => {
@@ -191,7 +196,17 @@ export const HistorySettings: React.FC = () => {
       (entry) => entry.qa_thread_id === armedThreadId,
     );
 
-    if (!armedEntry || !armedEntry.qa_current_question) {
+    if (!armedEntry) {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      setHeroRecordError(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+      return;
+    }
+
+    if (armedEntry.qa_status !== "needs_answer") {
       setIsHeroArmed(false);
       setArmedThreadId(null);
       setHeroRecordError(null);
@@ -200,6 +215,63 @@ export const HistorySettings: React.FC = () => {
       });
     }
   }, [historyEntries, isHeroArmed, armedThreadId]);
+
+  useEffect(() => {
+    if (!isHeroArmed || !nextQuestionEntry?.qa_thread_id) {
+      return;
+    }
+
+    const currentQuestion = nextQuestionEntry.qa_current_question ?? null;
+    if (lastHeroQuestionRef.current === currentQuestion) {
+      return;
+    }
+
+    lastHeroQuestionRef.current = currentQuestion;
+
+    commands
+      .armQaAnswerThread(nextQuestionEntry.qa_thread_id)
+      .then((result) => {
+        if (result.status === "ok") {
+          setArmedThreadId(nextQuestionEntry.qa_thread_id as string);
+          setHeroRecordError(null);
+        } else {
+          setHeroRecordError(result.error ?? "Failed to arm recording");
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to arm recording:", error);
+        setHeroRecordError("Failed to arm recording");
+      });
+  }, [isHeroArmed, nextQuestionEntry?.qa_thread_id, nextQuestionEntry?.qa_current_question]);
+
+  useEffect(() => {
+    if (!expandedEntryId) {
+      return;
+    }
+
+    const entry = historyEntries.find((item) => item.id === expandedEntryId);
+    if (!entry?.qa_thread_id) {
+      return;
+    }
+
+    if (qaThreadDetails[entry.qa_thread_id]) {
+      return;
+    }
+
+    commands
+      .getQaThread(entry.qa_thread_id)
+      .then((result) => {
+        if (result.status === "ok") {
+          setQaThreadDetails((prev) => ({
+            ...prev,
+            [entry.qa_thread_id as string]: result.data,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load QA thread detail:", error);
+      });
+  }, [expandedEntryId, historyEntries, qaThreadDetails]);
 
   const recordBinding = settings?.bindings?.transcribe?.current_binding;
   const formattedHotkey = recordBinding
@@ -278,7 +350,11 @@ export const HistorySettings: React.FC = () => {
               {t("settings.history.nextQuestionLabel")}
             </div>
             <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-              {nextQuestionEntry.qa_current_question}
+              {nextQuestionEntry.qa_current_question ??
+                t(
+                  "settings.history.waitingForQuestion",
+                  "Waiting for next question...",
+                )}
             </div>
             <div className="mt-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -311,6 +387,18 @@ export const HistorySettings: React.FC = () => {
               <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
             ) : null}
           </div>
+        ) : readyHeroEntry ? (
+          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.readyLabel", "Ready to draft")}
+            </div>
+            <div className="mt-2 text-base text-text/80">
+              {t(
+                "settings.history.readyDetail",
+                "No pending questions. Draft narrative will appear when ready.",
+              )}
+            </div>
+          </div>
         ) : null}
         <div className="space-y-6">
           {queueGroups.needsAttention.length > 0 ? (
@@ -323,6 +411,11 @@ export const HistorySettings: React.FC = () => {
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
                     isExpanded={expandedEntryId === entry.id}
                     onSelect={() => setExpandedEntryId(entry.id)}
                     onCollapse={() => setExpandedEntryId(null)}
@@ -345,6 +438,11 @@ export const HistorySettings: React.FC = () => {
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
                     isExpanded={expandedEntryId === entry.id}
                     onSelect={() => setExpandedEntryId(entry.id)}
                     onCollapse={() => setExpandedEntryId(null)}
@@ -367,6 +465,11 @@ export const HistorySettings: React.FC = () => {
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
                     isExpanded={expandedEntryId === entry.id}
                     onSelect={() => setExpandedEntryId(entry.id)}
                     onCollapse={() => setExpandedEntryId(null)}
@@ -387,6 +490,7 @@ export const HistorySettings: React.FC = () => {
 
 interface HistoryEntryProps {
   entry: HistoryEntry;
+  threadDetail?: QaThreadDetail;
   isExpanded: boolean;
   onSelect: () => void;
   onCollapse: () => void;
@@ -398,6 +502,7 @@ interface HistoryEntryProps {
 
 const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   entry,
+  threadDetail,
   isExpanded,
   onSelect,
   onCollapse,
@@ -544,17 +649,36 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }, [entry.transcription_text, qaPairs.length]);
 
   const qaItems = useMemo(() => {
-    const items = [...qaPairs];
+    if (threadDetail?.pending_questions.length) {
+      const answerMap = new Map(
+        qaPairs.map((item) => [item.question, item.answer]),
+      );
+      return threadDetail.pending_questions.map((pending) => ({
+        question: pending.question,
+        answer: answerMap.get(pending.question) ?? null,
+        status: pending.status,
+      }));
+    }
+
+    const items = qaPairs.map((item) => ({
+      question: item.question,
+      answer: item.answer,
+      status: "answered",
+    }));
     if (entry.qa_current_question) {
       const exists = items.some(
         (item) => item.question === entry.qa_current_question,
       );
       if (!exists) {
-        items.push({ question: entry.qa_current_question, answer: null });
+        items.push({
+          question: entry.qa_current_question,
+          answer: null,
+          status: "unanswered",
+        });
       }
     }
     return items;
-  }, [qaPairs, entry.qa_current_question]);
+  }, [qaPairs, entry.qa_current_question, threadDetail?.pending_questions]);
 
   const draftNarrativeText = (entry.draft_narrative ?? "").trim();
   const hasDraftNarrative = draftNarrativeText.length > 0;
@@ -727,6 +851,13 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                     key={`${item.question}-${index}`}
                     className="rounded-md border border-mid-gray/20 bg-mid-gray/5 px-3 py-2.5 space-y-1"
                   >
+                    {item.status ? (
+                      <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
+                        {item.status === "answered"
+                          ? t("settings.history.answeredLabel", "Answered")
+                          : t("settings.history.pendingLabel", "Pending")}
+                      </div>
+                    ) : null}
                     <div className="text-sm text-text/90">
                       <span className="text-mid-gray font-semibold tracking-[0.08em]">
                         {t("settings.history.questionPrefix")}
