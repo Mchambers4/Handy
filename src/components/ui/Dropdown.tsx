@@ -5,6 +5,7 @@ export interface DropdownOption {
   value: string;
   label: string;
   disabled?: boolean;
+  description?: string;
 }
 
 interface DropdownProps {
@@ -105,6 +106,11 @@ export const Dropdown: React.FC<DropdownProps> = ({
                 disabled={option.disabled}
               >
                 <span className="truncate">{option.label}</span>
+                {option.description ? (
+                  <span className="mt-1 block text-xs text-mid-gray">
+                    {option.description}
+                  </span>
+                ) : null}
               </button>
             ))
           )}

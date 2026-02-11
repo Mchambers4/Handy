@@ -255,7 +255,10 @@
         "title": "API (сумісний з OpenAI)",
         "provider": {
           "title": "Провайдер",
-          "description": "Оберіть OpenAI-сумісного провайдера"
+          "description": "Оберіть OpenAI-сумісного провайдера",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",

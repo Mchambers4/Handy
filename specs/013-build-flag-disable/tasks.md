@@ -9,17 +9,17 @@ description: "Task list for Build Flag for Internal LLM"
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Add Cargo feature definition and defaults for internal LLM in src-tauri/Cargo.toml
+- [x] T001 Add Cargo feature definition and defaults for internal LLM in src-tauri/Cargo.toml
 
 ---
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-- [ ] T002 Extend PostProcessProvider with availability fields in src-tauri/src/settings.rs
-- [ ] T003 Update default provider list and default provider selection to respect internal-llm in src-tauri/src/settings.rs
-- [ ] T004 Add settings migration to fallback when Internal is unavailable in src-tauri/src/settings.rs
-- [ ] T005 Update provider validation to reject unavailable providers in src-tauri/src/shortcut/mod.rs
-- [ ] T006 Regenerate tauri-specta bindings after provider shape changes in src/bindings.ts
+- [x] T002 Extend PostProcessProvider with availability fields in src-tauri/src/settings.rs
+- [x] T003 Update default provider list and default provider selection to respect internal-llm in src-tauri/src/settings.rs
+- [x] T004 Add settings migration to fallback when Internal is unavailable in src-tauri/src/settings.rs
+- [x] T005 Update provider validation to reject unavailable providers in src-tauri/src/shortcut/mod.rs
+- [x] T006 Regenerate tauri-specta bindings after provider shape changes in src/bindings.ts
 
 **Checkpoint**: Provider availability and fallback logic are in place for all platforms.
 
@@ -33,11 +33,11 @@ description: "Task list for Build Flag for Internal LLM"
 
 ### Implementation
 
-- [ ] T007 [US1] Gate llama.cpp build and copy steps behind the feature flag in src-tauri/build.rs
-- [ ] T008 [P] [US1] Add feature-gated local LLM module exports/stubs in src-tauri/src/local_llm/mod.rs and src-tauri/src/local_llm/runner.rs
-- [ ] T009 [US1] Gate local LLM server helpers and hello command behind the feature flag in src-tauri/src/local_llm/server.rs and src-tauri/src/commands/local_llm.rs
-- [ ] T010 [US1] Register or remove local LLM hello command based on feature flag in src-tauri/src/lib.rs
-- [ ] T011 [US1] Hide or disable the Local LLM Hello debug panel when internal LLM is off in src/components/settings/debug/DebugSettings.tsx and src/components/settings/debug/LocalLlmHello.tsx
+- [x] T007 [US1] Gate llama.cpp build and copy steps behind the feature flag in src-tauri/build.rs
+- [x] T008 [P] [US1] Add feature-gated local LLM module exports/stubs in src-tauri/src/local_llm/mod.rs and src-tauri/src/local_llm/runner.rs
+- [x] T009 [US1] Gate local LLM server helpers and hello command behind the feature flag in src-tauri/src/local_llm/server.rs and src-tauri/src/commands/local_llm.rs
+- [x] T010 [US1] Register or remove local LLM hello command based on feature flag in src-tauri/src/lib.rs
+- [x] T011 [US1] Hide or disable the Local LLM Hello debug panel when internal LLM is off in src/components/settings/debug/DebugSettings.tsx and src/components/settings/debug/LocalLlmHello.tsx
 
 **Checkpoint**: Build completes with internal LLM disabled and no internal LLM UI is exposed.
 
@@ -51,8 +51,8 @@ description: "Task list for Build Flag for Internal LLM"
 
 ### Implementation
 
-- [ ] T012 [US2] Guard internal post-processing paths by provider selection and availability in src-tauri/src/actions.rs
-- [ ] T013 [US2] Audit QA helper flows to ensure embedded runner is used only for Internal provider in src-tauri/src/local_llm/qa.rs
+- [x] T012 [US2] Guard internal post-processing paths by provider selection and availability in src-tauri/src/actions.rs
+- [x] T013 [US2] Audit QA helper flows to ensure embedded runner is used only for Internal provider in src-tauri/src/local_llm/qa.rs
 
 **Checkpoint**: External providers never trigger internal LLM paths.
 
@@ -66,10 +66,10 @@ description: "Task list for Build Flag for Internal LLM"
 
 ### Implementation
 
-- [ ] T014 [US3] Disable unavailable providers in state mapping for the provider dropdown in src/components/settings/PostProcessingSettingsApi/usePostProcessProviderState.ts
-- [ ] T015 [P] [US3] Show disabled provider reasons in the dropdown UI in src/components/ui/Dropdown.tsx and src/components/settings/PostProcessingSettingsApi/ProviderSelect.tsx
-- [ ] T016 [US3] Add a UI notice when Internal is disabled and selection falls back in src/components/settings/post-processing/PostProcessingSettings.tsx
-- [ ] T017 [P] [US3] Add i18n strings for internal-disabled messaging in src/i18n/locales/en/translation.json and propagate to other locale files under src/i18n/locales/*/translation.json
+- [x] T014 [US3] Disable unavailable providers in state mapping for the provider dropdown in src/components/settings/PostProcessingSettingsApi/usePostProcessProviderState.ts
+- [x] T015 [P] [US3] Show disabled provider reasons in the dropdown UI in src/components/ui/Dropdown.tsx and src/components/settings/PostProcessingSettingsApi/ProviderSelect.tsx
+- [x] T016 [US3] Add a UI notice when Internal is disabled and selection falls back in src/components/settings/post-processing/PostProcessingSettings.tsx
+- [x] T017 [P] [US3] Add i18n strings for internal-disabled messaging in src/i18n/locales/en/translation.json and propagate to other locale files under src/i18n/locales/*/translation.json
 
 **Checkpoint**: Internal is disabled in the UI and users are informed when it is unavailable.
 
@@ -77,7 +77,7 @@ description: "Task list for Build Flag for Internal LLM"
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T018 Update quickstart guidance for the feature flag in specs/013-build-flag-disable/quickstart.md
+- [x] T018 Update quickstart guidance for the feature flag in specs/013-build-flag-disable/quickstart.md
 
 ---
 

@@ -77,6 +77,12 @@ async fn run_cleanup_step(
         .ok_or_else(|| "Post-processing enabled but no provider is selected".to_string())?;
 
     if provider.id == INTERNAL_POST_PROCESS_PROVIDER_ID {
+        if !provider.available {
+            return Err(provider
+                .reason_unavailable
+                .clone()
+                .unwrap_or_else(|| "Internal provider is unavailable".to_string()));
+        }
         return run_cleanup_prompt_server(
             app,
             &build_local_llm_settings(settings),
@@ -141,6 +147,12 @@ pub(crate) async fn run_question_step(
         .ok_or_else(|| "Post-processing enabled but no provider is selected".to_string())?;
 
     if provider.id == INTERNAL_POST_PROCESS_PROVIDER_ID {
+        if !provider.available {
+            return Err(provider
+                .reason_unavailable
+                .clone()
+                .unwrap_or_else(|| "Internal provider is unavailable".to_string()));
+        }
         return run_question_prompt_server(
             app,
             &build_local_llm_settings(settings),
@@ -198,6 +210,12 @@ pub(crate) async fn run_report_step(
         .ok_or_else(|| "Post-processing enabled but no provider is selected".to_string())?;
 
     if provider.id == INTERNAL_POST_PROCESS_PROVIDER_ID {
+        if !provider.available {
+            return Err(provider
+                .reason_unavailable
+                .clone()
+                .unwrap_or_else(|| "Internal provider is unavailable".to_string()));
+        }
         return run_final_prompt_server(
             app,
             &build_local_llm_settings(settings),

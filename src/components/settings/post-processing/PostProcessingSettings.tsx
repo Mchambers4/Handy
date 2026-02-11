@@ -37,6 +37,11 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
 
   return (
     <>
+      {state.internalUnavailable ? (
+        <Alert variant="warning" contained>
+          {t("settings.postProcessing.api.provider.internalUnavailableNotice")}
+        </Alert>
+      ) : null}
       <SettingContainer
         title={t("settings.postProcessing.api.provider.title")}
         description={t("settings.postProcessing.api.provider.description")}

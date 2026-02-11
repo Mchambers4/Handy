@@ -29,6 +29,7 @@ pub struct FinalPromptOutput {
     pub narrative: String,
 }
 
+#[cfg(feature = "internal-llm")]
 #[allow(dead_code)]
 pub fn run_question_prompt(
     runner: &LocalLlmRunner,
@@ -119,6 +120,7 @@ pub async fn run_question_prompt_server(
     Ok(parse_questions_batch(&result.text))
 }
 
+#[cfg(feature = "internal-llm")]
 #[allow(dead_code)]
 pub fn run_final_prompt(
     runner: &LocalLlmRunner,
