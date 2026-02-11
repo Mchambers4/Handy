@@ -12,5 +12,12 @@
   "history_limit": 100,
   "recording_retention_period": "never",
   "model_unload_timeout": "never",
-  "experimental_enabled": false
+  "experimental_enabled": false,
+  "sync_enabled": true,
+  "sync_endpoint": null,
+  "use_mocked_sync": true,
+  "local_llm_hello_model_path": null,
+  "local_llm_hello_max_tokens": 64,
+  "local_llm_hello_temperature": 0.2,
+  "local_llm_hello_top_p": 0.9
 }

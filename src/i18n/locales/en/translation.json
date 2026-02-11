@@ -8,12 +8,38 @@
   },
   "sidebar": {
     "appName": "Blue Partner",
-    "general": "General",
+    "general": "Settings",
+    "notes": "Notes",
+    "inbox": "Inbox",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
-    "history": "History",
+    "history": "Recordings",
     "debug": "Debug",
     "about": "About"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question",
+    "draftLabel": "Draft Narrative",
+    "draftEmpty": "Draft narrative pending"
+  },
+  "notes": {
+    "localNotes": "Local Notes",
+    "newNote": "New Note",
+    "listTitle": "Notes",
+    "empty": "Start a new note",
+    "saving": "Saving...",
+    "saveFailed": "Save failed",
+    "untitled": "Untitled",
+    "delete": "Delete note",
+    "typeaheadCopyTitle": "Copy typeahead index",
+    "typeaheadIndex": "Typeahead index: {{count}}"
   },
   "onboarding": {
     "subtitle": "To get started, choose a transcription model",
@@ -104,7 +130,7 @@
   },
   "settings": {
     "general": {
-      "title": "General",
+      "title": "Settings",
       "shortcut": {
         "title": "Handy Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
@@ -277,37 +303,64 @@
         }
       },
       "prompts": {
-        "title": "Prompt",
-        "selectedPrompt": {
-          "title": "Selected Prompt",
-          "description": "Select a template for refining transcriptions or create a new one. Use ${output} inside the prompt text to reference the captured transcript."
+        "title": "Prompts",
+        "cleanup": {
+          "title": "Cleanup Prompt",
+          "description": "Fix spelling and formatting in the raw transcript.",
+          "placeholder": "Enter cleanup prompt..."
         },
-        "noPrompts": "No prompts available",
-        "selectPrompt": "Select a prompt",
-        "createNew": "Create New Prompt",
-        "promptLabel": "Prompt Label",
-        "promptLabelPlaceholder": "Enter prompt name",
-        "promptInstructions": "Prompt Instructions",
-        "promptInstructionsPlaceholder": "Write the instructions to run after transcription. Example: Improve grammar and clarity for the following text: ${output}",
+        "qa": {
+          "title": "Q&A Prompt",
+          "description": "Generate the next follow-up question during the Q&A loop.",
+          "placeholder": "Enter Q&A prompt..."
+        },
+        "report": {
+          "title": "Report Prompt",
+          "description": "Generate the final report output.",
+          "placeholder": "Enter report prompt..."
+        },
+        "counter": "{{count}} / {{max}} chars",
+        "save": "Save",
         "promptTip": "Tip: Use <code>${output}</code> to insert the transcribed text in your prompt.",
-        "updatePrompt": "Update Prompt",
-        "deletePrompt": "Delete Prompt",
-        "createPrompt": "Create Prompt",
-        "cancel": "Cancel",
-        "selectToEdit": "Select a prompt above to view and edit its details.",
-        "createFirst": "Click 'Create New Prompt' above to create your first post-processing prompt."
+        "errors": {
+          "empty": "Prompt cannot be empty",
+          "tooLong": "Prompt exceeds {{max}} characters",
+          "missing": "Prompt not found"
+        }
       }
     },
     "history": {
-      "title": "History",
+      "title": "Recordings",
       "openFolder": "Open Recordings Folder",
-      "loading": "Loading history...",
-      "empty": "No transcriptions yet. Start recording to build your history!",
+      "loading": "Loading recordings...",
+      "empty": "No recordings yet. Start recording to build your list!",
       "copyToClipboard": "Copy transcription to clipboard",
       "save": "Save transcription",
       "unsave": "Remove from saved",
       "delete": "Delete entry",
-      "deleteError": "Failed to delete entry. Please try again."
+      "deleteError": "Failed to delete entry. Please try again.",
+      "nextQuestionLabel": "Next Question",
+      "answerQuestion": "Answer Question",
+      "transcriptLabel": "Transcript",
+      "followUpLabel": "Follow-up Q&A",
+      "draftNarrativeLabel": "Draft Narrative",
+      "copyNarrative": "Copy Narrative",
+      "copyFullReport": "Copy Full Report",
+      "questionPrefix": "Q:",
+      "answerPrefix": "A:",
+      "moreQuestions": "3 More Questions",
+      "moreQuestionsLoading": "Generating...",
+      "moreQuestionsError": "Failed to generate more questions.",
+      "regenerateNarrative": "Regenerate Narrative",
+      "regenerateNarrativeLoading": "Regenerating...",
+      "regenerateNarrativeError": "Failed to regenerate narrative.",
+      "aiStatus": {
+        "error": "AI error",
+        "errorDetail": "AI error: {{error}}",
+        "ready": "AI ready",
+        "thinking": "AI thinking",
+        "idle": "AI idle"
+      }
     },
     "debug": {
       "title": "Debug",
@@ -330,6 +383,41 @@
       "wordCorrectionThreshold": {
         "title": "Word Correction Threshold",
         "description": "Sensitivity for custom word corrections"
+      },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
+      },
+      "qaPrompts": {
+        "question": {
+          "title": "Q&A Question Prompt",
+          "description": "Template used to select the next question in the Q&A loop.",
+          "placeholder": "Enter Q&A question prompt..."
+        },
+        "report": {
+          "title": "Report Generation Prompt",
+          "description": "Template used to draft the final report narrative.",
+          "placeholder": "Enter report prompt..."
+        },
+        "save": "Save",
+        "counter": "{{count}} / {{max}} chars",
+        "placeholders": "Available placeholders: {{transcript}}, {{qa_block}}, {{turn_index}}",
+        "errors": {
+          "empty": "Prompt cannot be empty",
+          "tooLong": "Prompt exceeds {{max}} characters"
+        }
       },
       "historyLimit": {
         "title": "History Limit",
@@ -356,7 +444,7 @@
       },
       "postProcessingToggle": {
         "label": "Post Processing",
-        "description": "Enable AI-powered text refinement after transcription"
+        "description": "Enable post-processing in the sidebar (debug only)"
       },
       "muteWhileRecording": {
         "label": "Mute While Recording",

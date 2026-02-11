@@ -8,11 +8,24 @@
   },
   "sidebar": {
     "general": "通用",
+    "inbox": "Inbox",
     "advanced": "高级",
     "postProcessing": "后处理",
     "history": "历史记录",
     "debug": "调试",
     "about": "关于"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question",
+    "draftLabel": "Draft Narrative",
+    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "请选择一个转录模型以开始使用",
@@ -325,6 +338,22 @@
       "wordCorrectionThreshold": {
         "title": "词汇修正阈值",
         "description": "自定义词汇修正的灵敏度"
+      },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
       },
       "historyLimit": {
         "title": "历史记录上限",

@@ -10,6 +10,7 @@ import { PasteMethodSetting } from "../PasteMethod";
 import { ClipboardHandlingSetting } from "../ClipboardHandling";
 import { useModelStore } from "../../../stores/modelStore";
 import { AppendTrailingSpace } from "../AppendTrailingSpace";
+import { ExperimentalToggle } from "../ExperimentalToggle";
 
 export const AdvancedSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -37,6 +38,10 @@ export const AdvancedSettings: React.FC = () => {
         )}
         <CustomWords descriptionMode="tooltip" grouped />
         <AppendTrailingSpace descriptionMode="tooltip" grouped={true} />
+      </SettingsGroup>
+
+      <SettingsGroup title={t("settings.advanced.groups.experimental")}>
+        <ExperimentalToggle descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>
     </div>
   );

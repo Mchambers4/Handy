@@ -29,7 +29,14 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+*.tmp
 
 /target/
+debug/
+release/
+*.rs.bk
+*.rlib
+*.prof*
 recording_*
 .crush/
+src-tauri/resources/llama/llama-server.exe

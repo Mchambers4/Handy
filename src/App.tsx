@@ -18,9 +18,13 @@ import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
 type OnboardingStep = "accessibility" | "model" | "done";
 
-const renderSettingsContent = (section: SidebarSection) => {
-  const ActiveComponent =
-    SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.general.component;
+const isSectionEnabled = (section: SidebarSection, settings: any) =>
+  SECTIONS_CONFIG[section]?.enabled(settings ?? {}) ?? false;
+
+const renderSettingsContent = (section: SidebarSection, settings: any) => {
+  const ActiveComponent = isSectionEnabled(section, settings)
+    ? SECTIONS_CONFIG[section].component
+    : SECTIONS_CONFIG.general.component;
   return <ActiveComponent />;
 };
 
@@ -43,6 +47,13 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
+  const isNotesSection = currentSection === "notes";
+
+  useEffect(() => {
+    if (!isSectionEnabled(currentSection, settings)) {
+      setCurrentSection("general");
+    }
+  }, [currentSection, settings]);
 
   useEffect(() => {
     checkOnboardingStatus();
@@ -180,10 +191,14 @@ function App() {
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">
-            <div className="flex flex-col items-center p-4 gap-4">
-              <AccessibilityPermissions />
-              {renderSettingsContent(currentSection)}
-            </div>
+            {isNotesSection ? (
+              renderSettingsContent(currentSection, settings)
+            ) : (
+              <div className="flex flex-col items-center p-4 gap-4">
+                <AccessibilityPermissions />
+                {renderSettingsContent(currentSection, settings)}
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,0 +1,387 @@
+use crate::actions::{run_question_step, run_report_step};
+use crate::managers::audio::AudioRecordingManager;
+use crate::managers::qa::{
+    ActiveThreadState, QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary,
+};
+use crate::settings::get_settings;
+use crate::shortcut::handle_shortcut_event;
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::collections::HashSet;
+use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct StartQaAnswerRecordingResponse {
+    pub thread_id: String,
+    pub recording: bool,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_qa_threads(
+    _app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+) -> Result<Vec<QaThreadSummary>, String> {
+    qa_manager.list_threads().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_qa_thread(
+    _app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<QaThreadDetail, String> {
+    qa_manager
+        .get_thread_detail(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn start_qa_answer_recording(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<StartQaAnswerRecordingResponse, String> {
+    let thread = qa_manager
+        .get_thread_detail(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    if thread.is_none() {
+        return Err("QA thread not found".to_string());
+    }
+
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.set_active(thread_id.clone());
+
+    let audio_manager = app.state::<Arc<AudioRecordingManager>>();
+    let is_recording = audio_manager.is_recording();
+    let settings = get_settings(&app);
+
+    if settings.push_to_talk {
+        handle_shortcut_event(&app, "transcribe", "qa-inbox", !is_recording);
+    } else {
+        handle_shortcut_event(&app, "transcribe", "qa-inbox", true);
+    }
+
+    Ok(StartQaAnswerRecordingResponse {
+        thread_id,
+        recording: !is_recording,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn arm_qa_answer_thread(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_detail(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    if thread.is_none() {
+        return Err("QA thread not found".to_string());
+    }
+
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.set_active(thread_id);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_active_thread(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_detail(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    if thread.is_none() {
+        return Err("QA thread not found".to_string());
+    }
+
+    let active_state = app.state::<ActiveThreadState>();
+    active_state.set_active(thread_id);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn clear_active_thread(app: AppHandle) -> Result<(), String> {
+    let active_state = app.state::<ActiveThreadState>();
+    active_state.clear_active();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn clear_qa_answer_thread(app: AppHandle) -> Result<(), String> {
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.clear_active();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rerun_qa_thread(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_record(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())?;
+
+    if thread.status != QaThreadStatus::Captured && thread.status != QaThreadStatus::Error {
+        return Ok(());
+    }
+
+    let transcript_text = qa_manager
+        .get_transcript_text(thread.transcript_id)
+        .map_err(|e| e.to_string())?;
+    let qa_entries = qa_manager
+        .list_entries_for_thread(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let settings = get_settings(&app);
+
+    qa_manager
+        .update_thread_question(
+            &thread_id,
+            QaThreadStatus::Captured,
+            thread.step_index,
+            None,
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+
+    if let Err(e) = qa_manager.clear_pending_questions(&thread_id) {
+        return Err(e.to_string());
+    }
+
+    let question_result = run_question_step(
+        &app,
+        &settings,
+        &thread_id,
+        &transcript_text,
+        &qa_entries,
+    )
+    .await;
+
+    match question_result {
+        Ok(output) if output.questions.is_empty() => {
+            let _ = qa_manager.update_thread_question(
+                &thread_id,
+                QaThreadStatus::ReadyForFinal,
+                thread.step_index,
+                None,
+                None,
+            );
+            let final_result = run_report_step(
+                &app,
+                &settings,
+                &thread_id,
+                &transcript_text,
+                &qa_entries,
+            )
+            .await;
+            match final_result {
+                Ok(narrative) => qa_manager
+                    .set_draft_narrative(&thread_id, narrative)
+                    .map_err(|e| e.to_string())?,
+                Err(err) => qa_manager
+                    .update_thread_question(
+                        &thread_id,
+                        QaThreadStatus::Error,
+                        thread.step_index,
+                        None,
+                        Some(err),
+                    )
+                    .map_err(|e| e.to_string())?,
+            }
+        }
+        Ok(output) => {
+            let inserted = qa_manager
+                .insert_pending_questions(&thread_id, &output.questions)
+                .map_err(|e| e.to_string())?;
+            let next_question = inserted.first().cloned();
+            qa_manager
+                .update_thread_question(
+                    &thread_id,
+                    QaThreadStatus::NeedsAnswer,
+                    next_question
+                        .as_ref()
+                        .map(|question| question.order_index)
+                        .unwrap_or(thread.step_index),
+                    next_question.map(|question| question.question),
+                    None,
+                )
+                .map_err(|e| e.to_string())?
+        }
+        Err(err) => qa_manager
+            .update_thread_question(
+                &thread_id,
+                QaThreadStatus::Error,
+                thread.step_index,
+                None,
+                Some(err),
+            )
+            .map_err(|e| e.to_string())?,
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn regenerate_qa_questions(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_record(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())?;
+
+    let transcript_text = qa_manager
+        .get_transcript_text(thread.transcript_id)
+        .map_err(|e| e.to_string())?;
+    let qa_entries = qa_manager
+        .list_entries_for_thread(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let settings = get_settings(&app);
+
+    qa_manager
+        .clear_unanswered_questions(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let question_result = run_question_step(
+        &app,
+        &settings,
+        &thread_id,
+        &transcript_text,
+        &qa_entries,
+    )
+    .await;
+
+    match question_result {
+        Ok(output) if output.questions.is_empty() => qa_manager
+            .update_thread_question(
+                &thread_id,
+                QaThreadStatus::ReadyForFinal,
+                thread.step_index,
+                None,
+                None,
+            )
+            .map_err(|e| e.to_string())?,
+        Ok(output) => {
+            let answered_questions: HashSet<String> = qa_entries
+                .iter()
+                .map(|entry| entry.question.trim().to_ascii_lowercase())
+                .collect();
+
+            let filtered_questions: Vec<_> = output
+                .questions
+                .into_iter()
+                .filter(|question| {
+                    !answered_questions
+                        .contains(&question.question.trim().to_ascii_lowercase())
+                })
+                .collect();
+
+            if filtered_questions.is_empty() {
+                qa_manager
+                    .update_thread_question(
+                        &thread_id,
+                        QaThreadStatus::ReadyForFinal,
+                        thread.step_index,
+                        None,
+                        None,
+                    )
+                    .map_err(|e| e.to_string())?;
+                return Ok(());
+            }
+
+            let _ = qa_manager
+                .insert_pending_questions(&thread_id, &filtered_questions)
+                .map_err(|e| e.to_string())?;
+
+            let next_question = qa_manager
+                .next_unanswered_question(&thread_id)
+                .map_err(|e| e.to_string())?;
+
+            if let Some(next_question) = next_question {
+                qa_manager
+                    .update_thread_question(
+                        &thread_id,
+                        QaThreadStatus::NeedsAnswer,
+                        next_question.order_index,
+                        Some(next_question.question),
+                        None,
+                    )
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        Err(err) => qa_manager
+            .update_thread_question(
+                &thread_id,
+                QaThreadStatus::Error,
+                thread.step_index,
+                None,
+                Some(err),
+            )
+            .map_err(|e| e.to_string())?,
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn regenerate_qa_narrative(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_record(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())?;
+
+    let transcript_text = qa_manager
+        .get_transcript_text(thread.transcript_id)
+        .map_err(|e| e.to_string())?;
+    let qa_entries = qa_manager
+        .list_entries_for_thread(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let settings = get_settings(&app);
+    let narrative = run_report_step(
+        &app,
+        &settings,
+        &thread_id,
+        &transcript_text,
+        &qa_entries,
+    )
+    .await
+    .map_err(|err| err)?;
+
+    qa_manager
+        .set_draft_narrative(&thread_id, narrative)
+        .map_err(|e| e.to_string())?;
+
+    Ok(())
+}

@@ -100,6 +100,10 @@ pub async fn send_chat_completion(
         }],
     };
 
+    let payload = serde_json::to_string_pretty(&request_body)
+        .unwrap_or_else(|_| "<failed to serialize request body>".to_string());
+    log::info!("Chat completion request body: {}", payload);
+
     let response = client
         .post(&url)
         .json(&request_body)
@@ -128,6 +132,32 @@ pub async fn send_chat_completion(
         .choices
         .first()
         .and_then(|choice| choice.message.content.clone()))
+}
+
+/// Send a chat completion request and return cleaned content or an error if empty
+pub async fn send_chat_completion_text(
+    provider: &PostProcessProvider,
+    api_key: String,
+    model: &str,
+    prompt: String,
+) -> Result<String, String> {
+    match send_chat_completion(provider, api_key, model, prompt).await? {
+        Some(content) => {
+            let cleaned = content
+                .replace('\u{200B}', "")
+                .replace('\u{200C}', "")
+                .replace('\u{200D}', "")
+                .replace('\u{FEFF}', "")
+                .trim()
+                .to_string();
+            if cleaned.is_empty() {
+                Err("LLM response content was empty".to_string())
+            } else {
+                Ok(cleaned)
+            }
+        }
+        None => Err("LLM response has no content".to_string()),
+    }
 }
 
 /// Fetch available models from an OpenAI-compatible API

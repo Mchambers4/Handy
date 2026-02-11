@@ -8,11 +8,24 @@
   },
   "sidebar": {
     "general": "General",
+    "inbox": "Inbox",
     "advanced": "Avanzado",
     "postProcessing": "Post Proceso",
     "history": "Historial",
     "debug": "Depuración",
     "about": "Acerca de"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "loading": "Loading inbox...",
+    "empty": "No threads yet",
+    "selectPrompt": "Select a thread to view details",
+    "statusLabel": "Status",
+    "recordAnswer": "Record Answer",
+    "recording": "Recording...",
+    "rerunPrompt": "Run Question",
+    "draftLabel": "Draft Narrative",
+    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "Para comenzar, elige un modelo de transcripción",
@@ -325,6 +338,22 @@
       "wordCorrectionThreshold": {
         "title": "Umbral de Corrección de Palabras",
         "description": "Sensibilidad para correcciones de palabras personalizadas"
+      },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
       },
       "historyLimit": {
         "title": "Límite de Historial",

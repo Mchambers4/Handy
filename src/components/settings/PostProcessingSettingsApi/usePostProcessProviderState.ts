@@ -9,6 +9,7 @@ type PostProcessProviderState = {
   providerOptions: DropdownOption[];
   selectedProviderId: string;
   selectedProvider: PostProcessProvider | undefined;
+  isInternalProvider: boolean;
   isCustomProvider: boolean;
   isAppleProvider: boolean;
   appleIntelligenceUnavailable: boolean;
@@ -30,6 +31,7 @@ type PostProcessProviderState = {
 };
 
 const APPLE_PROVIDER_ID = "apple_intelligence";
+const INTERNAL_PROVIDER_ID = "internal";
 
 export const usePostProcessProviderState = (): PostProcessProviderState => {
   const {
@@ -59,14 +61,19 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     );
   }, [providers, selectedProviderId]);
 
+  const isInternalProvider = selectedProvider?.id === INTERNAL_PROVIDER_ID;
   const isAppleProvider = selectedProvider?.id === APPLE_PROVIDER_ID;
   const [appleIntelligenceUnavailable, setAppleIntelligenceUnavailable] =
     useState(false);
 
   // Use settings directly as single source of truth
-  const baseUrl = selectedProvider?.base_url ?? "";
-  const apiKey = settings?.post_process_api_keys?.[selectedProviderId] ?? "";
-  const model = settings?.post_process_models?.[selectedProviderId] ?? "";
+  const baseUrl = isInternalProvider ? "" : (selectedProvider?.base_url ?? "");
+  const apiKey = isInternalProvider
+    ? ""
+    : (settings?.post_process_api_keys?.[selectedProviderId] ?? "");
+  const model = isInternalProvider
+    ? ""
+    : (settings?.post_process_models?.[selectedProviderId] ?? "");
 
   const providerOptions = useMemo<DropdownOption[]>(() => {
     return providers.map((provider) => ({
@@ -112,44 +119,55 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
 
   const handleApiKeyChange = useCallback(
     (value: string) => {
+      if (isInternalProvider) return;
       const trimmed = value.trim();
       if (trimmed !== apiKey) {
         void updatePostProcessApiKey(selectedProviderId, trimmed);
       }
     },
-    [apiKey, selectedProviderId, updatePostProcessApiKey],
+    [apiKey, isInternalProvider, selectedProviderId, updatePostProcessApiKey],
   );
 
   const handleModelChange = useCallback(
     (value: string) => {
+      if (isInternalProvider) return;
       const trimmed = value.trim();
       if (trimmed !== model) {
         void updatePostProcessModel(selectedProviderId, trimmed);
       }
     },
-    [model, selectedProviderId, updatePostProcessModel],
+    [isInternalProvider, model, selectedProviderId, updatePostProcessModel],
   );
 
   const handleModelSelect = useCallback(
     (value: string) => {
+      if (isInternalProvider) return;
       void updatePostProcessModel(selectedProviderId, value.trim());
     },
-    [selectedProviderId, updatePostProcessModel],
+    [isInternalProvider, selectedProviderId, updatePostProcessModel],
   );
 
   const handleModelCreate = useCallback(
     (value: string) => {
+      if (isInternalProvider) return;
       void updatePostProcessModel(selectedProviderId, value);
     },
-    [selectedProviderId, updatePostProcessModel],
+    [isInternalProvider, selectedProviderId, updatePostProcessModel],
   );
 
   const handleRefreshModels = useCallback(() => {
-    if (isAppleProvider) return;
+    if (isAppleProvider || isInternalProvider) return;
     void fetchPostProcessModels(selectedProviderId);
-  }, [fetchPostProcessModels, isAppleProvider, selectedProviderId]);
+  }, [
+    fetchPostProcessModels,
+    isAppleProvider,
+    isInternalProvider,
+    selectedProviderId,
+  ]);
 
-  const availableModelsRaw = postProcessModelOptions[selectedProviderId] || [];
+  const availableModelsRaw = isInternalProvider
+    ? []
+    : postProcessModelOptions[selectedProviderId] || [];
 
   const modelOptions = useMemo<ModelOption[]>(() => {
     const seen = new Set<string>();
@@ -195,6 +213,7 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     providerOptions,
     selectedProviderId,
     selectedProvider,
+    isInternalProvider,
     isCustomProvider,
     isAppleProvider,
     appleIntelligenceUnavailable,

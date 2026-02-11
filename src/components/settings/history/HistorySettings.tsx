@@ -1,75 +1,346 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+  useImperativeHandle,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
-import { Copy, Check, Trash2, FolderOpen } from "lucide-react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { ChevronRight, ChevronUp } from "lucide-react";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { commands, type HistoryEntry } from "@/bindings";
+import { commands, type HistoryEntry, type QaThreadDetail } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
+import { useSettings } from "@/hooks/useSettings";
+import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
+import { useHistoryUiStore } from "@/stores/historyUiStore";
+import { groupRecordings } from "./recordingsQueue";
 
-interface OpenRecordingsButtonProps {
-  onClick: () => void;
-  label: string;
+interface HistoryEntryActionsHandle {
+  copyNarrative: () => void;
+  copyFullReport: () => void;
+  regenerateNarrative: () => void;
+  regenerateQuestions: () => void;
+  deleteEntry: () => boolean;
+  getDeleteArmed: () => boolean;
 }
 
-const OpenRecordingsButton: React.FC<OpenRecordingsButtonProps> = ({
-  onClick,
-  label,
-}) => (
-  <Button
-    onClick={onClick}
-    variant="secondary"
-    size="sm"
-    className="flex items-center gap-2"
-    title={label}
-  >
-    <FolderOpen className="w-4 h-4" />
-    <span>{label}</span>
-  </Button>
-);
-
 export const HistorySettings: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { settings } = useSettings();
   const osType = useOsType();
+  const needsAttentionLabel = "Needs attention";
+  const analyzingLabel = "Analyzing";
+  const readyForReviewLabel = "Ready for review";
+  const earlierLabel = "Earlier";
+  const moreMenuButtonIcon = "\u22ef";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isHeroArmed, setIsHeroArmed] = useState(false);
+  const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
+  const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
+  const [copyIndicator, setCopyIndicator] = useState<
+    "narrative" | "report" | null
+  >(null);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [moreMenuIndex, setMoreMenuIndex] = useState(0);
+  const [isHeroDeleteArmed, setIsHeroDeleteArmed] = useState(false);
+  const [qaThreadDetails, setQaThreadDetails] = useState<
+    Record<string, QaThreadDetail>
+  >({});
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const activeEntryActionsRef = useRef<HistoryEntryActionsHandle | null>(null);
+  const moreMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const previousActiveRecordingId = useRef<number | null>(null);
+  const historyEntriesRef = useRef<HistoryEntry[]>([]);
+  const {
+    activeRecordingId,
+    isInterviewMode,
+    lastActivatedAt,
+    armActiveIncident,
+    disarmActiveIncident,
+    refreshArmTtl,
+    seedLastActivatedAt,
+    setLastActivatedAtFromEntries,
+    setInterviewMode,
+  } = useHistoryUiStore();
+
+  useAppendArmingSafety();
+
+  useEffect(() => {
+    historyEntriesRef.current = historyEntries;
+  }, [historyEntries]);
+
+  const selectedEntry = useMemo(() => {
+    if (activeRecordingId === null) {
+      return null;
+    }
+    return (
+      historyEntries.find((entry) => entry.id === activeRecordingId) ?? null
+    );
+  }, [activeRecordingId, historyEntries]);
+
+  const activeThreadId = selectedEntry?.qa_thread_id ?? null;
+  const activeThreadDetail = activeThreadId
+    ? qaThreadDetails[activeThreadId]
+    : undefined;
+
+  const sortedHistoryEntries = useMemo(() => {
+    const entries = [...historyEntries];
+
+    // Sort by: active pinned, activation desc, created desc, id asc.
+    entries.sort((a, b) => {
+      const isActiveA = activeRecordingId === a.id;
+      const isActiveB = activeRecordingId === b.id;
+      if (isActiveA !== isActiveB) {
+        return isActiveA ? -1 : 1;
+      }
+
+      const createdA = a.timestamp;
+      const createdB = b.timestamp;
+      const activationA = lastActivatedAt[a.id] ?? createdA;
+      const activationB = lastActivatedAt[b.id] ?? createdB;
+      if (activationA !== activationB) {
+        return activationB - activationA;
+      }
+      if (createdA !== createdB) {
+        return createdB - createdA;
+      }
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    return entries;
+  }, [activeRecordingId, historyEntries, lastActivatedAt]);
+
+  const activeEntry = selectedEntry;
+
+  const sortedHistoryEntriesExcludingActive = useMemo(() => {
+    if (activeRecordingId === null) {
+      return sortedHistoryEntries;
+    }
+    return sortedHistoryEntries.filter(
+      (entry) => entry.id !== activeRecordingId,
+    );
+  }, [activeRecordingId, sortedHistoryEntries]);
+
+  const queueGroups = useMemo(
+    () => groupRecordings(sortedHistoryEntriesExcludingActive),
+    [sortedHistoryEntriesExcludingActive],
+  );
+
+  const needsAttentionCount = queueGroups.needsAttention.length;
+
+  const readyHeroEntry = useMemo(() => {
+    if (queueGroups.readyForReview.length === 0) {
+      return null;
+    }
+    return queueGroups.readyForReview.reduce((oldest, entry) =>
+      entry.timestamp < oldest.timestamp ? entry : oldest,
+    );
+  }, [queueGroups.readyForReview]);
+
+  const heroQuestionEntry =
+    isInterviewMode && selectedEntry?.qa_thread_id ? selectedEntry : null;
+
+  const heroReadyEntry = selectedEntry ? null : readyHeroEntry;
+
+  const followUpAvailableCount = useMemo(() => {
+    if (!selectedEntry?.qa_thread_id) {
+      return 0;
+    }
+
+    if (activeThreadDetail?.pending_questions?.length) {
+      const unanswered = activeThreadDetail.pending_questions.filter(
+        (pending) => pending.status !== "answered",
+      );
+      const currentQuestionCount = activeThreadDetail.current_question ? 1 : 0;
+      return Math.max(unanswered.length, currentQuestionCount);
+    }
+
+    if (
+      selectedEntry.qa_current_question ||
+      selectedEntry.qa_status === "needs_answer"
+    ) {
+      return 1;
+    }
+
+    return 0;
+  }, [activeThreadDetail, selectedEntry]);
+
+  const activeIncidentLabel = useMemo(() => {
+    if (!selectedEntry) {
+      return null;
+    }
+
+    const formattedDate = formatDateTime(
+      String(selectedEntry.timestamp),
+      i18n.language,
+    );
+    return formattedDate;
+  }, [i18n.language, selectedEntry]);
+
+  const orderedPendingQuestions = useMemo(() => {
+    if (!activeThreadDetail?.pending_questions?.length) {
+      return [];
+    }
+    return [...activeThreadDetail.pending_questions].sort(
+      (a, b) => a.order_index - b.order_index,
+    );
+  }, [activeThreadDetail?.pending_questions]);
+
+  const currentQuestionText =
+    heroQuestionEntry?.qa_current_question ??
+    activeThreadDetail?.current_question ??
+    null;
+  const currentQuestionIndex = currentQuestionText
+    ? orderedPendingQuestions.findIndex(
+        (pending) => pending.question === currentQuestionText,
+      )
+    : -1;
+  const totalQuestionCount = orderedPendingQuestions.length;
+  const questionNumber =
+    currentQuestionIndex >= 0
+      ? currentQuestionIndex + 1
+      : totalQuestionCount > 0
+        ? 1
+        : null;
+
+  useEffect(() => {
+    if (!activeThreadId) {
+      invoke("clear_active_thread").catch((error) => {
+        console.error("Failed to clear active thread:", error);
+      });
+      return;
+    }
+
+    invoke("set_active_thread", { threadId: activeThreadId }).catch((error) => {
+      console.error("Failed to set active thread:", error);
+    });
+
+    return () => {
+      invoke("clear_active_thread").catch((error) => {
+        console.error("Failed to clear active thread:", error);
+      });
+    };
+  }, [activeThreadId]);
+
+  useEffect(() => {
+    if (activeRecordingId === null) {
+      return;
+    }
+
+    const exists = historyEntries.some(
+      (entry) => entry.id === activeRecordingId,
+    );
+    if (!exists) {
+      disarmActiveIncident("unknown");
+    }
+  }, [activeRecordingId, historyEntries, disarmActiveIncident]);
+
+  useEffect(() => {
+    if (activeRecordingId === null) {
+      return;
+    }
+
+    const startNode = containerRef.current;
+    if (!startNode) {
+      return;
+    }
+
+    let current: HTMLElement | null = startNode;
+    while (current && current !== document.body) {
+      const style = window.getComputedStyle(current);
+      const canScroll =
+        (style.overflowY === "auto" || style.overflowY === "scroll") &&
+        current.scrollHeight > current.clientHeight;
+      if (canScroll) {
+        current.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      current = current.parentElement;
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [activeRecordingId]);
 
   const loadHistoryEntries = useCallback(async () => {
     try {
       const result = await commands.getHistoryEntries();
       if (result.status === "ok") {
+        const previousIds = new Set(
+          historyEntriesRef.current.map((entry) => entry.id),
+        );
+        const newEntries = result.data.filter(
+          (entry) => !previousIds.has(entry.id),
+        );
+        if (newEntries.length > 0) {
+          setLastActivatedAtFromEntries(newEntries);
+        }
+        seedLastActivatedAt(result.data);
         setHistoryEntries(result.data);
+        setQaThreadDetails({});
       }
     } catch (error) {
       console.error("Failed to load history entries:", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [seedLastActivatedAt, setLastActivatedAtFromEntries]);
 
   useEffect(() => {
     loadHistoryEntries();
 
     // Listen for history update events
-    const setupListener = async () => {
-      const unlisten = await listen("history-updated", () => {
+    const setupListeners = async () => {
+      const unlistenHistory = await listen("history-updated", () => {
         console.log("History updated, reloading entries...");
         loadHistoryEntries();
       });
 
+      const unlistenSync = await listen("history-sync-updated", () => {
+        console.log("History sync status updated, reloading entries...");
+        loadHistoryEntries();
+      });
+
+      const unlistenQaThread = await listen<string>(
+        "qa-thread-updated",
+        (event) => {
+          const threadId = event.payload;
+          if (!threadId) {
+            return;
+          }
+          setQaThreadDetails((prev) => {
+            if (!prev[threadId]) {
+              return prev;
+            }
+            const next = { ...prev };
+            delete next[threadId];
+            return next;
+          });
+        },
+      );
+
       // Return cleanup function
-      return unlisten;
+      return () => {
+        unlistenHistory();
+        unlistenSync();
+        unlistenQaThread();
+      };
     };
 
-    let unlistenPromise = setupListener();
+    let cleanupPromise = setupListeners();
 
     return () => {
-      unlistenPromise.then((unlisten) => {
-        if (unlisten) {
-          unlisten();
+      cleanupPromise.then((cleanup) => {
+        if (cleanup) {
+          cleanup();
         }
       });
     };
@@ -115,13 +386,378 @@ export const HistorySettings: React.FC = () => {
     }
   };
 
-  const openRecordingsFolder = async () => {
-    try {
-      await commands.openRecordingsFolder();
-    } catch (error) {
-      console.error("Failed to open recordings folder:", error);
+  const armAnswerThread = useCallback((threadId: string) => {
+    commands
+      .armQaAnswerThread(threadId)
+      .then((result) => {
+        if (result.status === "ok") {
+          setIsHeroArmed(true);
+          setArmedThreadId(threadId);
+          setHeroRecordError(null);
+        } else {
+          setHeroRecordError(result.error ?? "Failed to arm recording");
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to arm recording:", error);
+        setHeroRecordError("Failed to arm recording");
+      });
+  }, []);
+
+  const handleAnswerNextQuestion = () => {
+    const threadId = heroQuestionEntry?.qa_thread_id ?? activeThreadId;
+    if (!threadId) {
+      return;
     }
+    setInterviewMode(true);
+    refreshArmTtl();
+    armAnswerThread(threadId);
   };
+
+  const handleCancelHeroArm = useCallback(() => {
+    setIsHeroArmed(false);
+    setArmedThreadId(null);
+    setHeroRecordError(null);
+    commands.clearQaAnswerThread().catch((error) => {
+      console.error("Failed to clear QA answer target:", error);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isInterviewMode || !selectedEntry) {
+      return;
+    }
+
+    if (followUpAvailableCount > 0) {
+      return;
+    }
+
+    setInterviewMode(false);
+    if (isHeroArmed) {
+      handleCancelHeroArm();
+    }
+  }, [
+    followUpAvailableCount,
+    handleCancelHeroArm,
+    isHeroArmed,
+    isInterviewMode,
+    selectedEntry,
+    setInterviewMode,
+  ]);
+
+  const handleEnterInterviewMode = () => {
+    if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
+      return;
+    }
+    setInterviewMode(true);
+    refreshArmTtl();
+    armAnswerThread(selectedEntry.qa_thread_id);
+  };
+
+  const handleExitInterviewMode = useCallback(() => {
+    setInterviewMode(false);
+    if (isHeroArmed) {
+      handleCancelHeroArm();
+    }
+  }, [handleCancelHeroArm, isHeroArmed, setInterviewMode]);
+
+  useEffect(() => {
+    if (previousActiveRecordingId.current === activeRecordingId) {
+      return;
+    }
+
+    previousActiveRecordingId.current = activeRecordingId;
+    if (isHeroArmed) {
+      handleCancelHeroArm();
+    }
+  }, [activeRecordingId, handleCancelHeroArm, isHeroArmed]);
+
+  useEffect(() => {
+    if (!isHeroArmed || !armedThreadId) {
+      return;
+    }
+
+    if (
+      heroQuestionEntry?.qa_thread_id &&
+      heroQuestionEntry.qa_thread_id !== armedThreadId
+    ) {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+    }
+  }, [isHeroArmed, armedThreadId, heroQuestionEntry?.qa_thread_id]);
+
+  useEffect(() => {
+    if (!isHeroArmed || !armedThreadId) {
+      return;
+    }
+
+    const armedEntry = historyEntries.find(
+      (entry) => entry.qa_thread_id === armedThreadId,
+    );
+
+    if (!armedEntry) {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      setHeroRecordError(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+      return;
+    }
+
+    const shouldStayArmed =
+      isInterviewMode && armedEntry.qa_thread_id === activeThreadId;
+    if (!shouldStayArmed && armedEntry.qa_status !== "needs_answer") {
+      setIsHeroArmed(false);
+      setArmedThreadId(null);
+      setHeroRecordError(null);
+      commands.clearQaAnswerThread().catch((error) => {
+        console.error("Failed to clear QA answer target:", error);
+      });
+    }
+  }, [
+    activeThreadId,
+    historyEntries,
+    isHeroArmed,
+    armedThreadId,
+    isInterviewMode,
+  ]);
+
+  useEffect(() => {
+    if (activeRecordingId === null) {
+      return;
+    }
+
+    const entry = historyEntries.find((item) => item.id === activeRecordingId);
+    if (!entry?.qa_thread_id) {
+      return;
+    }
+
+    if (qaThreadDetails[entry.qa_thread_id]) {
+      return;
+    }
+
+    commands
+      .getQaThread(entry.qa_thread_id)
+      .then((result) => {
+        if (result.status === "ok") {
+          setQaThreadDetails((prev) => ({
+            ...prev,
+            [entry.qa_thread_id as string]: result.data,
+          }));
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load QA thread detail:", error);
+      });
+  }, [activeRecordingId, historyEntries, qaThreadDetails]);
+
+  const recordBinding = settings?.bindings?.transcribe?.current_binding;
+  const formattedHotkey = recordBinding
+    ? recordBinding
+        .split("+")
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join("+")
+    : null;
+  const appendHotkeyInstruction = formattedHotkey
+    ? t(
+        "settings.history.appendHotkeyInstruction",
+        `Press ${formattedHotkey} to append.`,
+      )
+    : t(
+        "settings.history.appendHotkeyInstructionGeneric",
+        "Press your record hotkey to append.",
+      );
+
+  const answerHotkeyInstruction = formattedHotkey
+    ? t(
+        "settings.history.answerHotkeyInstruction",
+        `Press ${formattedHotkey} to answer.`,
+      )
+    : t(
+        "settings.history.answerHotkeyInstructionGeneric",
+        "Press your record hotkey to answer.",
+      );
+
+  const hasHeroNarrative = Boolean(
+    selectedEntry?.draft_narrative &&
+      selectedEntry.draft_narrative.trim().length > 0,
+  );
+  const canHeroRegenerate = Boolean(selectedEntry?.qa_thread_id);
+
+  const closeMoreMenu = useCallback((restoreFocus = true) => {
+    setIsMoreMenuOpen(false);
+    setIsHeroDeleteArmed(false);
+    if (restoreFocus) {
+      window.setTimeout(() => {
+        moreMenuButtonRef.current?.focus();
+      }, 0);
+    }
+  }, []);
+
+  const focusMenuItem = useCallback(
+    (startIndex: number, direction: 1 | -1 = 1) => {
+      const items = moreMenuItemRefs.current;
+      if (items.length === 0) {
+        return;
+      }
+      let index = startIndex;
+      for (let i = 0; i < items.length; i += 1) {
+        if (index < 0) {
+          index = items.length - 1;
+        }
+        if (index >= items.length) {
+          index = 0;
+        }
+        const candidate = items[index];
+        if (candidate && !candidate.disabled) {
+          candidate.focus();
+          setMoreMenuIndex(index);
+          return;
+        }
+        index += direction;
+      }
+    },
+    [],
+  );
+
+  const registerMoreMenuItem = useCallback(
+    (index: number) => (node: HTMLButtonElement | null) => {
+      moreMenuItemRefs.current[index] = node;
+    },
+    [],
+  );
+
+  const handleMoreMenuKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMoreMenu();
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        focusMenuItem(moreMenuIndex + 1, 1);
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        focusMenuItem(moreMenuIndex - 1, -1);
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        focusMenuItem(0, 1);
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        focusMenuItem(moreMenuItemRefs.current.length - 1, -1);
+      }
+    },
+    [closeMoreMenu, focusMenuItem, moreMenuIndex],
+  );
+
+  const handleHeroCopyNarrative = useCallback(() => {
+    if (!hasHeroNarrative) {
+      return;
+    }
+    activeEntryActionsRef.current?.copyNarrative();
+    setCopyIndicator("narrative");
+    window.setTimeout(() => setCopyIndicator(null), 2000);
+  }, [hasHeroNarrative]);
+
+  const handleHeroCopyFullReport = useCallback(() => {
+    if (!hasHeroNarrative) {
+      return;
+    }
+    activeEntryActionsRef.current?.copyFullReport();
+    setCopyIndicator("report");
+    window.setTimeout(() => setCopyIndicator(null), 2000);
+  }, [hasHeroNarrative]);
+
+  const handleHeroRegenerateNarrative = useCallback(() => {
+    activeEntryActionsRef.current?.regenerateNarrative();
+    closeMoreMenu();
+  }, [closeMoreMenu]);
+
+  const handleHeroRegenerateQuestions = useCallback(() => {
+    activeEntryActionsRef.current?.regenerateQuestions();
+    closeMoreMenu();
+  }, [closeMoreMenu]);
+
+  const handleHeroDeleteEntry = useCallback(() => {
+    const nextArmed = activeEntryActionsRef.current?.deleteEntry() ?? false;
+    setIsHeroDeleteArmed(nextArmed);
+    if (!nextArmed) {
+      closeMoreMenu();
+    }
+  }, [closeMoreMenu]);
+
+  useEffect(() => {
+    setCopyIndicator(null);
+    setIsMoreMenuOpen(false);
+    setIsHeroDeleteArmed(false);
+  }, [activeRecordingId]);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) {
+      return;
+    }
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(event.target as Node) &&
+        !moreMenuButtonRef.current?.contains(event.target as Node)
+      ) {
+        closeMoreMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [closeMoreMenu, isMoreMenuOpen]);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) {
+      return;
+    }
+    setIsHeroDeleteArmed(
+      activeEntryActionsRef.current?.getDeleteArmed() ?? false,
+    );
+    window.setTimeout(() => {
+      focusMenuItem(0, 1);
+    }, 0);
+  }, [focusMenuItem, isMoreMenuOpen]);
+
+  const moreMenuItems = [
+    {
+      key: "regenerate-narrative",
+      label: t("settings.history.regenerateNarrative", "Regenerate Narrative"),
+      onSelect: handleHeroRegenerateNarrative,
+      disabled: !canHeroRegenerate,
+    },
+    {
+      key: "generate-questions",
+      label: t(
+        "settings.history.generateNewQuestions",
+        "Generate New Questions",
+      ),
+      onSelect: handleHeroRegenerateQuestions,
+      disabled: !canHeroRegenerate,
+    },
+    {
+      key: "delete-entry",
+      label: isHeroDeleteArmed
+        ? t("settings.history.deleteConfirm", "Delete Entry (Confirm)")
+        : t("settings.history.deleteEntry", "Delete Entry"),
+      onSelect: handleHeroDeleteEntry,
+      disabled: false,
+      destructive: true,
+    },
+  ];
+  const moreMenuId = "active-incident-menu";
 
   if (loading) {
     return (
@@ -133,10 +769,6 @@ export const HistorySettings: React.FC = () => {
                 {t("settings.history.title")}
               </h2>
             </div>
-            <OpenRecordingsButton
-              onClick={openRecordingsFolder}
-              label={t("settings.history.openFolder")}
-            />
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -158,10 +790,6 @@ export const HistorySettings: React.FC = () => {
                 {t("settings.history.title")}
               </h2>
             </div>
-            <OpenRecordingsButton
-              onClick={openRecordingsFolder}
-              label={t("settings.history.openFolder")}
-            />
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -174,7 +802,7 @@ export const HistorySettings: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
+    <div ref={containerRef} className="max-w-3xl w-full mx-auto space-y-6">
       <div className="space-y-2">
         <div className="px-4 flex items-center justify-between">
           <div>
@@ -182,23 +810,392 @@ export const HistorySettings: React.FC = () => {
               {t("settings.history.title")}
             </h2>
           </div>
-          <OpenRecordingsButton
-            onClick={openRecordingsFolder}
-            label={t("settings.history.openFolder")}
-          />
         </div>
-        <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
-          <div className="divide-y divide-mid-gray/20">
-            {historyEntries.map((entry) => (
-              <HistoryEntryComponent
-                key={entry.id}
-                entry={entry}
-                onCopyText={() => copyToClipboard(entry.transcription_text)}
-                getAudioUrl={getAudioUrl}
-                deleteAudio={deleteAudioEntry}
-              />
-            ))}
+        {selectedEntry ? (
+          <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1">
+                  <div className="text-base font-semibold text-text/90">
+                    {activeIncidentLabel ??
+                      t(
+                        "settings.history.activeIncidentFallback",
+                        "Selected recording",
+                      )}
+                  </div>
+                  <div className="text-xs text-text/60">
+                    {isInterviewMode || followUpAvailableCount > 0
+                      ? needsAttentionLabel
+                      : readyForReviewLabel}
+                  </div>
+                  {!isInterviewMode && followUpAvailableCount === 0 ? (
+                    <>
+                      <div className="text-xs text-text/60">
+                        {t(
+                          "settings.history.noFollowUp",
+                          "No follow-up questions.",
+                        )}
+                      </div>
+                      <div className="text-[10px] text-text/50">
+                        {appendHotkeyInstruction}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <Button
+                    size="sm"
+                    onClick={handleHeroCopyNarrative}
+                    disabled={!hasHeroNarrative}
+                    className="h-7 whitespace-nowrap"
+                  >
+                    {copyIndicator === "narrative"
+                      ? t("settings.history.copiedLabel", "Copied")
+                      : t("settings.history.copyNarrative")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleHeroCopyFullReport}
+                    disabled={!hasHeroNarrative}
+                    className="h-7 whitespace-nowrap"
+                  >
+                    {copyIndicator === "report"
+                      ? t("settings.history.copiedLabel", "Copied")
+                      : t("settings.history.copyFullReport")}
+                  </Button>
+                  <div className="relative" ref={moreMenuRef}>
+                    <button
+                      type="button"
+                      ref={moreMenuButtonRef}
+                      aria-haspopup="menu"
+                      aria-expanded={isMoreMenuOpen}
+                      aria-controls={moreMenuId}
+                      aria-label={t(
+                        "settings.history.moreMenuButton",
+                        "More options",
+                      )}
+                      className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+                      onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "ArrowDown" ||
+                          event.key === "ArrowUp"
+                        ) {
+                          event.preventDefault();
+                          setIsMoreMenuOpen(true);
+                        }
+                      }}
+                    >
+                      <span aria-hidden="true">{moreMenuButtonIcon}</span>
+                    </button>
+                    {isMoreMenuOpen ? (
+                      <div
+                        id={moreMenuId}
+                        role="menu"
+                        aria-orientation="vertical"
+                        className="absolute right-0 top-full z-50 mt-2 w-56 rounded-md border border-mid-gray/30 bg-background shadow-lg"
+                        onKeyDown={handleMoreMenuKeyDown}
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          ref={registerMoreMenuItem(0)}
+                          onClick={moreMenuItems[0].onSelect}
+                          disabled={moreMenuItems[0].disabled}
+                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {moreMenuItems[0].label}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          ref={registerMoreMenuItem(1)}
+                          onClick={moreMenuItems[1].onSelect}
+                          disabled={moreMenuItems[1].disabled}
+                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {moreMenuItems[1].label}
+                        </button>
+                        <div
+                          role="separator"
+                          className="my-1 h-px bg-mid-gray/20"
+                        />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          ref={registerMoreMenuItem(2)}
+                          onClick={moreMenuItems[2].onSelect}
+                          className={`w-full px-3 py-2 text-left text-sm transition-colors ${
+                            isHeroDeleteArmed
+                              ? "text-red-100 bg-red-500/15 border border-red-400/60"
+                              : "text-red-200 hover:bg-red-500/10"
+                          }`}
+                        >
+                          {moreMenuItems[2].label}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+              {isInterviewMode ? (
+                <div>
+                  <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                    {questionNumber && totalQuestionCount
+                      ? t(
+                          "settings.history.questionCountLabel",
+                          `Question ${questionNumber} of ${totalQuestionCount}`,
+                        )
+                      : t("settings.history.nextQuestionLabel")}
+                  </div>
+                  <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
+                    {currentQuestionText ??
+                      t(
+                        "settings.history.waitingForQuestion",
+                        "Waiting for next question...",
+                      )}
+                  </div>
+                  <div className="mt-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        onClick={handleAnswerNextQuestion}
+                        disabled={isHeroArmed}
+                      >
+                        {isHeroArmed
+                          ? t(
+                              "settings.history.waitingForHotkey",
+                              "Waiting for hotkey...",
+                            )
+                          : t("settings.history.answerQuestion")}
+                      </Button>
+                      {isHeroArmed ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={handleCancelHeroArm}
+                          className="text-text/70 hover:text-text"
+                        >
+                          {t("settings.history.cancel", "Cancel")}
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={handleExitInterviewMode}
+                        className="text-text/70 hover:text-text"
+                      >
+                        {t("settings.history.exitQuestions", "Exit questions")}
+                      </Button>
+                    </div>
+                    <div className="mt-2 text-xs text-text/60">
+                      {answerHotkeyInstruction}
+                    </div>
+                  </div>
+                  {heroRecordError ? (
+                    <div className="pt-3 text-xs text-red-300">
+                      {heroRecordError}
+                    </div>
+                  ) : null}
+                </div>
+              ) : followUpAvailableCount > 0 ? (
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-base text-text/90">
+                      {t(
+                        "settings.history.followUpAvailable",
+                        `${followUpAvailableCount} follow-up questions available`,
+                        { count: followUpAvailableCount },
+                      )}
+                    </div>
+                    <div className="mt-1 text-xs text-text/60">
+                      {t(
+                        "settings.history.followUpHelper",
+                        "Answering them will help complete the report.",
+                      )}
+                    </div>
+                  </div>
+                  <Button onClick={handleEnterInterviewMode}>
+                    {t("settings.history.answerQuestions", "Answer questions")}
+                  </Button>
+                  <div className="text-xs text-text/60">
+                    {appendHotkeyInstruction}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
+        ) : needsAttentionCount > 0 ? (
+          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.needsAttentionLabel", "Needs attention")}
+            </div>
+            <div className="mt-2 text-base text-text/80">
+              {needsAttentionCount === 1
+                ? t(
+                    "settings.history.needsAttentionSingle",
+                    "1 incident needs clarification.",
+                  )
+                : t(
+                    "settings.history.needsAttentionPlural",
+                    `${needsAttentionCount} incidents need clarification.`,
+                    { count: needsAttentionCount },
+                  )}
+            </div>
+            <div className="mt-2 text-xs text-text/60">
+              {t(
+                "settings.history.needsAttentionSelect",
+                "Select an incident to answer follow-up questions.",
+              )}
+            </div>
+          </div>
+        ) : heroReadyEntry ? (
+          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.readyLabel", "Nothing requires action.")}
+            </div>
+            <div className="mt-2 text-base text-text/80">
+              {t(
+                "settings.history.readyDetail",
+                "Select a note below to review or edit.",
+              )}
+            </div>
+            <div className="mt-2 text-xs text-text/50">
+              {t(
+                "settings.history.readyHint",
+                "Press Ctrl+Space to start a new note.",
+              )}
+            </div>
+          </div>
+        ) : null}
+        <div className="space-y-6">
+          {activeEntry ? (
+            <HistoryEntryComponent
+              key={`active-${activeEntry.id}`}
+              ref={activeEntryActionsRef}
+              entry={activeEntry}
+              threadDetail={
+                activeEntry.qa_thread_id
+                  ? qaThreadDetails[activeEntry.qa_thread_id]
+                  : undefined
+              }
+              isExpanded={true}
+              onSelect={() => armActiveIncident(activeEntry.id)}
+              onCollapse={() => disarmActiveIncident("unknown")}
+              showStatusIndicators={settings?.debug_mode ?? false}
+              onCopyContent={copyToClipboard}
+              getAudioUrl={getAudioUrl}
+              deleteAudio={deleteAudioEntry}
+            />
+          ) : null}
+          {queueGroups.needsAttention.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {needsAttentionLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.needsAttention.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
+                    showStatusIndicators={settings?.debug_mode ?? false}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {queueGroups.analyzing.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {analyzingLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.analyzing.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
+                    showStatusIndicators={settings?.debug_mode ?? false}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {queueGroups.readyForReview.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {readyForReviewLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.readyForReview.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
+                    showStatusIndicators={settings?.debug_mode ?? false}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {queueGroups.archived.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {earlierLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.archived.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
+                    showStatusIndicators={settings?.debug_mode ?? false}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -207,98 +1204,536 @@ export const HistorySettings: React.FC = () => {
 
 interface HistoryEntryProps {
   entry: HistoryEntry;
-  onCopyText: () => void;
+  threadDetail?: QaThreadDetail;
+  isExpanded: boolean;
+  onSelect: () => void;
+  onCollapse: () => void;
+  showStatusIndicators: boolean;
+  onCopyContent: (text: string) => void;
   getAudioUrl: (fileName: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
 }
 
-const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
-  entry,
-  onCopyText,
-  getAudioUrl,
-  deleteAudio,
-}) => {
-  const { t, i18n } = useTranslation();
-  const [showCopied, setShowCopied] = useState(false);
-  const [isDeleteArmed, setIsDeleteArmed] = useState(false);
-  const deleteArmTimer = useRef<number | null>(null);
+const HistoryEntryComponent = React.forwardRef<
+  HistoryEntryActionsHandle,
+  HistoryEntryProps
+>(
+  (
+    {
+      entry,
+      threadDetail,
+      isExpanded,
+      onSelect,
+      onCollapse,
+      showStatusIndicators,
+      onCopyContent,
+      getAudioUrl,
+      deleteAudio,
+    },
+    ref,
+  ) => {
+    const { t, i18n } = useTranslation();
+    const [isDeleteArmed, setIsDeleteArmed] = useState(false);
+    const deleteArmTimer = useRef<number | null>(null);
+    const [isRegeneratingQuestions, setIsRegeneratingQuestions] =
+      useState(false);
+    const [regenerateError, setRegenerateError] = useState<string | null>(null);
+    const [isRegeneratingNarrative, setIsRegeneratingNarrative] =
+      useState(false);
+    const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
+      string | null
+    >(null);
+    const notAnsweredLabel = "Not yet answered.";
+    const emptyNarrativeLabel = "No narrative yet";
+    const canRegenerateQuestions = Boolean(entry.qa_thread_id);
 
-  const handleLoadAudio = useCallback(
-    () => getAudioUrl(entry.file_name),
-    [getAudioUrl, entry.file_name],
-  );
+    const handleLoadAudio = useCallback(
+      () => getAudioUrl(entry.file_name),
+      [getAudioUrl, entry.file_name],
+    );
 
-  const handleCopyText = () => {
-    onCopyText();
-    setShowCopied(true);
-    setTimeout(() => setShowCopied(false), 2000);
-  };
-
-  const handleDeleteEntry = async () => {
-    if (!isDeleteArmed) {
-      setIsDeleteArmed(true);
-      if (deleteArmTimer.current) {
-        window.clearTimeout(deleteArmTimer.current);
+    const handleDeleteEntry = async () => {
+      if (!isDeleteArmed) {
+        setIsDeleteArmed(true);
+        if (deleteArmTimer.current) {
+          window.clearTimeout(deleteArmTimer.current);
+        }
+        deleteArmTimer.current = window.setTimeout(() => {
+          setIsDeleteArmed(false);
+          deleteArmTimer.current = null;
+        }, 2500);
+        return;
       }
-      deleteArmTimer.current = window.setTimeout(() => {
+
+      try {
+        await deleteAudio(entry.id);
         setIsDeleteArmed(false);
-        deleteArmTimer.current = null;
-      }, 2500);
-      return;
-    }
-
-    try {
-      await deleteAudio(entry.id);
-      setIsDeleteArmed(false);
-    } catch (error) {
-      console.error("Failed to delete entry:", error);
-      alert("Failed to delete entry. Please try again.");
-    }
-  };
-
-  const formattedDate = formatDateTime(String(entry.timestamp), i18n.language);
-
-  useEffect(() => {
-    return () => {
-      if (deleteArmTimer.current) {
-        window.clearTimeout(deleteArmTimer.current);
+      } catch (error) {
+        console.error("Failed to delete entry:", error);
+        alert(t("settings.history.deleteError"));
       }
     };
-  }, []);
 
-  return (
-    <div className="px-4 py-2 pb-5 flex flex-col gap-3">
-      <div className="flex justify-between items-center">
-        <p className="text-sm font-medium">{formattedDate}</p>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={handleCopyText}
-            className="text-text/50 hover:text-logo-primary  hover:border-logo-primary transition-colors cursor-pointer"
-            title={t("settings.history.copyToClipboard")}
-          >
-            {showCopied ? (
-              <Check width={16} height={16} />
+    const formattedDate = formatDateTime(
+      String(entry.timestamp),
+      i18n.language,
+    );
+    const needsAttention = Boolean(
+      entry.qa_current_question && entry.qa_thread_id,
+    );
+    const isFinalizing =
+      entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+    const entryStateLabel = needsAttention
+      ? "Needs attention"
+      : isFinalizing
+        ? "Analyzing"
+        : "Ready for review";
+    const attentionSublabel = needsAttention ? "Clarification required" : null;
+    const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
+
+    // Sync status indicator colors
+    const getSyncStatusColor = () => {
+      switch (entry.sync_status) {
+        case "synced":
+          return "bg-green-500";
+        case "failed":
+          return "bg-red-500";
+        case "pending":
+        default:
+          return "bg-gray-400";
+      }
+    };
+
+    const getSyncStatusTitle = () => {
+      switch (entry.sync_status) {
+        case "synced":
+          return t("settings.history.syncStatus.synced", "Synced");
+        case "failed":
+          return t("settings.history.syncStatus.failed", "Sync failed");
+        case "pending":
+        default:
+          return t("settings.history.syncStatus.pending", "Pending sync");
+      }
+    };
+
+    const getAiStatusColor = () => {
+      switch (entry.qa_status) {
+        case "error":
+          return "bg-red-500";
+        case "draft_ready":
+        case "needs_answer":
+        case "ready_for_final":
+          return "bg-green-500";
+        case "captured":
+          return "bg-yellow-400";
+        default:
+          return "bg-gray-400";
+      }
+    };
+
+    const getAiStatusTitle = () => {
+      switch (entry.qa_status) {
+        case "error":
+          return entry.qa_last_error
+            ? t("settings.history.aiStatus.errorDetail", {
+                error: entry.qa_last_error,
+              })
+            : t("settings.history.aiStatus.error");
+        case "draft_ready":
+        case "needs_answer":
+        case "ready_for_final":
+          return t("settings.history.aiStatus.ready");
+        case "captured":
+          return t("settings.history.aiStatus.thinking");
+        default:
+          return t("settings.history.aiStatus.idle");
+      }
+    };
+
+    const showAiError = entry.qa_status === "error" && entry.qa_last_error;
+
+    const qaBlockPattern = /---\s*Q:\s*([\s\S]*?)\s*A:\s*([\s\S]*?)\s*---/g;
+    const qaPairs = useMemo(() => {
+      const pairs: Array<{ question: string; answer: string | null }> = [];
+      const regex = new RegExp(qaBlockPattern);
+      let match = regex.exec(entry.transcription_text);
+      while (match) {
+        pairs.push({
+          question: match[1].trim(),
+          answer: match[2].trim(),
+        });
+        match = regex.exec(entry.transcription_text);
+      }
+      return pairs;
+    }, [entry.transcription_text]);
+
+    const transcriptText = useMemo(() => {
+      if (qaPairs.length === 0) {
+        return entry.transcription_text.trim();
+      }
+      return entry.transcription_text
+        .replace(new RegExp(qaBlockPattern), "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }, [entry.transcription_text, qaPairs.length]);
+
+    const qaItems = useMemo(() => {
+      if (threadDetail?.pending_questions.length) {
+        const answerMap = new Map(
+          qaPairs.map((item) => [item.question, item.answer]),
+        );
+        return threadDetail.pending_questions.map((pending) => ({
+          question: pending.question,
+          answer: answerMap.get(pending.question) ?? null,
+          status: pending.status,
+        }));
+      }
+
+      const items = qaPairs.map((item) => ({
+        question: item.question,
+        answer: item.answer,
+        status: "answered",
+      }));
+      if (entry.qa_current_question) {
+        const exists = items.some(
+          (item) => item.question === entry.qa_current_question,
+        );
+        if (!exists) {
+          items.push({
+            question: entry.qa_current_question,
+            answer: null,
+            status: "unanswered",
+          });
+        }
+      }
+      return items;
+    }, [qaPairs, entry.qa_current_question, threadDetail?.pending_questions]);
+
+    const draftNarrativeText = (entry.draft_narrative ?? "").trim();
+    const hasDraftNarrative = draftNarrativeText.length > 0;
+    const narrativeDisplayText = isNarrativeGenerating
+      ? emptyNarrativeLabel
+      : hasDraftNarrative
+        ? draftNarrativeText
+        : emptyNarrativeLabel;
+
+    const handleCopyNarrative = () => {
+      if (!hasDraftNarrative) {
+        return;
+      }
+      onCopyContent(draftNarrativeText);
+    };
+
+    const handleCopyFullReport = () => {
+      if (!hasDraftNarrative) {
+        return;
+      }
+      const sections: string[] = [];
+      if (transcriptText.length > 0) {
+        sections.push(`TRANSCRIPT\n${transcriptText}`);
+      }
+      if (qaItems.length > 0) {
+        const qaText = qaItems
+          .map((item) => {
+            const answer =
+              item.answer && item.answer.length > 0
+                ? item.answer
+                : notAnsweredLabel;
+            return `Q: ${item.question}\nA: ${answer}`;
+          })
+          .join("\n\n");
+        sections.push(`FOLLOW-UP Q&A\n${qaText}`);
+      }
+      sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
+
+      onCopyContent(sections.join("\n\n"));
+    };
+
+    const handleRegenerateQuestions = async () => {
+      if (!entry.qa_thread_id || isRegeneratingQuestions) {
+        return;
+      }
+
+      setIsRegeneratingQuestions(true);
+      setRegenerateError(null);
+      try {
+        await invoke("regenerate_qa_questions", {
+          threadId: entry.qa_thread_id,
+        });
+      } catch (error) {
+        console.error("Failed to regenerate questions:", error);
+        setRegenerateError(
+          t(
+            "settings.history.moreQuestionsError",
+            "Failed to generate more questions.",
+          ),
+        );
+      } finally {
+        setIsRegeneratingQuestions(false);
+      }
+    };
+
+    const handleRegenerateNarrative = async () => {
+      if (!entry.qa_thread_id || isRegeneratingNarrative) {
+        return;
+      }
+
+      setIsRegeneratingNarrative(true);
+      setRegenerateNarrativeError(null);
+      try {
+        await invoke("regenerate_qa_narrative", {
+          threadId: entry.qa_thread_id,
+        });
+      } catch (error) {
+        console.error("Failed to regenerate narrative:", error);
+        setRegenerateNarrativeError(
+          t(
+            "settings.history.regenerateNarrativeError",
+            "Failed to regenerate narrative.",
+          ),
+        );
+      } finally {
+        setIsRegeneratingNarrative(false);
+      }
+    };
+
+    const handleToggleExpanded = useCallback(() => {
+      if (isExpanded) {
+        onCollapse();
+        return;
+      }
+      onSelect();
+    }, [isExpanded, onCollapse, onSelect]);
+
+    const handleCollapsedActivate = useCallback(() => {
+      if (!isExpanded) {
+        onSelect();
+      }
+    }, [isExpanded, onSelect]);
+
+    const handleCollapsedKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (isExpanded) {
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      },
+      [isExpanded, onSelect],
+    );
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        copyNarrative: handleCopyNarrative,
+        copyFullReport: handleCopyFullReport,
+        regenerateNarrative: () => void handleRegenerateNarrative(),
+        regenerateQuestions: () => void handleRegenerateQuestions(),
+        deleteEntry: () => {
+          const nextArmed = !isDeleteArmed;
+          void handleDeleteEntry();
+          return nextArmed;
+        },
+        getDeleteArmed: () => isDeleteArmed,
+      }),
+      [
+        handleCopyNarrative,
+        handleCopyFullReport,
+        handleRegenerateNarrative,
+        handleRegenerateQuestions,
+        handleDeleteEntry,
+        isDeleteArmed,
+      ],
+    );
+
+    useEffect(() => {
+      return () => {
+        if (deleteArmTimer.current) {
+          window.clearTimeout(deleteArmTimer.current);
+        }
+      };
+    }, []);
+
+    return (
+      <div
+        className={`group relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 ${
+          needsAttention ? "border-logo-primary/30" : "border-mid-gray/20"
+        } ${
+          isExpanded
+            ? "border-mid-gray/40 shadow-[0_8px_22px_-18px_rgba(15,15,15,0.6)] ring-1 ring-mid-gray/20"
+            : "cursor-pointer hover:bg-mid-gray/5 hover:border-mid-gray/40"
+        }`}
+        onClick={isExpanded ? undefined : handleCollapsedActivate}
+        onKeyDown={isExpanded ? undefined : handleCollapsedKeyDown}
+        role={isExpanded ? undefined : "button"}
+        tabIndex={isExpanded ? undefined : 0}
+      >
+        {needsAttention ? (
+          <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-logo-primary/40" />
+        ) : null}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            handleToggleExpanded();
+          }}
+          aria-expanded={isExpanded}
+          className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
+            isExpanded ? "hover:bg-mid-gray/5" : ""
+          }`}
+        >
+          <div className="flex flex-col items-start gap-1">
+            {!isExpanded ? (
+              <>
+                <div className="flex items-center gap-2">
+                  {showStatusIndicators ? (
+                    <>
+                      <div
+                        className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
+                        title={getSyncStatusTitle()}
+                      />
+                      <div
+                        className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
+                        title={getAiStatusTitle()}
+                      />
+                    </>
+                  ) : null}
+                  <p className="text-base font-semibold text-text/90">
+                    {formattedDate}
+                  </p>
+                  <span
+                    className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${
+                      needsAttention ? "text-text/80" : "text-mid-gray/70"
+                    }`}
+                  >
+                    {entryStateLabel}
+                  </span>
+                </div>
+                {attentionSublabel ? (
+                  <span className="text-xs text-text/60">
+                    {attentionSublabel}
+                  </span>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          <div className="ml-auto flex items-center text-xs font-medium text-text/60 self-start">
+            {isExpanded ? (
+              <ChevronUp width={14} height={14} className="opacity-100" />
             ) : (
-              <Copy width={16} height={16} />
+              <ChevronRight
+                width={14}
+                height={14}
+                className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+              />
             )}
-          </button>
-          <button
-            onClick={handleDeleteEntry}
-            className={`transition-colors cursor-pointer ${
-              isDeleteArmed
-                ? "text-red-400 hover:text-red-300"
-                : "text-text/50 hover:text-text/70"
-            }`}
-            title={t("settings.history.delete")}
-          >
-            <Trash2 width={16} height={16} />
-          </button>
-        </div>
+          </div>
+        </button>
+        {isExpanded ? (
+          <div className="space-y-5">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                  {t("settings.history.draftNarrativeLabel")}
+                </div>
+                {isNarrativeGenerating ? (
+                  <span className="text-xs text-text/50">
+                    {t(
+                      "settings.history.regenerateNarrativeLoading",
+                      "Regenerating...",
+                    )}
+                  </span>
+                ) : null}
+              </div>
+              {regenerateNarrativeError ? (
+                <div className="text-xs text-red-300">
+                  {regenerateNarrativeError}
+                </div>
+              ) : null}
+              <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+                {narrativeDisplayText}
+              </p>
+            </section>
+
+            {qaItems.length > 0 || canRegenerateQuestions ? (
+              <section className="space-y-2.5 border-t border-mid-gray/20 pt-4 text-text/85">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
+                    {t("settings.history.followUpLabel")}
+                  </div>
+                </div>
+                {regenerateError ? (
+                  <div className="text-xs text-red-300">{regenerateError}</div>
+                ) : null}
+                {qaItems.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {qaItems.map((item, index) => (
+                      <div
+                        key={`${item.question}-${index}`}
+                        className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
+                      >
+                        {item.status ? (
+                          <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
+                            {item.status === "answered"
+                              ? t("settings.history.answeredLabel", "Answered")
+                              : t("settings.history.pendingLabel", "Pending")}
+                          </div>
+                        ) : null}
+                        <div className="text-sm text-text/90">
+                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                            {t("settings.history.questionPrefix")}
+                          </span>{" "}
+                          {item.question}
+                        </div>
+                        <div className="text-sm text-text/80">
+                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                            {t("settings.history.answerPrefix")}
+                          </span>{" "}
+                          {item.answer && item.answer.length > 0 ? (
+                            item.answer
+                          ) : (
+                            <span className="text-text/50">
+                              {notAnsweredLabel}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {showAiError ? (
+                  <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                    {entry.qa_last_error}
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
+                {t("settings.history.transcriptLabel")}
+              </div>
+              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+                {transcriptText.length > 0 ? transcriptText : "--"}
+              </p>
+            </section>
+
+            <div className="border-t border-mid-gray/20 pt-3">
+              <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+            </div>
+          </div>
+        ) : (
+          <div>
+            <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap cursor-pointer">
+              {transcriptText.length > 0 ? transcriptText : "--"}
+            </p>
+          </div>
+        )}
       </div>
-      <p className="italic text-text/90 text-sm pb-2 select-text cursor-text">
-        {entry.transcription_text}
-      </p>
-      <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
-    </div>
-  );
-};
+    );
+  },
+);
+
+HistoryEntryComponent.displayName = "HistoryEntryComponent";

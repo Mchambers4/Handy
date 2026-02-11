@@ -8,6 +8,8 @@ mod commands;
 mod helpers;
 mod input;
 mod llm_client;
+mod llm_inference;
+mod local_llm;
 mod managers;
 mod overlay;
 mod settings;
@@ -16,13 +18,17 @@ mod signal_handle;
 mod tray;
 mod tray_i18n;
 mod utils;
+#[cfg(debug_assertions)]
 use specta_typescript::{BigIntExportBehavior, Typescript};
 use tauri_specta::{collect_commands, Builder};
 
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
+use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::notes::NotesManager;
+use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
@@ -121,18 +127,69 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let model_manager =
         Arc::new(ModelManager::new(app_handle).expect("Failed to initialize model manager"));
+    let llm_model_manager = Arc::new(
+        LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"),
+    );
     let transcription_manager = Arc::new(
         TranscriptionManager::new(app_handle, model_manager.clone())
             .expect("Failed to initialize transcription manager"),
     );
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+    let notes_manager =
+        Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
+    let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let qa_answer_state = QaAnswerState::new();
+    let active_thread_state = ActiveThreadState::new();
 
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
+    app_handle.manage(llm_model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(notes_manager.clone());
+    app_handle.manage(qa_manager.clone());
+    app_handle.manage(qa_answer_state);
+    app_handle.manage(active_thread_state);
+
+    // Schedule periodic sync for history entries and notes
+    {
+        let history_manager_clone = history_manager.clone();
+        let notes_manager_clone = notes_manager.clone();
+        let app_handle_clone = app_handle.clone();
+
+        // Trigger initial sync on startup
+        tauri::async_runtime::spawn(async move {
+            // Wait a bit for app to fully initialize
+            tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+
+            if let Err(e) = history_manager_clone.trigger_sync().await {
+                log::error!("Initial history sync failed: {}", e);
+            }
+            if let Err(e) = notes_manager_clone.trigger_sync().await {
+                log::error!("Initial notes sync failed: {}", e);
+            }
+
+            // Set up periodic sync every 5 minutes
+            let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(300));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+            loop {
+                interval.tick().await;
+
+                // Check if sync is enabled before triggering
+                if crate::settings::get_sync_enabled(&app_handle_clone) {
+                    if let Err(e) = history_manager_clone.trigger_sync().await {
+                        log::error!("Periodic history sync failed: {}", e);
+                    }
+                    if let Err(e) = notes_manager_clone.trigger_sync().await {
+                        log::error!("Periodic notes sync failed: {}", e);
+                    }
+                }
+            }
+        });
+    }
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -264,6 +321,10 @@ pub fn run() {
         shortcut::change_append_trailing_space_setting,
         shortcut::change_app_language_setting,
         shortcut::change_update_checks_setting,
+        shortcut::change_local_llm_hello_model_path_setting,
+        shortcut::change_local_llm_hello_max_tokens_setting,
+        shortcut::change_local_llm_hello_temperature_setting,
+        shortcut::change_local_llm_hello_top_p_setting,
         shortcut::change_keyboard_implementation_setting,
         shortcut::get_keyboard_implementation,
         shortcut::handy_keys::start_handy_keys_recording,
@@ -281,6 +342,7 @@ pub fn run() {
         commands::check_apple_intelligence_available,
         commands::initialize_enigo,
         commands::initialize_shortcuts,
+        commands::local_llm::run_local_llm_hello,
         commands::models::get_available_models,
         commands::models::get_model_info,
         commands::models::download_model,
@@ -293,6 +355,11 @@ pub fn run() {
         commands::models::has_any_models_available,
         commands::models::has_any_models_or_downloads,
         commands::models::get_recommended_first_model,
+        commands::llm_models::get_available_llm_models,
+        commands::llm_models::get_current_llm_model,
+        commands::llm_models::set_active_llm_model,
+        commands::llm_models::download_llm_model,
+        commands::llm_models::delete_llm_model,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,
         commands::audio::get_available_microphones,
@@ -315,18 +382,39 @@ pub fn run() {
         commands::history::delete_history_entry,
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
+        commands::history::trigger_sync_now,
+        commands::qa::list_qa_threads,
+        commands::qa::get_qa_thread,
+        commands::qa::start_qa_answer_recording,
+        commands::qa::arm_qa_answer_thread,
+        commands::qa::clear_qa_answer_thread,
+        commands::qa::set_active_thread,
+        commands::qa::clear_active_thread,
+        commands::qa::regenerate_qa_questions,
+        commands::qa::regenerate_qa_narrative,
+        commands::qa::rerun_qa_thread,
+        commands::notes::list_notes,
+        commands::notes::create_note,
+        commands::notes::get_note,
+        commands::notes::update_note,
+        commands::notes::delete_note,
+        commands::notes::retry_note_sync,
         helpers::clamshell::is_laptop,
     ]);
 
-    #[cfg(debug_assertions)] // <- Only export on non-release builds
-    specta_builder
-        .export(
-            Typescript::default().bigint(BigIntExportBehavior::Number),
-            "../src/bindings.ts",
-        )
-        .expect("Failed to export typescript bindings");
+    #[cfg(debug_assertions)]
+    {
+        if std::env::var("HANDY_EXPORT_BINDINGS").is_ok() {
+            if let Err(err) = specta_builder.export(
+                Typescript::default().bigint(BigIntExportBehavior::Number),
+                "../src/bindings.ts",
+            ) {
+                log::warn!("Skipping TypeScript bindings export: {err}");
+            }
+        }
+    }
 
-    let mut builder = tauri::Builder::default().plugin(
+    let builder = tauri::Builder::default().plugin(
         LogBuilder::new()
             .level(log::LevelFilter::Trace) // Set to most verbose level globally
             .max_file_size(500_000)
@@ -351,9 +439,7 @@ pub fn run() {
     );
 
     #[cfg(target_os = "macos")]
-    {
-        builder = builder.plugin(tauri_nspanel::init());
-    }
+    let builder = builder.plugin(tauri_nspanel::init());
 
     builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {

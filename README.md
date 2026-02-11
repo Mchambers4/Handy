@@ -61,12 +61,24 @@ Handy is built as a Tauri application combining:
   - `rdev`: Global keyboard shortcuts and system events
   - `rubato`: Audio resampling
 
+  ### Local Notes (Mocked Suggestions)
+
+  Handy includes a local-only notes surface with inline ghost text suggestions.
+  - Notes are stored in a dedicated SQLite database at the app data directory (`notes.db`).
+  - Suggestions are produced by a deterministic mock provider in [src/lib/suggestions/mockSuggestionProvider.ts](src/lib/suggestions/mockSuggestionProvider.ts).
+
+  To replace the mock provider later, inject a new provider into the editor (see [src/components/notes/NotesEditor.tsx](src/components/notes/NotesEditor.tsx)) or swap the default provider in that file. The provider API is intentionally simple: it receives the full text and cursor offset, and returns an inline suggestion string.
+
 ### Debug Mode
 
 Handy includes an advanced debug mode for development and troubleshooting. Access it by pressing:
 
 - **macOS**: `Cmd+Shift+D`
 - **Windows/Linux**: `Ctrl+Shift+D`
+
+For the embedded local LLM hello-world action, see [docs/local-llm-hello-world.md](docs/local-llm-hello-world.md).
+
+For the Local LLM Q&A Inbox smoke test, see [specs/008-local-llm-qa-inbox/quickstart.md](specs/008-local-llm-qa-inbox/quickstart.md).
 
 ## Known Issues & Current Limitations
 

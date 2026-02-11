@@ -33,6 +33,26 @@
   /* Apply colors */
   color: var(--color-text);
   background-color: var(--color-background);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.35) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.5);
 }
 
 .container {
@@ -51,6 +71,15 @@
     --color-background: #2c2b29;
     --color-logo-primary: #4b8cff;
     --color-logo-stroke: #d9e6ff;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.35);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.5);
   }
 }
 
@@ -68,4 +97,44 @@
   fill: var(--color-logo-stroke);
   stroke: var(--color-logo-stroke);
   stroke-width: 1;
+}
+
+.recordings-hero {
+  background: linear-gradient(
+    135deg,
+    rgba(114, 166, 255, 0.18),
+    rgba(251, 251, 251, 0.85)
+  );
+}
+
+.recordings-queue-group {
+  padding-top: 0.25rem;
+}
+
+.recordings-queue-header {
+  letter-spacing: 0.2em;
+}
+
+.recordings-transcript-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.recordings-transcript {
+  max-width: 44rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+  word-break: break-word;
+}
+
+@media (prefers-color-scheme: dark) {
+  .recordings-hero {
+    background: linear-gradient(
+      135deg,
+      rgba(75, 140, 255, 0.2),
+      rgba(44, 43, 41, 0.9)
+    );
+  }
 }

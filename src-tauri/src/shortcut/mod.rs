@@ -21,10 +21,11 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::settings::{
     self, get_settings, ClipboardHandling, KeyboardImplementation, LLMPrompt, OverlayPosition,
-    PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_DEFAULT_MODEL_ID,
-    APPLE_INTELLIGENCE_PROVIDER_ID,
+    PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_PROVIDER_ID,
 };
 use crate::tray;
+
+pub use handler::handle_shortcut_event;
 
 // Note: Commands are accessed via shortcut::handy_keys:: in lib.rs
 
@@ -616,6 +617,87 @@ pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(),
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_local_llm_hello_model_path_setting(
+    app: AppHandle,
+    model_path: Option<String>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_model_path = model_path.clone();
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_model_path",
+            "value": model_path
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_max_tokens_setting(
+    app: AppHandle,
+    max_tokens: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_max_tokens = max_tokens;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_max_tokens",
+            "value": max_tokens
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_temperature_setting(
+    app: AppHandle,
+    temperature: f32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_temperature = temperature;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_temperature",
+            "value": temperature
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_top_p_setting(app: AppHandle, top_p: f32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_top_p = top_p;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_top_p",
+            "value": top_p
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.custom_words = words;
@@ -782,21 +864,10 @@ pub fn add_post_process_prompt(
     name: String,
     prompt: String,
 ) -> Result<LLMPrompt, String> {
-    let mut settings = settings::get_settings(&app);
-
-    // Generate unique ID using timestamp and random component
-    let id = format!("prompt_{}", chrono::Utc::now().timestamp_millis());
-
-    let new_prompt = LLMPrompt {
-        id: id.clone(),
-        name,
-        prompt,
-    };
-
-    settings.post_process_prompts.push(new_prompt.clone());
-    settings::write_settings(&app, settings);
-
-    Ok(new_prompt)
+    let _ = app;
+    let _ = name;
+    let _ = prompt;
+    Err("Post-processing prompt creation is disabled".to_string())
 }
 
 #[tauri::command]
@@ -807,15 +878,26 @@ pub fn update_post_process_prompt(
     name: String,
     prompt: String,
 ) -> Result<(), String> {
+    settings::validate_qa_prompt(&prompt)?;
+
     let mut settings = settings::get_settings(&app);
+    let allowed_names = ["Cleanup", "Q&A", "Report"];
 
     if let Some(existing_prompt) = settings
         .post_process_prompts
         .iter_mut()
         .find(|p| p.id == id)
     {
-        existing_prompt.name = name;
-        existing_prompt.prompt = prompt;
+        if !allowed_names
+            .iter()
+            .any(|allowed| allowed.eq_ignore_ascii_case(&existing_prompt.name))
+            && !["cleanup", "qa", "report"].contains(&existing_prompt.id.as_str())
+        {
+            return Err("Only Cleanup, Q&A, and Report prompts can be updated".to_string());
+        }
+
+        let _ = name;
+        existing_prompt.prompt = prompt.trim().to_string();
         settings::write_settings(&app, settings);
         Ok(())
     } else {
@@ -826,29 +908,9 @@ pub fn update_post_process_prompt(
 #[tauri::command]
 #[specta::specta]
 pub fn delete_post_process_prompt(app: AppHandle, id: String) -> Result<(), String> {
-    let mut settings = settings::get_settings(&app);
-
-    // Don't allow deleting the last prompt
-    if settings.post_process_prompts.len() <= 1 {
-        return Err("Cannot delete the last prompt".to_string());
-    }
-
-    // Find and remove the prompt
-    let original_len = settings.post_process_prompts.len();
-    settings.post_process_prompts.retain(|p| p.id != id);
-
-    if settings.post_process_prompts.len() == original_len {
-        return Err(format!("Prompt with id '{}' not found", id));
-    }
-
-    // If the deleted prompt was selected, select the first one or None
-    if settings.post_process_selected_prompt_id.as_ref() == Some(&id) {
-        settings.post_process_selected_prompt_id =
-            settings.post_process_prompts.first().map(|p| p.id.clone());
-    }
-
-    settings::write_settings(&app, settings);
-    Ok(())
+    let _ = app;
+    let _ = id;
+    Err("Post-processing prompt deletion is disabled".to_string())
 }
 
 #[tauri::command]

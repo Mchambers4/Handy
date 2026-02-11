@@ -2,9 +2,200 @@ fn main() {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     build_apple_intelligence_bridge();
 
+    build_llama_cpp();
     generate_tray_translations();
 
     tauri_build::build()
+}
+
+fn build_llama_cpp() {
+    use std::path::Path;
+
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| Path::new(".").to_path_buf());
+    let shim_path = manifest_dir
+        .join("src")
+        .join("local_llm")
+        .join("llama_shim.cpp");
+
+    let llama_dir = Path::new("../third_party/llama.cpp");
+    if !llama_dir.exists() {
+        println!(
+            "cargo:warning=llama.cpp not found at {} (skipping build)",
+            llama_dir.display()
+        );
+        return;
+    }
+
+    println!("cargo:rerun-if-changed={}", shim_path.display());
+
+    println!(
+        "cargo:rerun-if-changed={}",
+        llama_dir.join("CMakeLists.txt").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        llama_dir.join("ggml").join("CMakeLists.txt").display()
+    );
+
+    let mut config = cmake::Config::new(llama_dir);
+    config
+        .define("BUILD_SHARED_LIBS", "ON")
+        .define("LLAMA_BUILD_TESTS", "OFF")
+        .define("LLAMA_BUILD_EXAMPLES", "OFF")
+        .define("LLAMA_BUILD_SERVER", "ON")
+        .define("LLAMA_BUILD_BENCHMARK", "OFF")
+        .define("GGML_OPENMP", "OFF");
+
+    if cfg!(target_os = "windows") {
+        config.define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreadedDLL");
+    }
+
+    let dst = config.build();
+    println!(
+        "cargo:rustc-link-search=native={}",
+        dst.join("lib").display()
+    );
+    println!("cargo:rustc-link-lib=dylib=llama");
+    println!("cargo:rustc-link-lib=dylib=ggml");
+    println!("cargo:rustc-link-lib=dylib=ggml-base");
+
+    if cfg!(target_os = "windows") {
+        let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| Path::new(".").to_path_buf());
+        let target_dir = manifest_dir.join("target");
+        let profile = std::env::var("PROFILE").unwrap_or_else(|_| "debug".to_string());
+        let output_dir = target_dir.join(&profile);
+
+        let candidate_dirs = [dst.join("bin"), dst.join("lib")];
+        for dll_name in ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"] {
+            for dir in &candidate_dirs {
+                let candidate = dir.join(dll_name);
+                if candidate.exists() {
+                    let _ = std::fs::copy(&candidate, output_dir.join(dll_name));
+                    break;
+                }
+            }
+        }
+    }
+
+    copy_llama_server_binary(&dst, &manifest_dir);
+
+    cc::Build::new()
+        .cpp(true)
+        .file(&shim_path)
+        .include(llama_dir.join("include"))
+        .include(llama_dir.join("ggml").join("include"))
+        .compile("handy_llama_shim");
+}
+
+fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::path::Path) {
+    use std::env;
+    use std::fs;
+    use std::path::PathBuf;
+
+    if env::var("TAURI_ENV").ok().as_deref() == Some("dev")
+        || env::var("PROFILE").ok().as_deref() == Some("debug")
+        || env::var("CARGO_CFG_DEBUG_ASSERTIONS").ok().is_some()
+    {
+        return;
+    }
+
+    let (server_name, output_name) = if cfg!(target_os = "windows") {
+        ("llama-server.exe", "llama-server.exe")
+    } else {
+        ("llama-server", "llama-server")
+    };
+
+    let candidate_dirs: Vec<PathBuf> = vec![
+        build_dir.join("bin"),
+        build_dir.join("Release").join("bin"),
+        build_dir.join("Debug").join("bin"),
+        build_dir.join("RelWithDebInfo").join("bin"),
+        build_dir.join("MinSizeRel").join("bin"),
+    ];
+
+    let mut found = None;
+    for dir in candidate_dirs {
+        let candidate = dir.join(server_name);
+        if candidate.exists() {
+            found = Some(candidate);
+            break;
+        }
+    }
+
+    let Some(server_path) = found else {
+        println!("cargo:warning=llama-server binary not found in build output (skipping copy)");
+        return;
+    };
+
+    let resources_dir = manifest_dir.join("resources").join("llama");
+    if let Err(err) = fs::create_dir_all(&resources_dir) {
+        println!("cargo:warning=Failed to create resources/llama directory: {err}");
+        return;
+    }
+
+    let output_path = resources_dir.join(output_name);
+    let should_copy = match (fs::metadata(&server_path), fs::metadata(&output_path)) {
+        (Ok(src_meta), Ok(dst_meta)) => {
+            let size_changed = src_meta.len() != dst_meta.len();
+            let src_newer = match (src_meta.modified(), dst_meta.modified()) {
+                (Ok(src_time), Ok(dst_time)) => src_time > dst_time,
+                _ => false,
+            };
+            size_changed || src_newer
+        }
+        (Ok(_), Err(_)) => true,
+        _ => false,
+    };
+
+    if should_copy {
+        if let Err(err) = fs::copy(&server_path, &output_path) {
+            println!("cargo:warning=Failed to copy llama-server: {err}");
+        }
+    }
+
+    if cfg!(target_os = "windows") {
+        copy_llama_server_runtime_dlls(&server_path, &resources_dir);
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn copy_llama_server_runtime_dlls(server_path: &std::path::Path, resources_dir: &std::path::Path) {
+    use std::fs;
+
+    let Some(server_dir) = server_path.parent() else {
+        println!("cargo:warning=Failed to resolve llama-server directory");
+        return;
+    };
+
+    let Ok(entries) = fs::read_dir(server_dir) else {
+        println!("cargo:warning=Failed to read llama-server directory for DLLs");
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .map(|ext| ext.eq_ignore_ascii_case("dll"))
+            .unwrap_or(false)
+        {
+            let Some(file_name) = path.file_name() else {
+                continue;
+            };
+            let output_path = resources_dir.join(file_name);
+            if let Err(err) = fs::copy(&path, &output_path) {
+                println!(
+                    "cargo:warning=Failed to copy llama-server dependency {}: {err}",
+                    path.display()
+                );
+            }
+        }
+    }
 }
 
 /// Generate tray menu translations from frontend locale files.
@@ -56,7 +247,7 @@ fn generate_tray_translations() {
     );
 
     // Struct
-    out.push_str("#[derive(Debug, Clone)]\npub struct TrayStrings {\n");
+    out.push_str("#[allow(dead_code)]\n#[derive(Debug, Clone)]\npub struct TrayStrings {\n");
     for (rust_field, _) in &fields {
         out.push_str(&format!("    pub {rust_field}: String,\n"));
     }
@@ -84,11 +275,7 @@ fn generate_tray_translations() {
 
     fs::write(Path::new(&out_dir).join("tray_translations.rs"), out).unwrap();
 
-    println!(
-        "cargo:warning=Generated tray translations: {} languages, {} fields",
-        translations.len(),
-        fields.len()
-    );
+    println!("cargo:rerun-if-changed=src/i18n/locales",);
 }
 
 fn camel_to_snake(s: &str) -> String {

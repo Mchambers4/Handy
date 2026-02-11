@@ -2412,7 +2412,9 @@ name = "handy"
 version = "0.7.1"
 dependencies = [
  "anyhow",
+ "cc",
  "chrono",
+ "cmake",
  "cpal",
  "enigo",
  "env_filter",
@@ -2459,6 +2461,7 @@ dependencies = [
  "tauri-specta",
  "tokio",
  "transcribe-rs",
+ "uuid",
  "vad-rs",
  "windows 0.61.3",
 ]
@@ -6778,6 +6781,7 @@ dependencies = [
  "libc",
  "mio 1.1.0",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

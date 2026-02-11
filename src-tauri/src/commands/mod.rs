@@ -1,6 +1,10 @@
 pub mod audio;
 pub mod history;
+pub mod llm_models;
+pub mod local_llm;
 pub mod models;
+pub mod notes;
+pub mod qa;
 pub mod transcription;
 
 use crate::settings::{get_settings, write_settings, AppSettings, LogLevel};

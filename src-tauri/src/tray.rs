@@ -192,6 +192,15 @@ mod tests {
             transcription_text: transcription.to_string(),
             post_processed_text: post_processed.map(|text| text.to_string()),
             post_process_prompt: None,
+            draft_narrative: None,
+            qa_thread_id: None,
+            qa_status: None,
+            qa_current_question: None,
+            qa_last_error: None,
+            sync_status: "pending".to_string(),
+            sync_attempts: 0,
+            last_sync_at: None,
+            last_sync_error: None,
         }
     }
 

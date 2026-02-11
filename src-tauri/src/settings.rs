@@ -8,6 +8,8 @@ use tauri_plugin_store::StoreExt;
 
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
+pub const INTERNAL_POST_PROCESS_PROVIDER_ID: &str = "internal";
+pub const QA_PROMPT_MAX_LENGTH: usize = 8000;
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "lowercase")]
@@ -278,6 +280,16 @@ pub struct AppSettings {
     #[serde(default = "default_log_level")]
     pub log_level: LogLevel,
     #[serde(default)]
+    pub local_llm_hello_model_path: Option<String>,
+    #[serde(default)]
+    pub selected_llm_model_id: Option<String>,
+    #[serde(default = "default_local_llm_hello_max_tokens")]
+    pub local_llm_hello_max_tokens: u32,
+    #[serde(default = "default_local_llm_hello_temperature")]
+    pub local_llm_hello_temperature: f32,
+    #[serde(default = "default_local_llm_hello_top_p")]
+    pub local_llm_hello_top_p: f32,
+    #[serde(default)]
     pub custom_words: Vec<String>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
@@ -317,6 +329,12 @@ pub struct AppSettings {
     pub keyboard_implementation: KeyboardImplementation,
     #[serde(default = "default_paste_delay_ms")]
     pub paste_delay_ms: u64,
+    #[serde(default = "default_sync_enabled")]
+    pub sync_enabled: bool,
+    #[serde(default)]
+    pub sync_endpoint: Option<String>,
+    #[serde(default = "default_use_mocked_sync")]
+    pub use_mocked_sync: bool,
 }
 
 fn default_model() -> String {
@@ -362,12 +380,32 @@ fn default_log_level() -> LogLevel {
     LogLevel::Debug
 }
 
+fn default_local_llm_hello_max_tokens() -> u32 {
+    64
+}
+
+fn default_local_llm_hello_temperature() -> f32 {
+    0.2
+}
+
+fn default_local_llm_hello_top_p() -> f32 {
+    0.9
+}
+
 fn default_word_correction_threshold() -> f64 {
     0.18
 }
 
 fn default_paste_delay_ms() -> u64 {
     60
+}
+
+fn default_sync_enabled() -> bool {
+    true
+}
+
+fn default_use_mocked_sync() -> bool {
+    true
 }
 
 fn default_history_limit() -> usize {
@@ -397,11 +435,18 @@ fn default_app_language() -> String {
 }
 
 fn default_post_process_provider_id() -> String {
-    "openai".to_string()
+    INTERNAL_POST_PROCESS_PROVIDER_ID.to_string()
 }
 
 fn default_post_process_providers() -> Vec<PostProcessProvider> {
     let mut providers = vec![
+        PostProcessProvider {
+            id: INTERNAL_POST_PROCESS_PROVIDER_ID.to_string(),
+            label: "Internal".to_string(),
+            base_url: "".to_string(),
+            allow_base_url_edit: false,
+            models_endpoint: None,
+        },
         PostProcessProvider {
             id: "openai".to_string(),
             label: "OpenAI".to_string(),
@@ -493,11 +538,106 @@ fn default_post_process_models() -> HashMap<String, String> {
 }
 
 fn default_post_process_prompts() -> Vec<LLMPrompt> {
-    vec![LLMPrompt {
-        id: "default_improve_transcriptions".to_string(),
-        name: "Improve Transcriptions".to_string(),
-        prompt: "Clean this transcript:\n1. Fix spelling, capitalization, and punctuation errors\n2. Convert number words to digits (twenty-five → 25, ten percent → 10%, five dollars → $5)\n3. Replace spoken punctuation with symbols (period → ., comma → ,, question mark → ?)\n4. Remove filler words (um, uh, like as filler)\n5. Keep the language in the original version (if it was french, keep it in french for example)\n\nPreserve exact meaning and word order. Do not paraphrase or reorder content.\n\nReturn only the cleaned transcript.\n\nTranscript:\n${output}".to_string(),
-    }]
+    vec![
+        LLMPrompt {
+            id: "cleanup".to_string(),
+            name: "Cleanup".to_string(),
+            prompt: "Clean this transcript:\n1. Fix spelling, capitalization, and punctuation errors\n2. Convert number words to digits (twenty-five -> 25, ten percent -> 10%, five dollars -> $5)\n3. Replace spoken punctuation with symbols (period -> ., comma -> ,, question mark -> ?)\n4. Remove filler words (um, uh, like as filler)\n5. Keep the language in the original version (if it was French, keep it in French for example)\n\nPreserve exact meaning and word order. Do not paraphrase or reorder content.\n\nReturn only the cleaned transcript.\n\nTranscript:\n${output}"
+                .to_string(),
+        },
+        LLMPrompt {
+            id: "qa".to_string(),
+            name: "Q&A".to_string(),
+            prompt: default_qa_question_prompt(),
+        },
+        LLMPrompt {
+            id: "report".to_string(),
+            name: "Report".to_string(),
+            prompt: default_qa_report_prompt(),
+        },
+    ]
+}
+
+fn ensure_post_process_prompt_defaults(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+    for prompt in default_post_process_prompts() {
+        if settings
+            .post_process_prompts
+            .iter()
+            .all(|existing| existing.id != prompt.id)
+        {
+            settings.post_process_prompts.push(prompt);
+            changed = true;
+        }
+    }
+    changed
+}
+
+pub fn resolve_post_process_prompt(
+    settings: &AppSettings,
+    id: &str,
+    name: &str,
+) -> Result<String, String> {
+    settings
+        .post_process_prompts
+        .iter()
+        .find(|prompt| prompt.id == id || prompt.name.eq_ignore_ascii_case(name))
+        .map(|prompt| prompt.prompt.clone())
+        .ok_or_else(|| format!("Prompt '{}' was not found", name))
+}
+
+fn default_qa_question_prompt() -> String {
+        r#"You are generating a batch of follow-up questions for a police notes Q&A workflow.
+
+Transcript:
+{{transcript}}
+
+Q&A:
+{{qa_block}}
+
+Return ONLY one JSON object. No commentary and no extra keys.
+Schema:
+{
+    "questions": [
+        { "field": "location|datetime|reason|people|actions|outcome", "question": "..." }
+    ]
+}
+
+Rules:
+- questions length must be 0 to 3.
+- field must be one of: location, datetime, reason, people, actions, outcome.
+- question must be one sentence and answerable.
+- Do NOT include the current date/time unless explicitly present in Transcript or Q&A.
+
+Example:
+{"questions":[{"field":"location","question":"What is the exact address or intersection?"}]}"#
+        .to_string()
+}
+
+fn default_qa_report_prompt() -> String {
+    r#"You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.
+
+Transcript:
+{{transcript}}
+
+Q&A:
+{{qa_block}}
+
+Rules:
+- Use ONLY facts explicitly stated in the Transcript and Q&A. Do NOT invent or guess.
+- If a detail is missing (date/time/location/names/actions), omit it.
+- Keep it professional and factual. No opinions, no drama, no extra commentary.
+- Prefer simple past tense. Avoid adjectives like "clearly", "obviously", "suspicious" unless the officer explicitly used them.
+- If you refer to the officer, use "I" (first person) to match dictated notes.
+- Do not include headings, bullet points, labels, or quotes.
+
+Paragraph guidance:
+- 3–6 sentences max.
+- Include, if present: dispatch/reason for contact, location, time, who was contacted, what was observed, actions taken, and outcome.
+- If there was no enforcement action, state the disposition plainly (e.g., "The subject left without issue.").
+
+Return exactly ONE paragraph and nothing else."#
+        .to_string()
 }
 
 fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
@@ -537,6 +677,20 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
     }
 
     changed
+}
+
+pub fn validate_qa_prompt(prompt: &str) -> Result<(), String> {
+    let trimmed = prompt.trim();
+    if trimmed.is_empty() {
+        return Err("Prompt must be non-empty".to_string());
+    }
+    if trimmed.chars().count() > QA_PROMPT_MAX_LENGTH {
+        return Err(format!(
+            "Prompt exceeds {} characters",
+            QA_PROMPT_MAX_LENGTH
+        ));
+    }
+    Ok(())
 }
 
 pub const SETTINGS_STORE_PATH: &str = "settings_store.json";
@@ -590,8 +744,13 @@ pub fn get_default_settings() -> AppSettings {
         translate_to_english: false,
         selected_language: "auto".to_string(),
         overlay_position: default_overlay_position(),
-        debug_mode: false,
+        debug_mode: true,
         log_level: default_log_level(),
+        local_llm_hello_model_path: None,
+        selected_llm_model_id: None,
+        local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
+        local_llm_hello_temperature: default_local_llm_hello_temperature(),
+        local_llm_hello_top_p: default_local_llm_hello_top_p(),
         custom_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::Never,
         word_correction_threshold: default_word_correction_threshold(),
@@ -612,6 +771,9 @@ pub fn get_default_settings() -> AppSettings {
         experimental_enabled: false,
         keyboard_implementation: KeyboardImplementation::default(),
         paste_delay_ms: default_paste_delay_ms(),
+        sync_enabled: default_sync_enabled(),
+        sync_endpoint: None,
+        use_mocked_sync: default_use_mocked_sync(),
     }
 }
 
@@ -686,6 +848,10 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    if ensure_post_process_prompt_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
     settings
 }
 
@@ -707,6 +873,10 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
     };
 
     if ensure_post_process_defaults(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
+    if ensure_post_process_prompt_defaults(&mut settings) {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
@@ -743,4 +913,19 @@ pub fn get_history_limit(app: &AppHandle) -> usize {
 pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeriod {
     let settings = get_settings(app);
     settings.recording_retention_period
+}
+
+pub fn get_sync_enabled(app: &AppHandle) -> bool {
+    let settings = get_settings(app);
+    settings.sync_enabled
+}
+
+pub fn get_sync_endpoint(app: &AppHandle) -> Option<String> {
+    let settings = get_settings(app);
+    settings.sync_endpoint.clone()
+}
+
+pub fn get_use_mocked_sync(app: &AppHandle) -> bool {
+    let settings = get_settings(app);
+    settings.use_mocked_sync
 }
