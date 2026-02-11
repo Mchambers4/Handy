@@ -39,3 +39,4 @@ release/
 *.prof*
 recording_*
 .crush/
+src-tauri/resources/llama/llama-server.exe

@@ -3,6 +3,7 @@ on: [pull_request]
 
 jobs:
   prettier:
+    if: ${{ !contains(join(github.event.pull_request.labels.*.name, ','), 'skip-prettier') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -3,6 +3,7 @@ on: [pull_request]
 
 jobs:
   rust-tests:
+    if: ${{ !contains(join(github.event.pull_request.labels.*.name, ','), 'skip-rust-tests') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
