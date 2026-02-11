@@ -10,6 +10,7 @@ import { commands, type HistoryEntry, type QaThreadDetail } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
+import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
 
@@ -25,14 +26,22 @@ export const HistorySettings: React.FC = () => {
   const [isHeroArmed, setIsHeroArmed] = useState(false);
   const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
-  const [isInterviewMode, setIsInterviewMode] = useState(false);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
   const containerRef = useRef<HTMLDivElement | null>(null);
   const previousActiveRecordingId = useRef<number | null>(null);
-  const { activeRecordingId, lastActivatedAt, setActiveRecording } =
-    useHistoryUiStore();
+  const {
+    activeRecordingId,
+    isInterviewMode,
+    lastActivatedAt,
+    armActiveIncident,
+    disarmActiveIncident,
+    refreshArmTtl,
+    setInterviewMode,
+  } = useHistoryUiStore();
+
+  useAppendArmingSafety();
 
   const selectedEntry = useMemo(() => {
     if (activeRecordingId === null) {
@@ -190,9 +199,9 @@ export const HistorySettings: React.FC = () => {
 
     const exists = historyEntries.some((entry) => entry.id === activeRecordingId);
     if (!exists) {
-      setActiveRecording(null);
+      disarmActiveIncident("unknown");
     }
-  }, [activeRecordingId, historyEntries, setActiveRecording]);
+  }, [activeRecordingId, historyEntries, disarmActiveIncident]);
 
   useEffect(() => {
     if (activeRecordingId === null) {
@@ -346,7 +355,8 @@ export const HistorySettings: React.FC = () => {
     if (!threadId) {
       return;
     }
-    setIsInterviewMode(true);
+    setInterviewMode(true);
+    refreshArmTtl();
     armAnswerThread(threadId);
   };
 
@@ -363,16 +373,17 @@ export const HistorySettings: React.FC = () => {
     if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
       return;
     }
-    setIsInterviewMode(true);
+    setInterviewMode(true);
+    refreshArmTtl();
     armAnswerThread(selectedEntry.qa_thread_id);
   };
 
   const handleExitInterviewMode = useCallback(() => {
-    setIsInterviewMode(false);
+    setInterviewMode(false);
     if (isHeroArmed) {
       handleCancelHeroArm();
     }
-  }, [handleCancelHeroArm, isHeroArmed]);
+  }, [handleCancelHeroArm, isHeroArmed, setInterviewMode]);
 
   useEffect(() => {
     if (previousActiveRecordingId.current === activeRecordingId) {
@@ -380,7 +391,6 @@ export const HistorySettings: React.FC = () => {
     }
 
     previousActiveRecordingId.current = activeRecordingId;
-    setIsInterviewMode(false);
     if (isHeroArmed) {
       handleCancelHeroArm();
     }
@@ -676,8 +686,8 @@ export const HistorySettings: React.FC = () => {
                   : undefined
               }
               isExpanded={true}
-              onSelect={() => setActiveRecording(activeEntry.id)}
-              onCollapse={() => setActiveRecording(null)}
+              onSelect={() => armActiveIncident(activeEntry.id)}
+              onCollapse={() => disarmActiveIncident("unknown")}
               showStatusIndicators={settings?.debug_mode ?? false}
               onCopyContent={copyToClipboard}
               getAudioUrl={getAudioUrl}
@@ -700,8 +710,8 @@ export const HistorySettings: React.FC = () => {
                         : undefined
                     }
                     isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => setActiveRecording(entry.id)}
-                    onCollapse={() => setActiveRecording(null)}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
@@ -727,8 +737,8 @@ export const HistorySettings: React.FC = () => {
                         : undefined
                     }
                     isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => setActiveRecording(entry.id)}
-                    onCollapse={() => setActiveRecording(null)}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
@@ -754,8 +764,8 @@ export const HistorySettings: React.FC = () => {
                         : undefined
                     }
                     isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => setActiveRecording(entry.id)}
-                    onCollapse={() => setActiveRecording(null)}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
