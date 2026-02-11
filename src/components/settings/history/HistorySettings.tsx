@@ -1,10 +1,4 @@
-import React, {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  useMemo,
-} from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
@@ -16,10 +10,11 @@ import { commands, type HistoryEntry, type QaThreadDetail } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
-import { getHeroEntry, groupRecordings } from "./recordingsQueue";
+import { useHistoryUiStore } from "@/stores/historyUiStore";
+import { groupRecordings } from "./recordingsQueue";
 
 export const HistorySettings: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { settings } = useSettings();
   const osType = useOsType();
   const needsAttentionLabel = "Needs attention";
@@ -30,28 +25,68 @@ export const HistorySettings: React.FC = () => {
   const [isHeroArmed, setIsHeroArmed] = useState(false);
   const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
-  const [expandedEntryId, setExpandedEntryId] = useState<number | null>(null);
+  const [isInterviewMode, setIsInterviewMode] = useState(false);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
-
-  const nextQuestionEntry = useMemo(
-    () => getHeroEntry(historyEntries),
-    [historyEntries],
-  );
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const previousActiveRecordingId = useRef<number | null>(null);
+  const { activeRecordingId, lastActivatedAt, setActiveRecording } =
+    useHistoryUiStore();
 
   const selectedEntry = useMemo(() => {
-    if (!expandedEntryId) {
+    if (activeRecordingId === null) {
       return null;
     }
-    return historyEntries.find((entry) => entry.id === expandedEntryId) ?? null;
-  }, [expandedEntryId, historyEntries]);
+    return historyEntries.find((entry) => entry.id === activeRecordingId) ?? null;
+  }, [activeRecordingId, historyEntries]);
 
   const activeThreadId = selectedEntry?.qa_thread_id ?? null;
+  const activeThreadDetail = activeThreadId
+    ? qaThreadDetails[activeThreadId]
+    : undefined;
+
+  const sortedHistoryEntries = useMemo(() => {
+    const entries = [...historyEntries];
+
+    // Sort by: active pinned, activation desc, created desc, id asc.
+    entries.sort((a, b) => {
+      const isActiveA = activeRecordingId === a.id;
+      const isActiveB = activeRecordingId === b.id;
+      if (isActiveA !== isActiveB) {
+        return isActiveA ? -1 : 1;
+      }
+
+      const createdA = a.timestamp;
+      const createdB = b.timestamp;
+      const activationA = lastActivatedAt[a.id] ?? createdA;
+      const activationB = lastActivatedAt[b.id] ?? createdB;
+      if (activationA !== activationB) {
+        return activationB - activationA;
+      }
+      if (createdA !== createdB) {
+        return createdB - createdA;
+      }
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    return entries;
+  }, [activeRecordingId, historyEntries, lastActivatedAt]);
+
+  const activeEntry = selectedEntry;
+
+  const sortedHistoryEntriesExcludingActive = useMemo(() => {
+    if (activeRecordingId === null) {
+      return sortedHistoryEntries;
+    }
+    return sortedHistoryEntries.filter(
+      (entry) => entry.id !== activeRecordingId,
+    );
+  }, [activeRecordingId, sortedHistoryEntries]);
 
   const queueGroups = useMemo(
-    () => groupRecordings(historyEntries),
-    [historyEntries],
+    () => groupRecordings(sortedHistoryEntriesExcludingActive),
+    [sortedHistoryEntriesExcludingActive],
   );
 
   const readyHeroEntry = useMemo(() => {
@@ -63,19 +98,71 @@ export const HistorySettings: React.FC = () => {
     );
   }, [queueGroups.readyForReview]);
 
-  const selectedNeedsAttention = Boolean(
-    selectedEntry?.qa_thread_id && selectedEntry.qa_status === "needs_answer",
-  );
+  const heroQuestionEntry =
+    isInterviewMode && selectedEntry?.qa_thread_id ? selectedEntry : null;
 
-  const heroQuestionEntry = selectedNeedsAttention
-    ? selectedEntry
-    : selectedEntry
-      ? null
-      : nextQuestionEntry;
+  const heroReadyEntry = selectedEntry ? null : readyHeroEntry;
 
-  const heroReadyEntry = heroQuestionEntry
-    ? null
-    : selectedEntry ?? readyHeroEntry;
+  const followUpAvailableCount = useMemo(() => {
+    if (!selectedEntry?.qa_thread_id) {
+      return 0;
+    }
+
+    if (activeThreadDetail?.pending_questions?.length) {
+      const unanswered = activeThreadDetail.pending_questions.filter(
+        (pending) => pending.status !== "answered",
+      );
+      const currentQuestionCount = activeThreadDetail.current_question ? 1 : 0;
+      return Math.max(unanswered.length, currentQuestionCount);
+    }
+
+    if (selectedEntry.qa_current_question || selectedEntry.qa_status === "needs_answer") {
+      return 1;
+    }
+
+    return 0;
+  }, [activeThreadDetail, selectedEntry]);
+
+  const activeIncidentLabel = useMemo(() => {
+    if (!selectedEntry) {
+      return null;
+    }
+
+    const formattedDate = formatDateTime(
+      String(selectedEntry.timestamp),
+      i18n.language,
+    );
+    const transcriptText = selectedEntry.transcription_text.trim();
+    const firstLine = transcriptText.split("\n").find((line) => line.trim()) ?? "";
+    const preview = firstLine.length > 0 ? ` - ${firstLine}` : "";
+    return `${formattedDate}${preview}`;
+  }, [i18n.language, selectedEntry]);
+
+  const orderedPendingQuestions = useMemo(() => {
+    if (!activeThreadDetail?.pending_questions?.length) {
+      return [];
+    }
+    return [...activeThreadDetail.pending_questions].sort(
+      (a, b) => a.order_index - b.order_index,
+    );
+  }, [activeThreadDetail?.pending_questions]);
+
+  const currentQuestionText =
+    heroQuestionEntry?.qa_current_question ??
+    activeThreadDetail?.current_question ??
+    null;
+  const currentQuestionIndex = currentQuestionText
+    ? orderedPendingQuestions.findIndex(
+        (pending) => pending.question === currentQuestionText,
+      )
+    : -1;
+  const totalQuestionCount = orderedPendingQuestions.length;
+  const questionNumber =
+    currentQuestionIndex >= 0
+      ? currentQuestionIndex + 1
+      : totalQuestionCount > 0
+        ? 1
+        : null;
 
   useEffect(() => {
     if (!activeThreadId) {
@@ -95,6 +182,43 @@ export const HistorySettings: React.FC = () => {
       });
     };
   }, [activeThreadId]);
+
+  useEffect(() => {
+    if (activeRecordingId === null) {
+      return;
+    }
+
+    const exists = historyEntries.some((entry) => entry.id === activeRecordingId);
+    if (!exists) {
+      setActiveRecording(null);
+    }
+  }, [activeRecordingId, historyEntries, setActiveRecording]);
+
+  useEffect(() => {
+    if (activeRecordingId === null) {
+      return;
+    }
+
+    const startNode = containerRef.current;
+    if (!startNode) {
+      return;
+    }
+
+    let current: HTMLElement | null = startNode;
+    while (current && current !== document.body) {
+      const style = window.getComputedStyle(current);
+      const canScroll =
+        (style.overflowY === "auto" || style.overflowY === "scroll") &&
+        current.scrollHeight > current.clientHeight;
+      if (canScroll) {
+        current.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      current = current.parentElement;
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [activeRecordingId]);
 
   const loadHistoryEntries = useCallback(async () => {
     try {
@@ -199,11 +323,7 @@ export const HistorySettings: React.FC = () => {
     }
   };
 
-  const handleAnswerNextQuestion = () => {
-    if (!heroQuestionEntry?.qa_thread_id) {
-      return;
-    }
-    const threadId = heroQuestionEntry.qa_thread_id;
+  const armAnswerThread = useCallback((threadId: string) => {
     commands
       .armQaAnswerThread(threadId)
       .then((result) => {
@@ -219,16 +339,53 @@ export const HistorySettings: React.FC = () => {
         console.error("Failed to arm recording:", error);
         setHeroRecordError("Failed to arm recording");
       });
+  }, []);
+
+  const handleAnswerNextQuestion = () => {
+    const threadId = heroQuestionEntry?.qa_thread_id ?? activeThreadId;
+    if (!threadId) {
+      return;
+    }
+    setIsInterviewMode(true);
+    armAnswerThread(threadId);
   };
 
-  const handleCancelHeroArm = () => {
+  const handleCancelHeroArm = useCallback(() => {
     setIsHeroArmed(false);
     setArmedThreadId(null);
     setHeroRecordError(null);
     commands.clearQaAnswerThread().catch((error) => {
       console.error("Failed to clear QA answer target:", error);
     });
+  }, []);
+
+  const handleEnterInterviewMode = () => {
+    if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
+      return;
+    }
+    setIsInterviewMode(true);
+    armAnswerThread(selectedEntry.qa_thread_id);
   };
+
+  const handleExitInterviewMode = useCallback(() => {
+    setIsInterviewMode(false);
+    if (isHeroArmed) {
+      handleCancelHeroArm();
+    }
+  }, [handleCancelHeroArm, isHeroArmed]);
+
+  useEffect(() => {
+    if (previousActiveRecordingId.current === activeRecordingId) {
+      return;
+    }
+
+    previousActiveRecordingId.current = activeRecordingId;
+    setIsInterviewMode(false);
+    if (isHeroArmed) {
+      handleCancelHeroArm();
+    }
+  }, [activeRecordingId, handleCancelHeroArm, isHeroArmed]);
+
 
   useEffect(() => {
     if (!isHeroArmed || !armedThreadId) {
@@ -263,7 +420,9 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
-    if (armedEntry.qa_status !== "needs_answer") {
+    const shouldStayArmed =
+      isInterviewMode && armedEntry.qa_thread_id === activeThreadId;
+    if (!shouldStayArmed && armedEntry.qa_status !== "needs_answer") {
       setIsHeroArmed(false);
       setArmedThreadId(null);
       setHeroRecordError(null);
@@ -271,14 +430,14 @@ export const HistorySettings: React.FC = () => {
         console.error("Failed to clear QA answer target:", error);
       });
     }
-  }, [historyEntries, isHeroArmed, armedThreadId]);
+  }, [activeThreadId, historyEntries, isHeroArmed, armedThreadId, isInterviewMode]);
 
   useEffect(() => {
-    if (!expandedEntryId) {
+    if (activeRecordingId === null) {
       return;
     }
 
-    const entry = historyEntries.find((item) => item.id === expandedEntryId);
+    const entry = historyEntries.find((item) => item.id === activeRecordingId);
     if (!entry?.qa_thread_id) {
       return;
     }
@@ -300,7 +459,7 @@ export const HistorySettings: React.FC = () => {
       .catch((error) => {
         console.error("Failed to load QA thread detail:", error);
       });
-  }, [expandedEntryId, historyEntries, qaThreadDetails]);
+  }, [activeRecordingId, historyEntries, qaThreadDetails]);
 
   const recordBinding = settings?.bindings?.transcribe?.current_binding;
   const formattedHotkey = recordBinding
@@ -311,14 +470,24 @@ export const HistorySettings: React.FC = () => {
         .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
         .join("+")
     : null;
-  const hotkeyInstruction = formattedHotkey
+  const appendHotkeyInstruction = formattedHotkey
     ? t(
-        "settings.history.recordHotkeyInstruction",
-        `Press ${formattedHotkey} to begin.`,
+        "settings.history.appendHotkeyInstruction",
+        `Press ${formattedHotkey} to append.`,
       )
     : t(
-        "settings.history.recordHotkeyInstructionGeneric",
-        "Press your record hotkey to begin.",
+        "settings.history.appendHotkeyInstructionGeneric",
+        "Press your record hotkey to append.",
+      );
+
+  const answerHotkeyInstruction = formattedHotkey
+    ? t(
+        "settings.history.answerHotkeyInstruction",
+        `Press ${formattedHotkey} to answer.`,
+      )
+    : t(
+        "settings.history.answerHotkeyInstructionGeneric",
+        "Press your record hotkey to answer.",
       );
 
   if (loading) {
@@ -364,7 +533,7 @@ export const HistorySettings: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
+    <div ref={containerRef} className="max-w-3xl w-full mx-auto space-y-6">
       <div className="space-y-2">
         <div className="px-4 flex items-center justify-between">
           <div>
@@ -373,48 +542,115 @@ export const HistorySettings: React.FC = () => {
             </h2>
           </div>
         </div>
-        {heroQuestionEntry ? (
+        {selectedEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.nextQuestionLabel")}
+            <div className="rounded-xl border border-mid-gray/20 bg-mid-gray/5 px-4 py-3">
+              <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
+                {t("settings.history.activeIncidentLabel", "ACTIVE INCIDENT")}
+              </div>
+              <div className="mt-1 text-sm text-text/85">
+                {activeIncidentLabel ??
+                  t(
+                    "settings.history.activeIncidentFallback",
+                    "Selected recording",
+                  )}
+              </div>
             </div>
-            <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-              {heroQuestionEntry.qa_current_question ??
-                t(
-                  "settings.history.waitingForQuestion",
-                  "Waiting for next question...",
-                )}
-            </div>
-            <div className="mt-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  onClick={handleAnswerNextQuestion}
-                  disabled={isHeroArmed}
-                >
-                  {isHeroArmed
-                    ? t("settings.history.waitingForHotkey", "Waiting for hotkey...")
-                    : t("settings.history.answerQuestion")}
-                </Button>
-                {isHeroArmed ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={handleCancelHeroArm}
-                    className="text-text/70 hover:text-text"
-                  >
-                    {t("settings.history.cancel", "Cancel")}
-                  </Button>
+            {isInterviewMode ? (
+              <div className="mt-4">
+                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                  {questionNumber && totalQuestionCount
+                    ? t(
+                        "settings.history.questionCountLabel",
+                        `Question ${questionNumber} of ${totalQuestionCount}`,
+                      )
+                    : t("settings.history.nextQuestionLabel")}
+                </div>
+                <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
+                  {currentQuestionText ??
+                    t(
+                      "settings.history.waitingForQuestion",
+                      "Waiting for next question...",
+                    )}
+                </div>
+                <div className="mt-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      onClick={handleAnswerNextQuestion}
+                      disabled={isHeroArmed}
+                    >
+                      {isHeroArmed
+                        ? t(
+                            "settings.history.waitingForHotkey",
+                            "Waiting for hotkey...",
+                          )
+                        : t("settings.history.answerQuestion")}
+                    </Button>
+                    {isHeroArmed ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={handleCancelHeroArm}
+                        className="text-text/70 hover:text-text"
+                      >
+                        {t("settings.history.cancel", "Cancel")}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleExitInterviewMode}
+                      className="text-text/70 hover:text-text"
+                    >
+                      {t("settings.history.exitQuestions", "Exit questions")}
+                    </Button>
+                  </div>
+                  <div className="mt-2 text-xs text-text/60">
+                    {answerHotkeyInstruction}
+                  </div>
+                </div>
+                {heroRecordError ? (
+                  <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
                 ) : null}
               </div>
-              {isHeroArmed ? (
-                <div className="mt-2 text-xs text-text/60">
-                  {hotkeyInstruction}
+            ) : (
+              <div className="mt-4 space-y-3">
+                <div>
+                  {followUpAvailableCount > 0 ? (
+                    <>
+                      <div className="text-base text-text/90">
+                        {t(
+                          "settings.history.followUpAvailable",
+                          `${followUpAvailableCount} follow-up questions available`,
+                          { count: followUpAvailableCount },
+                        )}
+                      </div>
+                      <div className="mt-1 text-xs text-text/60">
+                        {t(
+                          "settings.history.followUpHelper",
+                          "Answering them will help complete the report.",
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-base text-text/80">
+                      {t(
+                        "settings.history.noFollowUp",
+                        "No follow-up questions available.",
+                      )}
+                    </div>
+                  )}
                 </div>
-              ) : null}
-            </div>
-            {heroRecordError ? (
-              <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
-            ) : null}
+                {followUpAvailableCount > 0 ? (
+                  <Button onClick={handleEnterInterviewMode}>
+                    {t("settings.history.answerQuestions", "Answer questions")}
+                  </Button>
+                ) : null}
+                <div className="text-xs text-text/60">
+                  {appendHotkeyInstruction}
+                </div>
+              </div>
+            )}
           </div>
         ) : heroReadyEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
@@ -430,6 +666,24 @@ export const HistorySettings: React.FC = () => {
           </div>
         ) : null}
         <div className="space-y-6">
+          {activeEntry ? (
+            <HistoryEntryComponent
+              key={`active-${activeEntry.id}`}
+              entry={activeEntry}
+              threadDetail={
+                activeEntry.qa_thread_id
+                  ? qaThreadDetails[activeEntry.qa_thread_id]
+                  : undefined
+              }
+              isExpanded={true}
+              onSelect={() => setActiveRecording(activeEntry.id)}
+              onCollapse={() => setActiveRecording(null)}
+              showStatusIndicators={settings?.debug_mode ?? false}
+              onCopyContent={copyToClipboard}
+              getAudioUrl={getAudioUrl}
+              deleteAudio={deleteAudioEntry}
+            />
+          ) : null}
           {queueGroups.needsAttention.length > 0 ? (
             <div className="recordings-queue-group space-y-3">
               <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
@@ -445,9 +699,9 @@ export const HistorySettings: React.FC = () => {
                         ? qaThreadDetails[entry.qa_thread_id]
                         : undefined
                     }
-                    isExpanded={expandedEntryId === entry.id}
-                    onSelect={() => setExpandedEntryId(entry.id)}
-                    onCollapse={() => setExpandedEntryId(null)}
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => setActiveRecording(entry.id)}
+                    onCollapse={() => setActiveRecording(null)}
                     showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
@@ -472,9 +726,9 @@ export const HistorySettings: React.FC = () => {
                         ? qaThreadDetails[entry.qa_thread_id]
                         : undefined
                     }
-                    isExpanded={expandedEntryId === entry.id}
-                    onSelect={() => setExpandedEntryId(entry.id)}
-                    onCollapse={() => setExpandedEntryId(null)}
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => setActiveRecording(entry.id)}
+                    onCollapse={() => setActiveRecording(null)}
                     showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
@@ -499,9 +753,9 @@ export const HistorySettings: React.FC = () => {
                         ? qaThreadDetails[entry.qa_thread_id]
                         : undefined
                     }
-                    isExpanded={expandedEntryId === entry.id}
-                    onSelect={() => setExpandedEntryId(entry.id)}
-                    onCollapse={() => setExpandedEntryId(null)}
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => setActiveRecording(entry.id)}
+                    onCollapse={() => setActiveRecording(null)}
                     showStatusIndicators={settings?.debug_mode ?? false}
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
