@@ -38,6 +38,7 @@ export const HistorySettings: React.FC = () => {
   const analyzingLabel = "Analyzing";
   const readyForReviewLabel = "Ready for review";
   const earlierLabel = "Earlier";
+  const moreMenuButtonIcon = "\u22ef";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [isHeroArmed, setIsHeroArmed] = useState(false);
@@ -839,6 +840,10 @@ export const HistorySettings: React.FC = () => {
                       aria-haspopup="menu"
                       aria-expanded={isMoreMenuOpen}
                       aria-controls={moreMenuId}
+                      aria-label={t(
+                        "settings.history.moreMenuButton",
+                        "More options",
+                      )}
                       className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
                       onClick={() =>
                         setIsMoreMenuOpen((prev) => !prev)
@@ -850,7 +855,7 @@ export const HistorySettings: React.FC = () => {
                         }
                       }}
                     >
-                      ⋯
+                      <span aria-hidden="true">{moreMenuButtonIcon}</span>
                     </button>
                     {isMoreMenuOpen ? (
                       <div
