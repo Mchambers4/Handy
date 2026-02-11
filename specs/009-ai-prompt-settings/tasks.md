@@ -53,7 +53,7 @@
 ### Implementation for User Story 2
 
 - [x] T009 [P] [US2] Add prompt template rendering helper in src-tauri/src/local_llm/qa.rs (replace {{transcript}}, {{qa_block}}, {{turn_index}})
-- [x] T010 [US2] Update run_question_prompt(_server) and run_final_prompt(_server) in src-tauri/src/local_llm/qa.rs to use settings templates
+- [x] T010 [US2] Update run_question_prompt(\_server) and run_final_prompt(\_server) in src-tauri/src/local_llm/qa.rs to use settings templates
 - [x] T011 [US2] Pass prompt templates from settings in src-tauri/src/actions.rs and src-tauri/src/commands/qa.rs
 
 **Checkpoint**: User Story 2 works independently with saved prompts

@@ -291,7 +291,9 @@ const LlmModelSelector: React.FC = () => {
           showText={showDropdown}
           showIndicator={showDropdown}
           isDropdownOpen={isDropdownOpen}
-          onClick={showDropdown ? () => setIsDropdownOpen((prev) => !prev) : undefined}
+          onClick={
+            showDropdown ? () => setIsDropdownOpen((prev) => !prev) : undefined
+          }
         />
         {showDropdown && isDropdownOpen ? (
           <LlmModelDropdown

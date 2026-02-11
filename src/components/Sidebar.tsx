@@ -125,7 +125,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
       <div
         className={`flex flex-col w-full items-center gap-1 pt-2 ${
-          isCompact ? "border-t border-mid-gray/10" : "border-t border-mid-gray/15"
+          isCompact
+            ? "border-t border-mid-gray/10"
+            : "border-t border-mid-gray/15"
         }`}
       >
         {availableSections.map((section) => {

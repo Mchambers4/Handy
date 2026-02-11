@@ -402,13 +402,17 @@ pub fn run() {
         helpers::clamshell::is_laptop,
     ]);
 
-    #[cfg(debug_assertions)] // <- Only export on non-release builds
-    specta_builder
-        .export(
-            Typescript::default().bigint(BigIntExportBehavior::Number),
-            "../src/bindings.ts",
-        )
-        .expect("Failed to export typescript bindings");
+    #[cfg(debug_assertions)]
+    {
+        if std::env::var("HANDY_EXPORT_BINDINGS").is_ok() {
+            if let Err(err) = specta_builder.export(
+                Typescript::default().bigint(BigIntExportBehavior::Number),
+                "../src/bindings.ts",
+            ) {
+                log::warn!("Skipping TypeScript bindings export: {err}");
+            }
+        }
+    }
 
     let builder = tauri::Builder::default().plugin(
         LogBuilder::new()

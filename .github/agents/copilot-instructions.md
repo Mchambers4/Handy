@@ -3,6 +3,7 @@
 Auto-generated from all feature plans. Last updated: 2026-02-05
 
 ## Active Technologies
+
 - Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-store, serde, zustand, react, vite (009-ai-prompt-settings)
 - Tauri store (settings_store.json) for app settings; SQLite for history (unaffected) (009-ai-prompt-settings)
 - TypeScript ~5.6.3 (React 18.3), Rust 2021 (Tauri 2.9) + React, Vite, Tailwind CSS, Zustand, Tauri APIs (010-recordings-queue-hero)
@@ -41,10 +42,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+
 - 012-post-processing-pipeline: Added Rust (Tauri backend), TypeScript/React (frontend) + Tauri, tauri-plugin-store, React, Vite, Specta bindings
 - 011-llm-model-dropdown: Added Rust (stable) backend, TypeScript/React frontend + Tauri, React, Vite, tokio, reqwest, transcribe_rs
 - 010-recordings-queue-hero: Added TypeScript ~5.6.3 (React 18.3), Rust 2021 (Tauri 2.9) + React, Vite, Tailwind CSS, Zustand, Tauri APIs
-
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

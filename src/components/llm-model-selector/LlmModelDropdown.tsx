@@ -101,7 +101,7 @@ const LlmModelDropdown: React.FC<LlmModelDropdownProps> = ({
                 <div>
                   <div className="text-sm">{model.name}</div>
                   <div className="mt-1 text-xs text-text/50 tabular-nums">
-                    {t("modelSelector.downloadSize")} · {" "}
+                    {t("modelSelector.downloadSize")} ·{" "}
                     {formatModelSize(Number(model.size_mb))}
                   </div>
                 </div>
@@ -176,7 +176,7 @@ const LlmModelDropdown: React.FC<LlmModelDropdownProps> = ({
                   <div>
                     <div className="text-sm">{model.name}</div>
                     <div className="mt-1 text-xs text-text/50 tabular-nums">
-                      {t("modelSelector.downloadSize")} · {" "}
+                      {t("modelSelector.downloadSize")} ·{" "}
                       {formatModelSize(Number(model.size_mb))}
                     </div>
                   </div>

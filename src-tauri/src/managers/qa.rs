@@ -161,13 +161,6 @@ impl QaAnswerState {
             .and_then(|state| state.clone())
     }
 
-    pub fn take_active(&self) -> Option<String> {
-        self.active_thread_id
-            .lock()
-            .ok()
-            .and_then(|mut state| state.take())
-    }
-
     pub fn clear_active(&self) {
         if let Ok(mut state) = self.active_thread_id.lock() {
             *state = None;

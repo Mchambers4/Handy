@@ -44,9 +44,9 @@ export const HistorySettings: React.FC = () => {
   const [isHeroArmed, setIsHeroArmed] = useState(false);
   const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
-  const [copyIndicator, setCopyIndicator] = useState<"narrative" | "report" | null>(
-    null,
-  );
+  const [copyIndicator, setCopyIndicator] = useState<
+    "narrative" | "report" | null
+  >(null);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [moreMenuIndex, setMoreMenuIndex] = useState(0);
   const [isHeroDeleteArmed, setIsHeroDeleteArmed] = useState(false);
@@ -82,7 +82,9 @@ export const HistorySettings: React.FC = () => {
     if (activeRecordingId === null) {
       return null;
     }
-    return historyEntries.find((entry) => entry.id === activeRecordingId) ?? null;
+    return (
+      historyEntries.find((entry) => entry.id === activeRecordingId) ?? null
+    );
   }, [activeRecordingId, historyEntries]);
 
   const activeThreadId = selectedEntry?.qa_thread_id ?? null;
@@ -162,7 +164,10 @@ export const HistorySettings: React.FC = () => {
       return Math.max(unanswered.length, currentQuestionCount);
     }
 
-    if (selectedEntry.qa_current_question || selectedEntry.qa_status === "needs_answer") {
+    if (
+      selectedEntry.qa_current_question ||
+      selectedEntry.qa_status === "needs_answer"
+    ) {
       return 1;
     }
 
@@ -231,7 +236,9 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
-    const exists = historyEntries.some((entry) => entry.id === activeRecordingId);
+    const exists = historyEntries.some(
+      (entry) => entry.id === activeRecordingId,
+    );
     if (!exists) {
       disarmActiveIncident("unknown");
     }
@@ -302,20 +309,23 @@ export const HistorySettings: React.FC = () => {
         loadHistoryEntries();
       });
 
-      const unlistenQaThread = await listen<string>("qa-thread-updated", (event) => {
-        const threadId = event.payload;
-        if (!threadId) {
-          return;
-        }
-        setQaThreadDetails((prev) => {
-          if (!prev[threadId]) {
-            return prev;
+      const unlistenQaThread = await listen<string>(
+        "qa-thread-updated",
+        (event) => {
+          const threadId = event.payload;
+          if (!threadId) {
+            return;
           }
-          const next = { ...prev };
-          delete next[threadId];
-          return next;
-        });
-      });
+          setQaThreadDetails((prev) => {
+            if (!prev[threadId]) {
+              return prev;
+            }
+            const next = { ...prev };
+            delete next[threadId];
+            return next;
+          });
+        },
+      );
 
       // Return cleanup function
       return () => {
@@ -426,7 +436,14 @@ export const HistorySettings: React.FC = () => {
     if (isHeroArmed) {
       handleCancelHeroArm();
     }
-  }, [followUpAvailableCount, handleCancelHeroArm, isHeroArmed, isInterviewMode, selectedEntry, setInterviewMode]);
+  }, [
+    followUpAvailableCount,
+    handleCancelHeroArm,
+    isHeroArmed,
+    isInterviewMode,
+    selectedEntry,
+    setInterviewMode,
+  ]);
 
   const handleEnterInterviewMode = () => {
     if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
@@ -455,13 +472,15 @@ export const HistorySettings: React.FC = () => {
     }
   }, [activeRecordingId, handleCancelHeroArm, isHeroArmed]);
 
-
   useEffect(() => {
     if (!isHeroArmed || !armedThreadId) {
       return;
     }
 
-    if (heroQuestionEntry?.qa_thread_id && heroQuestionEntry.qa_thread_id !== armedThreadId) {
+    if (
+      heroQuestionEntry?.qa_thread_id &&
+      heroQuestionEntry.qa_thread_id !== armedThreadId
+    ) {
       setIsHeroArmed(false);
       setArmedThreadId(null);
       commands.clearQaAnswerThread().catch((error) => {
@@ -499,7 +518,13 @@ export const HistorySettings: React.FC = () => {
         console.error("Failed to clear QA answer target:", error);
       });
     }
-  }, [activeThreadId, historyEntries, isHeroArmed, armedThreadId, isInterviewMode]);
+  }, [
+    activeThreadId,
+    historyEntries,
+    isHeroArmed,
+    armedThreadId,
+    isInterviewMode,
+  ]);
 
   useEffect(() => {
     if (activeRecordingId === null) {
@@ -560,7 +585,8 @@ export const HistorySettings: React.FC = () => {
       );
 
   const hasHeroNarrative = Boolean(
-    selectedEntry?.draft_narrative && selectedEntry.draft_narrative.trim().length > 0,
+    selectedEntry?.draft_narrative &&
+      selectedEntry.draft_narrative.trim().length > 0,
   );
   const canHeroRegenerate = Boolean(selectedEntry?.qa_thread_id);
 
@@ -697,7 +723,9 @@ export const HistorySettings: React.FC = () => {
     if (!isMoreMenuOpen) {
       return;
     }
-    setIsHeroDeleteArmed(activeEntryActionsRef.current?.getDeleteArmed() ?? false);
+    setIsHeroDeleteArmed(
+      activeEntryActionsRef.current?.getDeleteArmed() ?? false,
+    );
     window.setTimeout(() => {
       focusMenuItem(0, 1);
     }, 0);
@@ -712,7 +740,10 @@ export const HistorySettings: React.FC = () => {
     },
     {
       key: "generate-questions",
-      label: t("settings.history.generateNewQuestions", "Generate New Questions"),
+      label: t(
+        "settings.history.generateNewQuestions",
+        "Generate New Questions",
+      ),
       onSelect: handleHeroRegenerateQuestions,
       disabled: !canHeroRegenerate,
     },
@@ -845,11 +876,12 @@ export const HistorySettings: React.FC = () => {
                         "More options",
                       )}
                       className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
-                      onClick={() =>
-                        setIsMoreMenuOpen((prev) => !prev)
-                      }
+                      onClick={() => setIsMoreMenuOpen((prev) => !prev)}
                       onKeyDown={(event) => {
-                        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                        if (
+                          event.key === "ArrowDown" ||
+                          event.key === "ArrowUp"
+                        ) {
                           event.preventDefault();
                           setIsMoreMenuOpen(true);
                         }
@@ -1200,497 +1232,507 @@ const HistoryEntryComponent = React.forwardRef<
     },
     ref,
   ) => {
-  const { t, i18n } = useTranslation();
-  const [isDeleteArmed, setIsDeleteArmed] = useState(false);
-  const deleteArmTimer = useRef<number | null>(null);
-  const [isRegeneratingQuestions, setIsRegeneratingQuestions] = useState(false);
-  const [regenerateError, setRegenerateError] = useState<string | null>(null);
-  const [isRegeneratingNarrative, setIsRegeneratingNarrative] = useState(false);
-  const [regenerateNarrativeError, setRegenerateNarrativeError] =
-    useState<string | null>(null);
-  const notAnsweredLabel = "Not yet answered.";
-  const emptyNarrativeLabel = "No narrative yet";
-  const canRegenerateQuestions = Boolean(entry.qa_thread_id);
+    const { t, i18n } = useTranslation();
+    const [isDeleteArmed, setIsDeleteArmed] = useState(false);
+    const deleteArmTimer = useRef<number | null>(null);
+    const [isRegeneratingQuestions, setIsRegeneratingQuestions] =
+      useState(false);
+    const [regenerateError, setRegenerateError] = useState<string | null>(null);
+    const [isRegeneratingNarrative, setIsRegeneratingNarrative] =
+      useState(false);
+    const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
+      string | null
+    >(null);
+    const notAnsweredLabel = "Not yet answered.";
+    const emptyNarrativeLabel = "No narrative yet";
+    const canRegenerateQuestions = Boolean(entry.qa_thread_id);
 
-  const handleLoadAudio = useCallback(
-    () => getAudioUrl(entry.file_name),
-    [getAudioUrl, entry.file_name],
-  );
+    const handleLoadAudio = useCallback(
+      () => getAudioUrl(entry.file_name),
+      [getAudioUrl, entry.file_name],
+    );
 
-  const handleDeleteEntry = async () => {
-    if (!isDeleteArmed) {
-      setIsDeleteArmed(true);
-      if (deleteArmTimer.current) {
-        window.clearTimeout(deleteArmTimer.current);
-      }
-      deleteArmTimer.current = window.setTimeout(() => {
-        setIsDeleteArmed(false);
-        deleteArmTimer.current = null;
-      }, 2500);
-      return;
-    }
-
-    try {
-      await deleteAudio(entry.id);
-      setIsDeleteArmed(false);
-    } catch (error) {
-      console.error("Failed to delete entry:", error);
-      alert(t("settings.history.deleteError"));
-    }
-  };
-
-  const formattedDate = formatDateTime(String(entry.timestamp), i18n.language);
-  const needsAttention = Boolean(
-    entry.qa_current_question && entry.qa_thread_id,
-  );
-  const isFinalizing =
-    entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
-  const entryStateLabel = needsAttention
-    ? "Needs attention"
-    : isFinalizing
-      ? "Analyzing"
-      : "Ready for review";
-  const attentionSublabel = needsAttention ? "Clarification required" : null;
-  const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
-
-  // Sync status indicator colors
-  const getSyncStatusColor = () => {
-    switch (entry.sync_status) {
-      case "synced":
-        return "bg-green-500";
-      case "failed":
-        return "bg-red-500";
-      case "pending":
-      default:
-        return "bg-gray-400";
-    }
-  };
-
-  const getSyncStatusTitle = () => {
-    switch (entry.sync_status) {
-      case "synced":
-        return t("settings.history.syncStatus.synced", "Synced");
-      case "failed":
-        return t("settings.history.syncStatus.failed", "Sync failed");
-      case "pending":
-      default:
-        return t("settings.history.syncStatus.pending", "Pending sync");
-    }
-  };
-
-  const getAiStatusColor = () => {
-    switch (entry.qa_status) {
-      case "error":
-        return "bg-red-500";
-      case "draft_ready":
-      case "needs_answer":
-      case "ready_for_final":
-        return "bg-green-500";
-      case "captured":
-        return "bg-yellow-400";
-      default:
-        return "bg-gray-400";
-    }
-  };
-
-  const getAiStatusTitle = () => {
-    switch (entry.qa_status) {
-      case "error":
-        return entry.qa_last_error
-          ? t("settings.history.aiStatus.errorDetail", {
-              error: entry.qa_last_error,
-            })
-          : t("settings.history.aiStatus.error");
-      case "draft_ready":
-      case "needs_answer":
-      case "ready_for_final":
-        return t("settings.history.aiStatus.ready");
-      case "captured":
-        return t("settings.history.aiStatus.thinking");
-      default:
-        return t("settings.history.aiStatus.idle");
-    }
-  };
-
-  const showAiError = entry.qa_status === "error" && entry.qa_last_error;
-
-  const qaBlockPattern = /---\s*Q:\s*([\s\S]*?)\s*A:\s*([\s\S]*?)\s*---/g;
-  const qaPairs = useMemo(() => {
-    const pairs: Array<{ question: string; answer: string | null }> = [];
-    const regex = new RegExp(qaBlockPattern);
-    let match = regex.exec(entry.transcription_text);
-    while (match) {
-      pairs.push({
-        question: match[1].trim(),
-        answer: match[2].trim(),
-      });
-      match = regex.exec(entry.transcription_text);
-    }
-    return pairs;
-  }, [entry.transcription_text]);
-
-  const transcriptText = useMemo(() => {
-    if (qaPairs.length === 0) {
-      return entry.transcription_text.trim();
-    }
-    return entry.transcription_text
-      .replace(new RegExp(qaBlockPattern), "")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }, [entry.transcription_text, qaPairs.length]);
-
-  const qaItems = useMemo(() => {
-    if (threadDetail?.pending_questions.length) {
-      const answerMap = new Map(
-        qaPairs.map((item) => [item.question, item.answer]),
-      );
-      return threadDetail.pending_questions.map((pending) => ({
-        question: pending.question,
-        answer: answerMap.get(pending.question) ?? null,
-        status: pending.status,
-      }));
-    }
-
-    const items = qaPairs.map((item) => ({
-      question: item.question,
-      answer: item.answer,
-      status: "answered",
-    }));
-    if (entry.qa_current_question) {
-      const exists = items.some(
-        (item) => item.question === entry.qa_current_question,
-      );
-      if (!exists) {
-        items.push({
-          question: entry.qa_current_question,
-          answer: null,
-          status: "unanswered",
-        });
-      }
-    }
-    return items;
-  }, [qaPairs, entry.qa_current_question, threadDetail?.pending_questions]);
-
-  const draftNarrativeText = (entry.draft_narrative ?? "").trim();
-  const hasDraftNarrative = draftNarrativeText.length > 0;
-  const narrativeDisplayText = isNarrativeGenerating
-    ? emptyNarrativeLabel
-    : hasDraftNarrative
-      ? draftNarrativeText
-      : emptyNarrativeLabel;
-
-  const handleCopyNarrative = () => {
-    if (!hasDraftNarrative) {
-      return;
-    }
-    onCopyContent(draftNarrativeText);
-  };
-
-  const handleCopyFullReport = () => {
-    if (!hasDraftNarrative) {
-      return;
-    }
-    const sections: string[] = [];
-    if (transcriptText.length > 0) {
-      sections.push(`TRANSCRIPT\n${transcriptText}`);
-    }
-    if (qaItems.length > 0) {
-      const qaText = qaItems
-        .map((item) => {
-          const answer =
-            item.answer && item.answer.length > 0 ? item.answer : notAnsweredLabel;
-          return `Q: ${item.question}\nA: ${answer}`;
-        })
-        .join("\n\n");
-      sections.push(`FOLLOW-UP Q&A\n${qaText}`);
-    }
-    sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
-
-    onCopyContent(sections.join("\n\n"));
-  };
-
-  const handleRegenerateQuestions = async () => {
-    if (!entry.qa_thread_id || isRegeneratingQuestions) {
-      return;
-    }
-
-    setIsRegeneratingQuestions(true);
-    setRegenerateError(null);
-    try {
-      await invoke("regenerate_qa_questions", { threadId: entry.qa_thread_id });
-    } catch (error) {
-      console.error("Failed to regenerate questions:", error);
-      setRegenerateError(
-        t(
-          "settings.history.moreQuestionsError",
-          "Failed to generate more questions.",
-        ),
-      );
-    } finally {
-      setIsRegeneratingQuestions(false);
-    }
-  };
-
-  const handleRegenerateNarrative = async () => {
-    if (!entry.qa_thread_id || isRegeneratingNarrative) {
-      return;
-    }
-
-    setIsRegeneratingNarrative(true);
-    setRegenerateNarrativeError(null);
-    try {
-      await invoke("regenerate_qa_narrative", { threadId: entry.qa_thread_id });
-    } catch (error) {
-      console.error("Failed to regenerate narrative:", error);
-      setRegenerateNarrativeError(
-        t(
-          "settings.history.regenerateNarrativeError",
-          "Failed to regenerate narrative.",
-        ),
-      );
-    } finally {
-      setIsRegeneratingNarrative(false);
-    }
-  };
-
-  const handleToggleExpanded = useCallback(() => {
-    if (isExpanded) {
-      onCollapse();
-      return;
-    }
-    onSelect();
-  }, [isExpanded, onCollapse, onSelect]);
-
-  const handleCollapsedActivate = useCallback(() => {
-    if (!isExpanded) {
-      onSelect();
-    }
-  }, [isExpanded, onSelect]);
-
-  const handleCollapsedKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (isExpanded) {
+    const handleDeleteEntry = async () => {
+      if (!isDeleteArmed) {
+        setIsDeleteArmed(true);
+        if (deleteArmTimer.current) {
+          window.clearTimeout(deleteArmTimer.current);
+        }
+        deleteArmTimer.current = window.setTimeout(() => {
+          setIsDeleteArmed(false);
+          deleteArmTimer.current = null;
+        }, 2500);
         return;
       }
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        onSelect();
-      }
-    },
-    [isExpanded, onSelect],
-  );
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      copyNarrative: handleCopyNarrative,
-      copyFullReport: handleCopyFullReport,
-      regenerateNarrative: () => void handleRegenerateNarrative(),
-      regenerateQuestions: () => void handleRegenerateQuestions(),
-      deleteEntry: () => {
-        const nextArmed = !isDeleteArmed;
-        void handleDeleteEntry();
-        return nextArmed;
-      },
-      getDeleteArmed: () => isDeleteArmed,
-    }),
-    [
-      handleCopyNarrative,
-      handleCopyFullReport,
-      handleRegenerateNarrative,
-      handleRegenerateQuestions,
-      handleDeleteEntry,
-      isDeleteArmed,
-    ],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (deleteArmTimer.current) {
-        window.clearTimeout(deleteArmTimer.current);
+      try {
+        await deleteAudio(entry.id);
+        setIsDeleteArmed(false);
+      } catch (error) {
+        console.error("Failed to delete entry:", error);
+        alert(t("settings.history.deleteError"));
       }
     };
-  }, []);
 
-  return (
-    <div
-      className={`group relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 ${
-        needsAttention
-          ? "border-logo-primary/30"
-          : "border-mid-gray/20"
-      } ${
-        isExpanded
-          ? "border-mid-gray/40 shadow-[0_8px_22px_-18px_rgba(15,15,15,0.6)] ring-1 ring-mid-gray/20"
-          : "cursor-pointer hover:bg-mid-gray/5 hover:border-mid-gray/40"
-      }`}
-      onClick={isExpanded ? undefined : handleCollapsedActivate}
-      onKeyDown={isExpanded ? undefined : handleCollapsedKeyDown}
-      role={isExpanded ? undefined : "button"}
-      tabIndex={isExpanded ? undefined : 0}
-    >
-      {needsAttention ? (
-        <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-logo-primary/40" />
-      ) : null}
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          handleToggleExpanded();
-        }}
-        aria-expanded={isExpanded}
-        className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
-          isExpanded ? "hover:bg-mid-gray/5" : ""
+    const formattedDate = formatDateTime(
+      String(entry.timestamp),
+      i18n.language,
+    );
+    const needsAttention = Boolean(
+      entry.qa_current_question && entry.qa_thread_id,
+    );
+    const isFinalizing =
+      entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+    const entryStateLabel = needsAttention
+      ? "Needs attention"
+      : isFinalizing
+        ? "Analyzing"
+        : "Ready for review";
+    const attentionSublabel = needsAttention ? "Clarification required" : null;
+    const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
+
+    // Sync status indicator colors
+    const getSyncStatusColor = () => {
+      switch (entry.sync_status) {
+        case "synced":
+          return "bg-green-500";
+        case "failed":
+          return "bg-red-500";
+        case "pending":
+        default:
+          return "bg-gray-400";
+      }
+    };
+
+    const getSyncStatusTitle = () => {
+      switch (entry.sync_status) {
+        case "synced":
+          return t("settings.history.syncStatus.synced", "Synced");
+        case "failed":
+          return t("settings.history.syncStatus.failed", "Sync failed");
+        case "pending":
+        default:
+          return t("settings.history.syncStatus.pending", "Pending sync");
+      }
+    };
+
+    const getAiStatusColor = () => {
+      switch (entry.qa_status) {
+        case "error":
+          return "bg-red-500";
+        case "draft_ready":
+        case "needs_answer":
+        case "ready_for_final":
+          return "bg-green-500";
+        case "captured":
+          return "bg-yellow-400";
+        default:
+          return "bg-gray-400";
+      }
+    };
+
+    const getAiStatusTitle = () => {
+      switch (entry.qa_status) {
+        case "error":
+          return entry.qa_last_error
+            ? t("settings.history.aiStatus.errorDetail", {
+                error: entry.qa_last_error,
+              })
+            : t("settings.history.aiStatus.error");
+        case "draft_ready":
+        case "needs_answer":
+        case "ready_for_final":
+          return t("settings.history.aiStatus.ready");
+        case "captured":
+          return t("settings.history.aiStatus.thinking");
+        default:
+          return t("settings.history.aiStatus.idle");
+      }
+    };
+
+    const showAiError = entry.qa_status === "error" && entry.qa_last_error;
+
+    const qaBlockPattern = /---\s*Q:\s*([\s\S]*?)\s*A:\s*([\s\S]*?)\s*---/g;
+    const qaPairs = useMemo(() => {
+      const pairs: Array<{ question: string; answer: string | null }> = [];
+      const regex = new RegExp(qaBlockPattern);
+      let match = regex.exec(entry.transcription_text);
+      while (match) {
+        pairs.push({
+          question: match[1].trim(),
+          answer: match[2].trim(),
+        });
+        match = regex.exec(entry.transcription_text);
+      }
+      return pairs;
+    }, [entry.transcription_text]);
+
+    const transcriptText = useMemo(() => {
+      if (qaPairs.length === 0) {
+        return entry.transcription_text.trim();
+      }
+      return entry.transcription_text
+        .replace(new RegExp(qaBlockPattern), "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }, [entry.transcription_text, qaPairs.length]);
+
+    const qaItems = useMemo(() => {
+      if (threadDetail?.pending_questions.length) {
+        const answerMap = new Map(
+          qaPairs.map((item) => [item.question, item.answer]),
+        );
+        return threadDetail.pending_questions.map((pending) => ({
+          question: pending.question,
+          answer: answerMap.get(pending.question) ?? null,
+          status: pending.status,
+        }));
+      }
+
+      const items = qaPairs.map((item) => ({
+        question: item.question,
+        answer: item.answer,
+        status: "answered",
+      }));
+      if (entry.qa_current_question) {
+        const exists = items.some(
+          (item) => item.question === entry.qa_current_question,
+        );
+        if (!exists) {
+          items.push({
+            question: entry.qa_current_question,
+            answer: null,
+            status: "unanswered",
+          });
+        }
+      }
+      return items;
+    }, [qaPairs, entry.qa_current_question, threadDetail?.pending_questions]);
+
+    const draftNarrativeText = (entry.draft_narrative ?? "").trim();
+    const hasDraftNarrative = draftNarrativeText.length > 0;
+    const narrativeDisplayText = isNarrativeGenerating
+      ? emptyNarrativeLabel
+      : hasDraftNarrative
+        ? draftNarrativeText
+        : emptyNarrativeLabel;
+
+    const handleCopyNarrative = () => {
+      if (!hasDraftNarrative) {
+        return;
+      }
+      onCopyContent(draftNarrativeText);
+    };
+
+    const handleCopyFullReport = () => {
+      if (!hasDraftNarrative) {
+        return;
+      }
+      const sections: string[] = [];
+      if (transcriptText.length > 0) {
+        sections.push(`TRANSCRIPT\n${transcriptText}`);
+      }
+      if (qaItems.length > 0) {
+        const qaText = qaItems
+          .map((item) => {
+            const answer =
+              item.answer && item.answer.length > 0
+                ? item.answer
+                : notAnsweredLabel;
+            return `Q: ${item.question}\nA: ${answer}`;
+          })
+          .join("\n\n");
+        sections.push(`FOLLOW-UP Q&A\n${qaText}`);
+      }
+      sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
+
+      onCopyContent(sections.join("\n\n"));
+    };
+
+    const handleRegenerateQuestions = async () => {
+      if (!entry.qa_thread_id || isRegeneratingQuestions) {
+        return;
+      }
+
+      setIsRegeneratingQuestions(true);
+      setRegenerateError(null);
+      try {
+        await invoke("regenerate_qa_questions", {
+          threadId: entry.qa_thread_id,
+        });
+      } catch (error) {
+        console.error("Failed to regenerate questions:", error);
+        setRegenerateError(
+          t(
+            "settings.history.moreQuestionsError",
+            "Failed to generate more questions.",
+          ),
+        );
+      } finally {
+        setIsRegeneratingQuestions(false);
+      }
+    };
+
+    const handleRegenerateNarrative = async () => {
+      if (!entry.qa_thread_id || isRegeneratingNarrative) {
+        return;
+      }
+
+      setIsRegeneratingNarrative(true);
+      setRegenerateNarrativeError(null);
+      try {
+        await invoke("regenerate_qa_narrative", {
+          threadId: entry.qa_thread_id,
+        });
+      } catch (error) {
+        console.error("Failed to regenerate narrative:", error);
+        setRegenerateNarrativeError(
+          t(
+            "settings.history.regenerateNarrativeError",
+            "Failed to regenerate narrative.",
+          ),
+        );
+      } finally {
+        setIsRegeneratingNarrative(false);
+      }
+    };
+
+    const handleToggleExpanded = useCallback(() => {
+      if (isExpanded) {
+        onCollapse();
+        return;
+      }
+      onSelect();
+    }, [isExpanded, onCollapse, onSelect]);
+
+    const handleCollapsedActivate = useCallback(() => {
+      if (!isExpanded) {
+        onSelect();
+      }
+    }, [isExpanded, onSelect]);
+
+    const handleCollapsedKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (isExpanded) {
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      },
+      [isExpanded, onSelect],
+    );
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        copyNarrative: handleCopyNarrative,
+        copyFullReport: handleCopyFullReport,
+        regenerateNarrative: () => void handleRegenerateNarrative(),
+        regenerateQuestions: () => void handleRegenerateQuestions(),
+        deleteEntry: () => {
+          const nextArmed = !isDeleteArmed;
+          void handleDeleteEntry();
+          return nextArmed;
+        },
+        getDeleteArmed: () => isDeleteArmed,
+      }),
+      [
+        handleCopyNarrative,
+        handleCopyFullReport,
+        handleRegenerateNarrative,
+        handleRegenerateQuestions,
+        handleDeleteEntry,
+        isDeleteArmed,
+      ],
+    );
+
+    useEffect(() => {
+      return () => {
+        if (deleteArmTimer.current) {
+          window.clearTimeout(deleteArmTimer.current);
+        }
+      };
+    }, []);
+
+    return (
+      <div
+        className={`group relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 ${
+          needsAttention ? "border-logo-primary/30" : "border-mid-gray/20"
+        } ${
+          isExpanded
+            ? "border-mid-gray/40 shadow-[0_8px_22px_-18px_rgba(15,15,15,0.6)] ring-1 ring-mid-gray/20"
+            : "cursor-pointer hover:bg-mid-gray/5 hover:border-mid-gray/40"
         }`}
+        onClick={isExpanded ? undefined : handleCollapsedActivate}
+        onKeyDown={isExpanded ? undefined : handleCollapsedKeyDown}
+        role={isExpanded ? undefined : "button"}
+        tabIndex={isExpanded ? undefined : 0}
       >
-        <div className="flex flex-col items-start gap-1">
-          {!isExpanded ? (
-            <>
-              <div className="flex items-center gap-2">
-                {showStatusIndicators ? (
-                  <>
-                    <div
-                      className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
-                      title={getSyncStatusTitle()}
-                    />
-                    <div
-                      className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
-                      title={getAiStatusTitle()}
-                    />
-                  </>
+        {needsAttention ? (
+          <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-logo-primary/40" />
+        ) : null}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            handleToggleExpanded();
+          }}
+          aria-expanded={isExpanded}
+          className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
+            isExpanded ? "hover:bg-mid-gray/5" : ""
+          }`}
+        >
+          <div className="flex flex-col items-start gap-1">
+            {!isExpanded ? (
+              <>
+                <div className="flex items-center gap-2">
+                  {showStatusIndicators ? (
+                    <>
+                      <div
+                        className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
+                        title={getSyncStatusTitle()}
+                      />
+                      <div
+                        className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
+                        title={getAiStatusTitle()}
+                      />
+                    </>
+                  ) : null}
+                  <p className="text-base font-semibold text-text/90">
+                    {formattedDate}
+                  </p>
+                  <span
+                    className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${
+                      needsAttention ? "text-text/80" : "text-mid-gray/70"
+                    }`}
+                  >
+                    {entryStateLabel}
+                  </span>
+                </div>
+                {attentionSublabel ? (
+                  <span className="text-xs text-text/60">
+                    {attentionSublabel}
+                  </span>
                 ) : null}
-                <p className="text-base font-semibold text-text/90">
-                  {formattedDate}
-                </p>
-                <span
-                  className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${
-                    needsAttention
-                      ? "text-text/80"
-                      : "text-mid-gray/70"
-                  }`}
-                >
-                  {entryStateLabel}
-                </span>
-              </div>
-              {attentionSublabel ? (
-                <span className="text-xs text-text/60">
-                  {attentionSublabel}
-                </span>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-        <div className="ml-auto flex items-center text-xs font-medium text-text/60 self-start">
-          {isExpanded ? (
-            <ChevronUp width={14} height={14} className="opacity-100" />
-          ) : (
-            <ChevronRight
-              width={14}
-              height={14}
-              className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
-            />
-          )}
-        </div>
-      </button>
-      {isExpanded ? (
-        <div className="space-y-5">
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                {t("settings.history.draftNarrativeLabel")}
-              </div>
-              {isNarrativeGenerating ? (
-                <span className="text-xs text-text/50">
-                  {t(
-                    "settings.history.regenerateNarrativeLoading",
-                    "Regenerating...",
-                  )}
-                </span>
-              ) : null}
-            </div>
-            {regenerateNarrativeError ? (
-              <div className="text-xs text-red-300">
-                {regenerateNarrativeError}
-              </div>
+              </>
             ) : null}
-            <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-              {narrativeDisplayText}
-            </p>
-          </section>
-
-          {qaItems.length > 0 || canRegenerateQuestions ? (
-            <section className="space-y-2.5 border-t border-mid-gray/20 pt-4 text-text/85">
+          </div>
+          <div className="ml-auto flex items-center text-xs font-medium text-text/60 self-start">
+            {isExpanded ? (
+              <ChevronUp width={14} height={14} className="opacity-100" />
+            ) : (
+              <ChevronRight
+                width={14}
+                height={14}
+                className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+              />
+            )}
+          </div>
+        </button>
+        {isExpanded ? (
+          <div className="space-y-5">
+            <section className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {t("settings.history.followUpLabel")}
+                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                  {t("settings.history.draftNarrativeLabel")}
                 </div>
+                {isNarrativeGenerating ? (
+                  <span className="text-xs text-text/50">
+                    {t(
+                      "settings.history.regenerateNarrativeLoading",
+                      "Regenerating...",
+                    )}
+                  </span>
+                ) : null}
               </div>
-              {regenerateError ? (
-                <div className="text-xs text-red-300">{regenerateError}</div>
-              ) : null}
-              {qaItems.length > 0 ? (
-                <div className="space-y-1.5">
-                  {qaItems.map((item, index) => (
-                    <div
-                      key={`${item.question}-${index}`}
-                      className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
-                    >
-                      {item.status ? (
-                        <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
-                          {item.status === "answered"
-                            ? t("settings.history.answeredLabel", "Answered")
-                            : t("settings.history.pendingLabel", "Pending")}
-                        </div>
-                      ) : null}
-                      <div className="text-sm text-text/90">
-                        <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                          {t("settings.history.questionPrefix")}
-                        </span>{" "}
-                        {item.question}
-                      </div>
-                      <div className="text-sm text-text/80">
-                        <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                          {t("settings.history.answerPrefix")}
-                        </span>{" "}
-                        {item.answer && item.answer.length > 0 ? (
-                          item.answer
-                        ) : (
-                          <span className="text-text/50">{notAnsweredLabel}</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+              {regenerateNarrativeError ? (
+                <div className="text-xs text-red-300">
+                  {regenerateNarrativeError}
                 </div>
               ) : null}
-              {showAiError ? (
-                <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
-                  {entry.qa_last_error}
-                </div>
-              ) : null}
+              <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+                {narrativeDisplayText}
+              </p>
             </section>
-          ) : null}
 
-          <section className="space-y-2 border-t border-mid-gray/20 pt-4">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
-              {t("settings.history.transcriptLabel")}
+            {qaItems.length > 0 || canRegenerateQuestions ? (
+              <section className="space-y-2.5 border-t border-mid-gray/20 pt-4 text-text/85">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
+                    {t("settings.history.followUpLabel")}
+                  </div>
+                </div>
+                {regenerateError ? (
+                  <div className="text-xs text-red-300">{regenerateError}</div>
+                ) : null}
+                {qaItems.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {qaItems.map((item, index) => (
+                      <div
+                        key={`${item.question}-${index}`}
+                        className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
+                      >
+                        {item.status ? (
+                          <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
+                            {item.status === "answered"
+                              ? t("settings.history.answeredLabel", "Answered")
+                              : t("settings.history.pendingLabel", "Pending")}
+                          </div>
+                        ) : null}
+                        <div className="text-sm text-text/90">
+                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                            {t("settings.history.questionPrefix")}
+                          </span>{" "}
+                          {item.question}
+                        </div>
+                        <div className="text-sm text-text/80">
+                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                            {t("settings.history.answerPrefix")}
+                          </span>{" "}
+                          {item.answer && item.answer.length > 0 ? (
+                            item.answer
+                          ) : (
+                            <span className="text-text/50">
+                              {notAnsweredLabel}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {showAiError ? (
+                  <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                    {entry.qa_last_error}
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
+                {t("settings.history.transcriptLabel")}
+              </div>
+              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+                {transcriptText.length > 0 ? transcriptText : "--"}
+              </p>
+            </section>
+
+            <div className="border-t border-mid-gray/20 pt-3">
+              <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
             </div>
-            <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+          </div>
+        ) : (
+          <div>
+            <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap cursor-pointer">
               {transcriptText.length > 0 ? transcriptText : "--"}
             </p>
-          </section>
-
-          <div className="border-t border-mid-gray/20 pt-3">
-            <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
           </div>
-        </div>
-      ) : (
-        <div>
-          <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap cursor-pointer">
-            {transcriptText.length > 0 ? transcriptText : "--"}
-          </p>
-        </div>
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
   },
 );
 

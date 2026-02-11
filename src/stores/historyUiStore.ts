@@ -14,7 +14,9 @@ interface HistoryUiStore {
   ) => void;
   refreshArmTtl: () => void;
   setInterviewMode: (enabled: boolean) => void;
-  seedLastActivatedAt: (entries: Array<{ id: number; timestamp: number }>) => void;
+  seedLastActivatedAt: (
+    entries: Array<{ id: number; timestamp: number }>,
+  ) => void;
   setLastActivatedAtFromEntries: (
     entries: Array<{ id: number; timestamp: number }>,
   ) => void;

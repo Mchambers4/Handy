@@ -88,12 +88,15 @@
 ### Parallel Execution Examples
 
 **User Story 1**:
+
 - T008 (LLM dropdown UI components) and T010 (LLM model hook/state) can run in parallel.
 
 **User Story 2**:
+
 - T014 (backend delete + fallback) and T015 (UI delete action) can run in parallel.
 
 **User Story 3**:
+
 - T017 (emit events) and T018 (subscribe/show progress) can run in parallel.
 
 ---

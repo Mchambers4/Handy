@@ -67,13 +67,13 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     useState(false);
 
   // Use settings directly as single source of truth
-  const baseUrl = isInternalProvider ? "" : selectedProvider?.base_url ?? "";
+  const baseUrl = isInternalProvider ? "" : (selectedProvider?.base_url ?? "");
   const apiKey = isInternalProvider
     ? ""
-    : settings?.post_process_api_keys?.[selectedProviderId] ?? "";
+    : (settings?.post_process_api_keys?.[selectedProviderId] ?? "");
   const model = isInternalProvider
     ? ""
-    : settings?.post_process_models?.[selectedProviderId] ?? "";
+    : (settings?.post_process_models?.[selectedProviderId] ?? "");
 
   const providerOptions = useMemo<DropdownOption[]>(() => {
     return providers.map((provider) => ({
@@ -158,7 +158,12 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
   const handleRefreshModels = useCallback(() => {
     if (isAppleProvider || isInternalProvider) return;
     void fetchPostProcessModels(selectedProviderId);
-  }, [fetchPostProcessModels, isAppleProvider, isInternalProvider, selectedProviderId]);
+  }, [
+    fetchPostProcessModels,
+    isAppleProvider,
+    isInternalProvider,
+    selectedProviderId,
+  ]);
 
   const availableModelsRaw = isInternalProvider
     ? []

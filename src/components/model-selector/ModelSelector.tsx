@@ -457,7 +457,11 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
           showText={settings?.debug_mode ?? false}
           showIndicator={settings?.debug_mode ?? false}
           isDropdownOpen={isDropdownOpen}
-          onClick={settings?.debug_mode ? () => setIsDropdownOpen((prev) => !prev) : undefined}
+          onClick={
+            settings?.debug_mode
+              ? () => setIsDropdownOpen((prev) => !prev)
+              : undefined
+          }
         />
         {settings?.debug_mode && isDropdownOpen ? (
           <ModelDropdown
