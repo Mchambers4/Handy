@@ -9,7 +9,7 @@ import React, {
 import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight, ChevronUp } from "lucide-react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
@@ -35,6 +35,7 @@ export const HistorySettings: React.FC = () => {
   const { settings } = useSettings();
   const osType = useOsType();
   const needsAttentionLabel = "Needs attention";
+  const analyzingLabel = "Analyzing";
   const readyForReviewLabel = "Ready for review";
   const earlierLabel = "Earlier";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
@@ -816,7 +817,9 @@ export const HistorySettings: React.FC = () => {
                     disabled={!hasHeroNarrative}
                     className="h-7 whitespace-nowrap"
                   >
-                    {t("settings.history.copyNarrative")}
+                    {copyIndicator === "narrative"
+                      ? t("settings.history.copiedLabel", "Copied")
+                      : t("settings.history.copyNarrative")}
                   </Button>
                   <Button
                     size="sm"
@@ -825,7 +828,9 @@ export const HistorySettings: React.FC = () => {
                     disabled={!hasHeroNarrative}
                     className="h-7 whitespace-nowrap"
                   >
-                    {t("settings.history.copyFullReport")}
+                    {copyIndicator === "report"
+                      ? t("settings.history.copiedLabel", "Copied")
+                      : t("settings.history.copyFullReport")}
                   </Button>
                   <div className="relative" ref={moreMenuRef}>
                     <button
@@ -895,11 +900,6 @@ export const HistorySettings: React.FC = () => {
                       </div>
                     ) : null}
                   </div>
-                  {copyIndicator ? (
-                    <span className="text-xs text-text/60 whitespace-nowrap">
-                      {t("settings.history.copiedLabel", "Copied")}
-                    </span>
-                  ) : null}
                 </div>
               </div>
               {isInterviewMode ? (
@@ -1058,6 +1058,33 @@ export const HistorySettings: React.FC = () => {
               </div>
               <div className="space-y-4">
                 {queueGroups.needsAttention.map((entry) => (
+                  <HistoryEntryComponent
+                    key={entry.id}
+                    entry={entry}
+                    threadDetail={
+                      entry.qa_thread_id
+                        ? qaThreadDetails[entry.qa_thread_id]
+                        : undefined
+                    }
+                    isExpanded={activeRecordingId === entry.id}
+                    onSelect={() => armActiveIncident(entry.id)}
+                    onCollapse={() => disarmActiveIncident("unknown")}
+                    showStatusIndicators={settings?.debug_mode ?? false}
+                    onCopyContent={copyToClipboard}
+                    getAudioUrl={getAudioUrl}
+                    deleteAudio={deleteAudioEntry}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {queueGroups.analyzing.length > 0 ? (
+            <div className="recordings-queue-group space-y-3">
+              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
+                {analyzingLabel}
+              </div>
+              <div className="space-y-4">
+                {queueGroups.analyzing.map((entry) => (
                   <HistoryEntryComponent
                     key={entry.id}
                     entry={entry}
@@ -1506,7 +1533,7 @@ const HistoryEntryComponent = React.forwardRef<
           handleToggleExpanded();
         }}
         aria-expanded={isExpanded}
-        className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-3 py-2 -mx-3 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
+        className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
           isExpanded ? "hover:bg-mid-gray/5" : ""
         }`}
       >
@@ -1547,13 +1574,9 @@ const HistoryEntryComponent = React.forwardRef<
             </>
           ) : null}
         </div>
-        <div className="flex items-center gap-1 text-xs font-medium text-text/60 self-start">
+        <div className="ml-auto flex items-center text-xs font-medium text-text/60 self-start">
           {isExpanded ? (
-            <ChevronDown
-              width={14}
-              height={14}
-              className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
-            />
+            <ChevronUp width={14} height={14} className="opacity-100" />
           ) : (
             <ChevronRight
               width={14}
@@ -1590,9 +1613,9 @@ const HistoryEntryComponent = React.forwardRef<
           </section>
 
           {qaItems.length > 0 || canRegenerateQuestions ? (
-            <section className="space-y-3 border-t border-mid-gray/20 pt-4 text-text/85">
+            <section className="space-y-2.5 border-t border-mid-gray/20 pt-4 text-text/85">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
                   {t("settings.history.followUpLabel")}
                 </div>
               </div>
@@ -1600,11 +1623,11 @@ const HistoryEntryComponent = React.forwardRef<
                 <div className="text-xs text-red-300">{regenerateError}</div>
               ) : null}
               {qaItems.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {qaItems.map((item, index) => (
                     <div
                       key={`${item.question}-${index}`}
-                      className="rounded-md border border-mid-gray/20 bg-mid-gray/5 px-3 py-2.5 space-y-1"
+                      className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
                     >
                       {item.status ? (
                         <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">

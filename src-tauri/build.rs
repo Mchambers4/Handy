@@ -156,6 +156,46 @@ fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::pat
             println!("cargo:warning=Failed to copy llama-server: {err}");
         }
     }
+
+    if cfg!(target_os = "windows") {
+        copy_llama_server_runtime_dlls(&server_path, &resources_dir);
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn copy_llama_server_runtime_dlls(server_path: &std::path::Path, resources_dir: &std::path::Path) {
+    use std::fs;
+
+    let Some(server_dir) = server_path.parent() else {
+        println!("cargo:warning=Failed to resolve llama-server directory");
+        return;
+    };
+
+    let Ok(entries) = fs::read_dir(server_dir) else {
+        println!("cargo:warning=Failed to read llama-server directory for DLLs");
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .map(|ext| ext.eq_ignore_ascii_case("dll"))
+            .unwrap_or(false)
+        {
+            let Some(file_name) = path.file_name() else {
+                continue;
+            };
+            let output_path = resources_dir.join(file_name);
+            if let Err(err) = fs::copy(&path, &output_path) {
+                println!(
+                    "cargo:warning=Failed to copy llama-server dependency {}: {err}",
+                    path.display()
+                );
+            }
+        }
+    }
 }
 
 /// Generate tray menu translations from frontend locale files.
