@@ -849,10 +849,11 @@ impl ShortcutAction for TranscribeAction {
                                         .get_entry_by_id(entry_id)
                                         .await
                                     {
-                                        Ok(Some(entry)) => HistoryManager::format_transcript_text(
-                                            entry.timestamp,
-                                            &cleaned_transcript,
-                                        ),
+                                        Ok(Some(_entry)) => {
+                                            HistoryManager::format_initial_transcript_text(
+                                                &cleaned_transcript,
+                                            )
+                                        }
                                         _ => cleaned_transcript.clone(),
                                     };
                                     if let Err(e) = qa_clone

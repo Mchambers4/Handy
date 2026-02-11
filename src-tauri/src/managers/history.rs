@@ -129,6 +129,10 @@ impl HistoryManager {
         format!("Recorded: {}\n\n{}", label, trimmed)
     }
 
+    pub fn format_initial_transcript_text(text: &str) -> String {
+        text.trim().to_string()
+    }
+
     pub fn new(app_handle: &AppHandle) -> Result<Self> {
         // Create recordings directory in app data dir
         let app_data_dir = app_handle.path().app_data_dir()?;
@@ -264,9 +268,9 @@ impl HistoryManager {
         let timestamp = Utc::now().timestamp();
         let file_name = format!("bp-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
-        let transcription_text = Self::format_transcript_text(timestamp, &transcription_text);
+        let transcription_text = Self::format_initial_transcript_text(&transcription_text);
         let post_processed_text = post_processed_text
-            .map(|text| Self::format_transcript_text(timestamp, &text));
+            .map(|text| Self::format_initial_transcript_text(&text));
 
         // Save WAV file
         let file_path = self.recordings_dir.join(&file_name);

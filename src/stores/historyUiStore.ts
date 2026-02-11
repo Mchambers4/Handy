@@ -15,6 +15,9 @@ interface HistoryUiStore {
   refreshArmTtl: () => void;
   setInterviewMode: (enabled: boolean) => void;
   seedLastActivatedAt: (entries: Array<{ id: number; timestamp: number }>) => void;
+  setLastActivatedAtFromEntries: (
+    entries: Array<{ id: number; timestamp: number }>,
+  ) => void;
   getLastActivatedAt: (id: number) => number | undefined;
 }
 
@@ -94,6 +97,20 @@ export const useHistoryUiStore = create<HistoryUiStore>((set, get) => ({
         return state;
       }
 
+      return { lastActivatedAt: next };
+    });
+  },
+
+  setLastActivatedAtFromEntries: (entries) => {
+    if (entries.length === 0) {
+      return;
+    }
+
+    set((state) => {
+      const next = { ...state.lastActivatedAt };
+      entries.forEach((entry) => {
+        next[entry.id] = entry.timestamp;
+      });
       return { lastActivatedAt: next };
     });
   },

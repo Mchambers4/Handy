@@ -1,8 +1,15 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+  useImperativeHandle,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
-import { Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
@@ -13,6 +20,15 @@ import { useSettings } from "@/hooks/useSettings";
 import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
+
+interface HistoryEntryActionsHandle {
+  copyNarrative: () => void;
+  copyFullReport: () => void;
+  regenerateNarrative: () => void;
+  regenerateQuestions: () => void;
+  deleteEntry: () => boolean;
+  getDeleteArmed: () => boolean;
+}
 
 export const HistorySettings: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -26,11 +42,22 @@ export const HistorySettings: React.FC = () => {
   const [isHeroArmed, setIsHeroArmed] = useState(false);
   const [armedThreadId, setArmedThreadId] = useState<string | null>(null);
   const [heroRecordError, setHeroRecordError] = useState<string | null>(null);
+  const [copyIndicator, setCopyIndicator] = useState<"narrative" | "report" | null>(
+    null,
+  );
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [moreMenuIndex, setMoreMenuIndex] = useState(0);
+  const [isHeroDeleteArmed, setIsHeroDeleteArmed] = useState(false);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const activeEntryActionsRef = useRef<HistoryEntryActionsHandle | null>(null);
+  const moreMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousActiveRecordingId = useRef<number | null>(null);
+  const historyEntriesRef = useRef<HistoryEntry[]>([]);
   const {
     activeRecordingId,
     isInterviewMode,
@@ -39,10 +66,15 @@ export const HistorySettings: React.FC = () => {
     disarmActiveIncident,
     refreshArmTtl,
     seedLastActivatedAt,
+    setLastActivatedAtFromEntries,
     setInterviewMode,
   } = useHistoryUiStore();
 
   useAppendArmingSafety();
+
+  useEffect(() => {
+    historyEntriesRef.current = historyEntries;
+  }, [historyEntries]);
 
   const selectedEntry = useMemo(() => {
     if (activeRecordingId === null) {
@@ -99,6 +131,8 @@ export const HistorySettings: React.FC = () => {
     [sortedHistoryEntriesExcludingActive],
   );
 
+  const needsAttentionCount = queueGroups.needsAttention.length;
+
   const readyHeroEntry = useMemo(() => {
     if (queueGroups.readyForReview.length === 0) {
       return null;
@@ -142,10 +176,7 @@ export const HistorySettings: React.FC = () => {
       String(selectedEntry.timestamp),
       i18n.language,
     );
-    const transcriptText = selectedEntry.transcription_text.trim();
-    const firstLine = transcriptText.split("\n").find((line) => line.trim()) ?? "";
-    const preview = firstLine.length > 0 ? ` - ${firstLine}` : "";
-    return `${formattedDate}${preview}`;
+    return formattedDate;
   }, [i18n.language, selectedEntry]);
 
   const orderedPendingQuestions = useMemo(() => {
@@ -234,6 +265,15 @@ export const HistorySettings: React.FC = () => {
     try {
       const result = await commands.getHistoryEntries();
       if (result.status === "ok") {
+        const previousIds = new Set(
+          historyEntriesRef.current.map((entry) => entry.id),
+        );
+        const newEntries = result.data.filter(
+          (entry) => !previousIds.has(entry.id),
+        );
+        if (newEntries.length > 0) {
+          setLastActivatedAtFromEntries(newEntries);
+        }
         seedLastActivatedAt(result.data);
         setHistoryEntries(result.data);
         setQaThreadDetails({});
@@ -243,7 +283,7 @@ export const HistorySettings: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [seedLastActivatedAt]);
+  }, [seedLastActivatedAt, setLastActivatedAtFromEntries]);
 
   useEffect(() => {
     loadHistoryEntries();
@@ -370,6 +410,21 @@ export const HistorySettings: React.FC = () => {
       console.error("Failed to clear QA answer target:", error);
     });
   }, []);
+
+  useEffect(() => {
+    if (!isInterviewMode || !selectedEntry) {
+      return;
+    }
+
+    if (followUpAvailableCount > 0) {
+      return;
+    }
+
+    setInterviewMode(false);
+    if (isHeroArmed) {
+      handleCancelHeroArm();
+    }
+  }, [followUpAvailableCount, handleCancelHeroArm, isHeroArmed, isInterviewMode, selectedEntry, setInterviewMode]);
 
   const handleEnterInterviewMode = () => {
     if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
@@ -502,6 +557,175 @@ export const HistorySettings: React.FC = () => {
         "Press your record hotkey to answer.",
       );
 
+  const hasHeroNarrative = Boolean(
+    selectedEntry?.draft_narrative && selectedEntry.draft_narrative.trim().length > 0,
+  );
+  const canHeroRegenerate = Boolean(selectedEntry?.qa_thread_id);
+
+  const closeMoreMenu = useCallback((restoreFocus = true) => {
+    setIsMoreMenuOpen(false);
+    setIsHeroDeleteArmed(false);
+    if (restoreFocus) {
+      window.setTimeout(() => {
+        moreMenuButtonRef.current?.focus();
+      }, 0);
+    }
+  }, []);
+
+  const focusMenuItem = useCallback(
+    (startIndex: number, direction: 1 | -1 = 1) => {
+      const items = moreMenuItemRefs.current;
+      if (items.length === 0) {
+        return;
+      }
+      let index = startIndex;
+      for (let i = 0; i < items.length; i += 1) {
+        if (index < 0) {
+          index = items.length - 1;
+        }
+        if (index >= items.length) {
+          index = 0;
+        }
+        const candidate = items[index];
+        if (candidate && !candidate.disabled) {
+          candidate.focus();
+          setMoreMenuIndex(index);
+          return;
+        }
+        index += direction;
+      }
+    },
+    [],
+  );
+
+  const registerMoreMenuItem = useCallback(
+    (index: number) => (node: HTMLButtonElement | null) => {
+      moreMenuItemRefs.current[index] = node;
+    },
+    [],
+  );
+
+  const handleMoreMenuKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMoreMenu();
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        focusMenuItem(moreMenuIndex + 1, 1);
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        focusMenuItem(moreMenuIndex - 1, -1);
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        focusMenuItem(0, 1);
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        focusMenuItem(moreMenuItemRefs.current.length - 1, -1);
+      }
+    },
+    [closeMoreMenu, focusMenuItem, moreMenuIndex],
+  );
+
+  const handleHeroCopyNarrative = useCallback(() => {
+    if (!hasHeroNarrative) {
+      return;
+    }
+    activeEntryActionsRef.current?.copyNarrative();
+    setCopyIndicator("narrative");
+    window.setTimeout(() => setCopyIndicator(null), 2000);
+  }, [hasHeroNarrative]);
+
+  const handleHeroCopyFullReport = useCallback(() => {
+    if (!hasHeroNarrative) {
+      return;
+    }
+    activeEntryActionsRef.current?.copyFullReport();
+    setCopyIndicator("report");
+    window.setTimeout(() => setCopyIndicator(null), 2000);
+  }, [hasHeroNarrative]);
+
+  const handleHeroRegenerateNarrative = useCallback(() => {
+    activeEntryActionsRef.current?.regenerateNarrative();
+    closeMoreMenu();
+  }, [closeMoreMenu]);
+
+  const handleHeroRegenerateQuestions = useCallback(() => {
+    activeEntryActionsRef.current?.regenerateQuestions();
+    closeMoreMenu();
+  }, [closeMoreMenu]);
+
+  const handleHeroDeleteEntry = useCallback(() => {
+    const nextArmed = activeEntryActionsRef.current?.deleteEntry() ?? false;
+    setIsHeroDeleteArmed(nextArmed);
+    if (!nextArmed) {
+      closeMoreMenu();
+    }
+  }, [closeMoreMenu]);
+
+  useEffect(() => {
+    setCopyIndicator(null);
+    setIsMoreMenuOpen(false);
+    setIsHeroDeleteArmed(false);
+  }, [activeRecordingId]);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) {
+      return;
+    }
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(event.target as Node) &&
+        !moreMenuButtonRef.current?.contains(event.target as Node)
+      ) {
+        closeMoreMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [closeMoreMenu, isMoreMenuOpen]);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) {
+      return;
+    }
+    setIsHeroDeleteArmed(activeEntryActionsRef.current?.getDeleteArmed() ?? false);
+    window.setTimeout(() => {
+      focusMenuItem(0, 1);
+    }, 0);
+  }, [focusMenuItem, isMoreMenuOpen]);
+
+  const moreMenuItems = [
+    {
+      key: "regenerate-narrative",
+      label: t("settings.history.regenerateNarrative", "Regenerate Narrative"),
+      onSelect: handleHeroRegenerateNarrative,
+      disabled: !canHeroRegenerate,
+    },
+    {
+      key: "generate-questions",
+      label: t("settings.history.generateNewQuestions", "Generate New Questions"),
+      onSelect: handleHeroRegenerateQuestions,
+      disabled: !canHeroRegenerate,
+    },
+    {
+      key: "delete-entry",
+      label: isHeroDeleteArmed
+        ? t("settings.history.deleteConfirm", "Delete Entry (Confirm)")
+        : t("settings.history.deleteEntry", "Delete Entry"),
+      onSelect: handleHeroDeleteEntry,
+      disabled: false,
+      destructive: true,
+    },
+  ];
+  const moreMenuId = "active-incident-menu";
+
   if (loading) {
     return (
       <div className="max-w-3xl w-full mx-auto space-y-6">
@@ -556,123 +780,253 @@ export const HistorySettings: React.FC = () => {
         </div>
         {selectedEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
-            <div className="rounded-xl border border-mid-gray/20 bg-mid-gray/5 px-4 py-3">
-              <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
-                {t("settings.history.activeIncidentLabel", "ACTIVE INCIDENT")}
-              </div>
-              <div className="mt-1 text-sm text-text/85">
-                {activeIncidentLabel ??
-                  t(
-                    "settings.history.activeIncidentFallback",
-                    "Selected recording",
-                  )}
-              </div>
-            </div>
-            {isInterviewMode ? (
-              <div className="mt-4">
-                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {questionNumber && totalQuestionCount
-                    ? t(
-                        "settings.history.questionCountLabel",
-                        `Question ${questionNumber} of ${totalQuestionCount}`,
-                      )
-                    : t("settings.history.nextQuestionLabel")}
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1">
+                  <div className="text-base font-semibold text-text/90">
+                    {activeIncidentLabel ??
+                      t(
+                        "settings.history.activeIncidentFallback",
+                        "Selected recording",
+                      )}
+                  </div>
+                  <div className="text-xs text-text/60">
+                    {isInterviewMode || followUpAvailableCount > 0
+                      ? needsAttentionLabel
+                      : readyForReviewLabel}
+                  </div>
+                  {!isInterviewMode && followUpAvailableCount === 0 ? (
+                    <>
+                      <div className="text-xs text-text/60">
+                        {t(
+                          "settings.history.noFollowUp",
+                          "No follow-up questions.",
+                        )}
+                      </div>
+                      <div className="text-[10px] text-text/50">
+                        {appendHotkeyInstruction}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
-                <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-                  {currentQuestionText ??
-                    t(
-                      "settings.history.waitingForQuestion",
-                      "Waiting for next question...",
-                    )}
-                </div>
-                <div className="mt-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button
-                      onClick={handleAnswerNextQuestion}
-                      disabled={isHeroArmed}
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <Button
+                    size="sm"
+                    onClick={handleHeroCopyNarrative}
+                    disabled={!hasHeroNarrative}
+                    className="h-7 whitespace-nowrap"
+                  >
+                    {t("settings.history.copyNarrative")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleHeroCopyFullReport}
+                    disabled={!hasHeroNarrative}
+                    className="h-7 whitespace-nowrap"
+                  >
+                    {t("settings.history.copyFullReport")}
+                  </Button>
+                  <div className="relative" ref={moreMenuRef}>
+                    <button
+                      type="button"
+                      ref={moreMenuButtonRef}
+                      aria-haspopup="menu"
+                      aria-expanded={isMoreMenuOpen}
+                      aria-controls={moreMenuId}
+                      className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+                      onClick={() =>
+                        setIsMoreMenuOpen((prev) => !prev)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setIsMoreMenuOpen(true);
+                        }
+                      }}
                     >
-                      {isHeroArmed
-                        ? t(
-                            "settings.history.waitingForHotkey",
-                            "Waiting for hotkey...",
-                          )
-                        : t("settings.history.answerQuestion")}
-                    </Button>
-                    {isHeroArmed ? (
+                      ⋯
+                    </button>
+                    {isMoreMenuOpen ? (
+                      <div
+                        id={moreMenuId}
+                        role="menu"
+                        aria-orientation="vertical"
+                        className="absolute right-0 top-full z-50 mt-2 w-56 rounded-md border border-mid-gray/30 bg-background shadow-lg"
+                        onKeyDown={handleMoreMenuKeyDown}
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          ref={registerMoreMenuItem(0)}
+                          onClick={moreMenuItems[0].onSelect}
+                          disabled={moreMenuItems[0].disabled}
+                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {moreMenuItems[0].label}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          ref={registerMoreMenuItem(1)}
+                          onClick={moreMenuItems[1].onSelect}
+                          disabled={moreMenuItems[1].disabled}
+                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {moreMenuItems[1].label}
+                        </button>
+                        <div
+                          role="separator"
+                          className="my-1 h-px bg-mid-gray/20"
+                        />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          ref={registerMoreMenuItem(2)}
+                          onClick={moreMenuItems[2].onSelect}
+                          className={`w-full px-3 py-2 text-left text-sm transition-colors ${
+                            isHeroDeleteArmed
+                              ? "text-red-100 bg-red-500/15 border border-red-400/60"
+                              : "text-red-200 hover:bg-red-500/10"
+                          }`}
+                        >
+                          {moreMenuItems[2].label}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                  {copyIndicator ? (
+                    <span className="text-xs text-text/60 whitespace-nowrap">
+                      {t("settings.history.copiedLabel", "Copied")}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              {isInterviewMode ? (
+                <div>
+                  <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                    {questionNumber && totalQuestionCount
+                      ? t(
+                          "settings.history.questionCountLabel",
+                          `Question ${questionNumber} of ${totalQuestionCount}`,
+                        )
+                      : t("settings.history.nextQuestionLabel")}
+                  </div>
+                  <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
+                    {currentQuestionText ??
+                      t(
+                        "settings.history.waitingForQuestion",
+                        "Waiting for next question...",
+                      )}
+                  </div>
+                  <div className="mt-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        onClick={handleAnswerNextQuestion}
+                        disabled={isHeroArmed}
+                      >
+                        {isHeroArmed
+                          ? t(
+                              "settings.history.waitingForHotkey",
+                              "Waiting for hotkey...",
+                            )
+                          : t("settings.history.answerQuestion")}
+                      </Button>
+                      {isHeroArmed ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={handleCancelHeroArm}
+                          className="text-text/70 hover:text-text"
+                        >
+                          {t("settings.history.cancel", "Cancel")}
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={handleCancelHeroArm}
+                        onClick={handleExitInterviewMode}
                         className="text-text/70 hover:text-text"
                       >
-                        {t("settings.history.cancel", "Cancel")}
+                        {t("settings.history.exitQuestions", "Exit questions")}
                       </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={handleExitInterviewMode}
-                      className="text-text/70 hover:text-text"
-                    >
-                      {t("settings.history.exitQuestions", "Exit questions")}
-                    </Button>
+                    </div>
+                    <div className="mt-2 text-xs text-text/60">
+                      {answerHotkeyInstruction}
+                    </div>
                   </div>
-                  <div className="mt-2 text-xs text-text/60">
-                    {answerHotkeyInstruction}
-                  </div>
+                  {heroRecordError ? (
+                    <div className="pt-3 text-xs text-red-300">
+                      {heroRecordError}
+                    </div>
+                  ) : null}
                 </div>
-                {heroRecordError ? (
-                  <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
-                ) : null}
-              </div>
-            ) : (
-              <div className="mt-4 space-y-3">
-                <div>
-                  {followUpAvailableCount > 0 ? (
-                    <>
-                      <div className="text-base text-text/90">
-                        {t(
-                          "settings.history.followUpAvailable",
-                          `${followUpAvailableCount} follow-up questions available`,
-                          { count: followUpAvailableCount },
-                        )}
-                      </div>
-                      <div className="mt-1 text-xs text-text/60">
-                        {t(
-                          "settings.history.followUpHelper",
-                          "Answering them will help complete the report.",
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="text-base text-text/80">
+              ) : followUpAvailableCount > 0 ? (
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-base text-text/90">
                       {t(
-                        "settings.history.noFollowUp",
-                        "No follow-up questions available.",
+                        "settings.history.followUpAvailable",
+                        `${followUpAvailableCount} follow-up questions available`,
+                        { count: followUpAvailableCount },
                       )}
                     </div>
-                  )}
-                </div>
-                {followUpAvailableCount > 0 ? (
+                    <div className="mt-1 text-xs text-text/60">
+                      {t(
+                        "settings.history.followUpHelper",
+                        "Answering them will help complete the report.",
+                      )}
+                    </div>
+                  </div>
                   <Button onClick={handleEnterInterviewMode}>
                     {t("settings.history.answerQuestions", "Answer questions")}
                   </Button>
-                ) : null}
-                <div className="text-xs text-text/60">
-                  {appendHotkeyInstruction}
+                  <div className="text-xs text-text/60">
+                    {appendHotkeyInstruction}
+                  </div>
                 </div>
-              </div>
-            )}
+              ) : null}
+            </div>
+          </div>
+        ) : needsAttentionCount > 0 ? (
+          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+              {t("settings.history.needsAttentionLabel", "Needs attention")}
+            </div>
+            <div className="mt-2 text-base text-text/80">
+              {needsAttentionCount === 1
+                ? t(
+                    "settings.history.needsAttentionSingle",
+                    "1 incident needs clarification.",
+                  )
+                : t(
+                    "settings.history.needsAttentionPlural",
+                    `${needsAttentionCount} incidents need clarification.`,
+                    { count: needsAttentionCount },
+                  )}
+            </div>
+            <div className="mt-2 text-xs text-text/60">
+              {t(
+                "settings.history.needsAttentionSelect",
+                "Select an incident to answer follow-up questions.",
+              )}
+            </div>
           </div>
         ) : heroReadyEntry ? (
           <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.readyLabel", "Ready to draft")}
+              {t("settings.history.readyLabel", "Nothing requires action.")}
             </div>
             <div className="mt-2 text-base text-text/80">
               {t(
                 "settings.history.readyDetail",
-                "No pending questions. Draft narrative will appear when ready.",
+                "Select a note below to review or edit.",
+              )}
+            </div>
+            <div className="mt-2 text-xs text-text/50">
+              {t(
+                "settings.history.readyHint",
+                "Press Ctrl+Space to start a new note.",
               )}
             </div>
           </div>
@@ -681,6 +1035,7 @@ export const HistorySettings: React.FC = () => {
           {activeEntry ? (
             <HistoryEntryComponent
               key={`active-${activeEntry.id}`}
+              ref={activeEntryActionsRef}
               entry={activeEntry}
               threadDetail={
                 activeEntry.qa_thread_id
@@ -795,21 +1150,25 @@ interface HistoryEntryProps {
   deleteAudio: (id: number) => Promise<void>;
 }
 
-const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
-  entry,
-  threadDetail,
-  isExpanded,
-  onSelect,
-  onCollapse,
-  showStatusIndicators,
-  onCopyContent,
-  getAudioUrl,
-  deleteAudio,
-}) => {
+const HistoryEntryComponent = React.forwardRef<
+  HistoryEntryActionsHandle,
+  HistoryEntryProps
+>(
+  (
+    {
+      entry,
+      threadDetail,
+      isExpanded,
+      onSelect,
+      onCollapse,
+      showStatusIndicators,
+      onCopyContent,
+      getAudioUrl,
+      deleteAudio,
+    },
+    ref,
+  ) => {
   const { t, i18n } = useTranslation();
-  const [copyIndicator, setCopyIndicator] = useState<"narrative" | "report" | null>(
-    null,
-  );
   const [isDeleteArmed, setIsDeleteArmed] = useState(false);
   const deleteArmTimer = useRef<number | null>(null);
   const [isRegeneratingQuestions, setIsRegeneratingQuestions] = useState(false);
@@ -819,10 +1178,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     useState<string | null>(null);
   const notAnsweredLabel = "Not yet answered.";
   const emptyNarrativeLabel = "No narrative yet";
-  const showDetailsLabel = t("settings.history.showDetails", "Show details");
-  const hideDetailsLabel = t("settings.history.hideDetails", "Hide details");
   const canRegenerateQuestions = Boolean(entry.qa_thread_id);
-  const canRegenerateNarrative = Boolean(entry.qa_thread_id);
 
   const handleLoadAudio = useCallback(
     () => getAudioUrl(entry.file_name),
@@ -863,6 +1219,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       ? "Analyzing"
       : "Ready for review";
   const attentionSublabel = needsAttention ? "Clarification required" : null;
+  const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
 
   // Sync status indicator colors
   const getSyncStatusColor = () => {
@@ -984,14 +1341,17 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
 
   const draftNarrativeText = (entry.draft_narrative ?? "").trim();
   const hasDraftNarrative = draftNarrativeText.length > 0;
+  const narrativeDisplayText = isNarrativeGenerating
+    ? emptyNarrativeLabel
+    : hasDraftNarrative
+      ? draftNarrativeText
+      : emptyNarrativeLabel;
 
   const handleCopyNarrative = () => {
     if (!hasDraftNarrative) {
       return;
     }
     onCopyContent(draftNarrativeText);
-    setCopyIndicator("narrative");
-    setTimeout(() => setCopyIndicator(null), 2000);
   };
 
   const handleCopyFullReport = () => {
@@ -1015,8 +1375,6 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
 
     onCopyContent(sections.join("\n\n"));
-    setCopyIndicator("report");
-    setTimeout(() => setCopyIndicator(null), 2000);
   };
 
   const handleRegenerateQuestions = async () => {
@@ -1063,6 +1421,57 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     }
   };
 
+  const handleToggleExpanded = useCallback(() => {
+    if (isExpanded) {
+      onCollapse();
+      return;
+    }
+    onSelect();
+  }, [isExpanded, onCollapse, onSelect]);
+
+  const handleCollapsedActivate = useCallback(() => {
+    if (!isExpanded) {
+      onSelect();
+    }
+  }, [isExpanded, onSelect]);
+
+  const handleCollapsedKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (isExpanded) {
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onSelect();
+      }
+    },
+    [isExpanded, onSelect],
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      copyNarrative: handleCopyNarrative,
+      copyFullReport: handleCopyFullReport,
+      regenerateNarrative: () => void handleRegenerateNarrative(),
+      regenerateQuestions: () => void handleRegenerateQuestions(),
+      deleteEntry: () => {
+        const nextArmed = !isDeleteArmed;
+        void handleDeleteEntry();
+        return nextArmed;
+      },
+      getDeleteArmed: () => isDeleteArmed,
+    }),
+    [
+      handleCopyNarrative,
+      handleCopyFullReport,
+      handleRegenerateNarrative,
+      handleRegenerateQuestions,
+      handleDeleteEntry,
+      isDeleteArmed,
+    ],
+  );
+
   useEffect(() => {
     return () => {
       if (deleteArmTimer.current) {
@@ -1073,116 +1482,110 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
 
   return (
     <div
-      className={`relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors ${
+      className={`group relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 ${
         needsAttention
           ? "border-logo-primary/30"
           : "border-mid-gray/20"
       } ${
         isExpanded
           ? "border-mid-gray/40 shadow-[0_8px_22px_-18px_rgba(15,15,15,0.6)] ring-1 ring-mid-gray/20"
-          : ""
+          : "cursor-pointer hover:bg-mid-gray/5 hover:border-mid-gray/40"
       }`}
+      onClick={isExpanded ? undefined : handleCollapsedActivate}
+      onKeyDown={isExpanded ? undefined : handleCollapsedKeyDown}
+      role={isExpanded ? undefined : "button"}
+      tabIndex={isExpanded ? undefined : 0}
     >
       {needsAttention ? (
         <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-logo-primary/40" />
       ) : null}
       <button
         type="button"
-        onClick={() => (isExpanded ? onCollapse() : onSelect())}
+        onClick={(event) => {
+          event.stopPropagation();
+          handleToggleExpanded();
+        }}
         aria-expanded={isExpanded}
-        className="w-full flex justify-between items-center gap-4 text-left rounded-md px-1 -mx-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 hover:bg-mid-gray/5 transition-colors"
+        className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-3 py-2 -mx-3 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
+          isExpanded ? "hover:bg-mid-gray/5" : ""
+        }`}
       >
         <div className="flex flex-col items-start gap-1">
-          <div className="flex items-center gap-2">
-            {showStatusIndicators ? (
-              <>
-                <div
-                  className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
-                  title={getSyncStatusTitle()}
-                />
-                <div
-                  className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
-                  title={getAiStatusTitle()}
-                />
-              </>
-            ) : null}
-            <p className="text-sm font-medium">{formattedDate}</p>
-            <span
-              className={`text-[11px] font-semibold tracking-[0.18em] uppercase ${
-                needsAttention
-                  ? "text-text/90"
-                  : "text-mid-gray"
-              }`}
-            >
-              {entryStateLabel}
-            </span>
-          </div>
-          {attentionSublabel ? (
-            <span className="text-xs text-text/60">
-              {attentionSublabel}
-            </span>
+          {!isExpanded ? (
+            <>
+              <div className="flex items-center gap-2">
+                {showStatusIndicators ? (
+                  <>
+                    <div
+                      className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
+                      title={getSyncStatusTitle()}
+                    />
+                    <div
+                      className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
+                      title={getAiStatusTitle()}
+                    />
+                  </>
+                ) : null}
+                <p className="text-base font-semibold text-text/90">
+                  {formattedDate}
+                </p>
+                <span
+                  className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${
+                    needsAttention
+                      ? "text-text/80"
+                      : "text-mid-gray/70"
+                  }`}
+                >
+                  {entryStateLabel}
+                </span>
+              </div>
+              {attentionSublabel ? (
+                <span className="text-xs text-text/60">
+                  {attentionSublabel}
+                </span>
+              ) : null}
+            </>
           ) : null}
         </div>
-        <div className="flex items-center gap-1 text-xs font-medium text-text/60">
-          <span>{isExpanded ? hideDetailsLabel : showDetailsLabel}</span>
+        <div className="flex items-center gap-1 text-xs font-medium text-text/60 self-start">
           {isExpanded ? (
-            <ChevronUp width={14} height={14} />
+            <ChevronDown
+              width={14}
+              height={14}
+              className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+            />
           ) : (
-            <ChevronDown width={14} height={14} />
+            <ChevronRight
+              width={14}
+              height={14}
+              className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+            />
           )}
         </div>
       </button>
       {isExpanded ? (
         <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3 border-t border-mid-gray/20 pt-3">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.actionsLabel", "Actions")}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap md:flex-nowrap">
-              {hasDraftNarrative ? (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={handleCopyNarrative}
-                    className="h-7 whitespace-nowrap"
-                  >
-                    {t("settings.history.copyNarrative")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleCopyFullReport}
-                    className="h-7 whitespace-nowrap"
-                  >
-                    {t("settings.history.copyFullReport")}
-                  </Button>
-                </>
-              ) : null}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={handleDeleteEntry}
-                className={`h-7 whitespace-nowrap border ${
-                  isDeleteArmed
-                    ? "border-red-400 text-red-200 bg-red-500/10 hover:bg-red-500/15 hover:text-red-100 hover:border-red-400 focus-visible:ring-2 focus-visible:ring-red-400/60"
-                    : "border-mid-gray/30 text-text/60 hover:text-text hover:border-mid-gray/40 focus-visible:ring-2 focus-visible:ring-mid-gray/40"
-                }`}
-              >
-                {t("settings.history.delete")}
-              </Button>
-              {copyIndicator ? (
-                <span className="text-xs text-text/60 whitespace-nowrap">
-                  {t("settings.history.copiedLabel", "Copied")}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                {t("settings.history.draftNarrativeLabel")}
+              </div>
+              {isNarrativeGenerating ? (
+                <span className="text-xs text-text/50">
+                  {t(
+                    "settings.history.regenerateNarrativeLoading",
+                    "Regenerating...",
+                  )}
                 </span>
               ) : null}
             </div>
-          </div>
-          <section className="space-y-2">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.transcriptLabel")}
-            </div>
-            <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-              {transcriptText.length > 0 ? transcriptText : "--"}
+            {regenerateNarrativeError ? (
+              <div className="text-xs text-red-300">
+                {regenerateNarrativeError}
+              </div>
+            ) : null}
+            <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+              {narrativeDisplayText}
             </p>
           </section>
 
@@ -1192,25 +1595,6 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
                 <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
                   {t("settings.history.followUpLabel")}
                 </div>
-                {canRegenerateQuestions ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleRegenerateQuestions}
-                    disabled={isRegeneratingQuestions}
-                    className="h-7"
-                  >
-                    {isRegeneratingQuestions
-                      ? t(
-                          "settings.history.moreQuestionsLoading",
-                          "Generating...",
-                        )
-                      : t(
-                          "settings.history.moreQuestions",
-                          "3 More Questions",
-                        )}
-                  </Button>
-                ) : null}
               </div>
               {regenerateError ? (
                 <div className="text-xs text-red-300">{regenerateError}</div>
@@ -1257,38 +1641,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             </section>
           ) : null}
 
-          <section className="space-y-3 border-t border-mid-gray/20 pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                {t("settings.history.draftNarrativeLabel")}
-              </div>
-              {canRegenerateNarrative ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleRegenerateNarrative}
-                  disabled={isRegeneratingNarrative}
-                  className="h-7"
-                >
-                  {isRegeneratingNarrative
-                    ? t(
-                        "settings.history.regenerateNarrativeLoading",
-                        "Regenerating...",
-                      )
-                    : t(
-                        "settings.history.regenerateNarrative",
-                        "Regenerate Narrative",
-                      )}
-                </Button>
-              ) : null}
+          <section className="space-y-2 border-t border-mid-gray/20 pt-4">
+            <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
+              {t("settings.history.transcriptLabel")}
             </div>
-            {regenerateNarrativeError ? (
-              <div className="text-xs text-red-300">
-                {regenerateNarrativeError}
-              </div>
-            ) : null}
-            <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-              {hasDraftNarrative ? draftNarrativeText : emptyNarrativeLabel}
+            <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+              {transcriptText.length > 0 ? transcriptText : "--"}
             </p>
           </section>
 
@@ -1298,11 +1656,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         </div>
       ) : (
         <div>
-          <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+          <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap cursor-pointer">
             {transcriptText.length > 0 ? transcriptText : "--"}
           </p>
         </div>
       )}
     </div>
   );
-};
+  },
+);
+
+HistoryEntryComponent.displayName = "HistoryEntryComponent";
