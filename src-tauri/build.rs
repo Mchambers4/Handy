@@ -161,7 +161,8 @@ fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::pat
         }
     }
 
-    if cfg!(target_os = "windows") {
+    #[cfg(target_os = "windows")]
+    {
         copy_llama_server_runtime_dlls(&server_path, &resources_dir);
     }
 }
