@@ -239,7 +239,10 @@
         "title": "API (kompatibilní s OpenAI)",
         "provider": {
           "title": "Poskytovatel",
-          "description": "Vyberte poskytovatele kompatibilního s OpenAI."
+          "description": "Vyberte poskytovatele kompatibilního s OpenAI.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",

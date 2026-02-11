@@ -256,7 +256,10 @@
         "title": "API (Compatible OpenAI)",
         "provider": {
           "title": "Fournisseur",
-          "description": "Sélectionnez un fournisseur compatible OpenAI."
+          "description": "Sélectionnez un fournisseur compatible OpenAI.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",

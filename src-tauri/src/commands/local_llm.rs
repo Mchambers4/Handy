@@ -1,8 +1,11 @@
+#[cfg(feature = "internal-llm")]
 use crate::local_llm::{run_llama_server_completion, LocalLlmHelloSettings};
+#[cfg(feature = "internal-llm")]
 use crate::managers::llm_models::LlmModelManager;
 use crate::settings::get_settings;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+#[cfg(feature = "internal-llm")]
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
@@ -15,6 +18,7 @@ pub struct LocalLlmHelloResponse {
     pub elapsed_ms: u64,
 }
 
+#[cfg(feature = "internal-llm")]
 #[tauri::command]
 #[specta::specta]
 pub async fn run_local_llm_hello(
@@ -39,12 +43,22 @@ pub async fn run_local_llm_hello(
     };
     let completion =
         run_llama_server_completion(&app, model_path.as_path(), &prompt, &hello_settings)
-    .await
-    .map_err(|err| format!("Local LLM task failed: {err}"))?;
+            .await
+            .map_err(|err| format!("Local LLM task failed: {err}"))?;
 
     Ok(LocalLlmHelloResponse {
         text: completion.text,
         tokens_generated: completion.tokens_generated,
         elapsed_ms: completion.elapsed_ms,
     })
+}
+
+#[cfg(not(feature = "internal-llm"))]
+#[tauri::command]
+#[specta::specta]
+pub async fn run_local_llm_hello(
+    _app: AppHandle,
+    _prompt: Option<String>,
+) -> Result<LocalLlmHelloResponse, String> {
+    Err("Internal LLM is disabled in this build".to_string())
 }

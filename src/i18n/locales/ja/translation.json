@@ -255,7 +255,10 @@
         "title": "API（OpenAI互換）",
         "provider": {
           "title": "プロバイダー",
-          "description": "OpenAI互換のプロバイダーを選択。"
+          "description": "OpenAI互換のプロバイダーを選択。",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",

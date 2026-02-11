@@ -2,7 +2,11 @@ fn main() {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     build_apple_intelligence_bridge();
 
-    build_llama_cpp();
+    if cfg!(feature = "internal-llm") {
+        build_llama_cpp();
+    } else {
+        println!("cargo:warning=internal-llm feature disabled; skipping llama.cpp build");
+    }
     generate_tray_translations();
 
     tauri_build::build()
@@ -157,7 +161,8 @@ fn copy_llama_server_binary(build_dir: &std::path::Path, manifest_dir: &std::pat
         }
     }
 
-    if cfg!(target_os = "windows") {
+    #[cfg(target_os = "windows")]
+    {
         copy_llama_server_runtime_dlls(&server_path, &resources_dir);
     }
 }

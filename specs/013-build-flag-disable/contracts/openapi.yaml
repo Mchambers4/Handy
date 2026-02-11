@@ -1,0 +1,113 @@
+openapi: 3.0.3
+info:
+  title: Handy Post-Processing Provider API
+  version: 1.0.0
+servers:
+  - url: http://localhost
+paths:
+  /post-processing/providers:
+    get:
+      summary: List available post-processing providers
+      responses:
+        '200':
+          description: Provider list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostProcessingProvider'
+  /post-processing/provider:
+    put:
+      summary: Set the active post-processing provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetProviderRequest'
+      responses:
+        '200':
+          description: Provider updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostProcessingProvider'
+        '400':
+          description: Invalid provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /post-processing/run:
+    post:
+      summary: Run post-processing with the active provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunPostProcessingRequest'
+      responses:
+        '200':
+          description: Post-processing result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunPostProcessingResponse'
+        '400':
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    PostProcessingProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [internal, external]
+        available:
+          type: boolean
+        reason_unavailable:
+          type: string
+          nullable: true
+      required: [id, name, type, available]
+    SetProviderRequest:
+      type: object
+      properties:
+        provider_id:
+          type: string
+      required: [provider_id]
+    RunPostProcessingRequest:
+      type: object
+      properties:
+        transcript_id:
+          type: string
+        provider_id:
+          type: string
+      required: [transcript_id]
+    RunPostProcessingResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [success, failure]
+        output:
+          type: string
+      required: [status]
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]

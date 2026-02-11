@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSettings } from "../../../hooks/useSettings";
 import { commands, type PostProcessProvider } from "@/bindings";
 import type { ModelOption } from "./types";
@@ -10,6 +11,8 @@ type PostProcessProviderState = {
   selectedProviderId: string;
   selectedProvider: PostProcessProvider | undefined;
   isInternalProvider: boolean;
+  internalUnavailable: boolean;
+  internalUnavailableReason: string | null;
   isCustomProvider: boolean;
   isAppleProvider: boolean;
   appleIntelligenceUnavailable: boolean;
@@ -34,6 +37,7 @@ const APPLE_PROVIDER_ID = "apple_intelligence";
 const INTERNAL_PROVIDER_ID = "internal";
 
 export const usePostProcessProviderState = (): PostProcessProviderState => {
+  const { t } = useTranslation();
   const {
     settings,
     isUpdating,
@@ -63,6 +67,16 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
 
   const isInternalProvider = selectedProvider?.id === INTERNAL_PROVIDER_ID;
   const isAppleProvider = selectedProvider?.id === APPLE_PROVIDER_ID;
+  const internalProvider = providers.find(
+    (provider) => provider.id === INTERNAL_PROVIDER_ID,
+  );
+  const internalUnavailable = internalProvider
+    ? internalProvider.available === false
+    : false;
+  const internalUnavailableReason = internalUnavailable
+    ? internalProvider?.reason_unavailable ||
+      t("settings.postProcessing.api.provider.internalUnavailable")
+    : null;
   const [appleIntelligenceUnavailable, setAppleIntelligenceUnavailable] =
     useState(false);
 
@@ -79,8 +93,14 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     return providers.map((provider) => ({
       value: provider.id,
       label: provider.label,
+      disabled: provider.available === false,
+      description:
+        provider.available === false
+          ? provider.reason_unavailable ||
+            t("settings.postProcessing.api.provider.unavailable")
+          : undefined,
     }));
-  }, [providers]);
+  }, [providers, t]);
 
   const handleProviderSelect = useCallback(
     async (providerId: string) => {
@@ -214,6 +234,8 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     selectedProviderId,
     selectedProvider,
     isInternalProvider,
+    internalUnavailable,
+    internalUnavailableReason,
     isCustomProvider,
     isAppleProvider,
     appleIntelligenceUnavailable,

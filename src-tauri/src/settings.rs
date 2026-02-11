@@ -11,6 +11,10 @@ pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
 pub const INTERNAL_POST_PROCESS_PROVIDER_ID: &str = "internal";
 pub const QA_PROMPT_MAX_LENGTH: usize = 8000;
 
+fn internal_llm_enabled() -> bool {
+    cfg!(feature = "internal-llm")
+}
+
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevel {
@@ -103,6 +107,14 @@ pub struct PostProcessProvider {
     pub allow_base_url_edit: bool,
     #[serde(default)]
     pub models_endpoint: Option<String>,
+    #[serde(default = "default_provider_available")]
+    pub available: bool,
+    #[serde(default)]
+    pub reason_unavailable: Option<String>,
+}
+
+fn default_provider_available() -> bool {
+    true
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
@@ -435,7 +447,15 @@ fn default_app_language() -> String {
 }
 
 fn default_post_process_provider_id() -> String {
-    INTERNAL_POST_PROCESS_PROVIDER_ID.to_string()
+    if internal_llm_enabled() {
+        INTERNAL_POST_PROCESS_PROVIDER_ID.to_string()
+    } else {
+        "openai".to_string()
+    }
+}
+
+fn internal_llm_unavailable_reason() -> String {
+    "Internal LLM is disabled in this build".to_string()
 }
 
 fn default_post_process_providers() -> Vec<PostProcessProvider> {
@@ -446,6 +466,12 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "".to_string(),
             allow_base_url_edit: false,
             models_endpoint: None,
+            available: internal_llm_enabled(),
+            reason_unavailable: if internal_llm_enabled() {
+                None
+            } else {
+                Some(internal_llm_unavailable_reason())
+            },
         },
         PostProcessProvider {
             id: "openai".to_string(),
@@ -453,6 +479,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "https://api.openai.com/v1".to_string(),
             allow_base_url_edit: false,
             models_endpoint: Some("/models".to_string()),
+            available: true,
+            reason_unavailable: None,
         },
         PostProcessProvider {
             id: "openrouter".to_string(),
@@ -460,6 +488,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "https://openrouter.ai/api/v1".to_string(),
             allow_base_url_edit: false,
             models_endpoint: Some("/models".to_string()),
+            available: true,
+            reason_unavailable: None,
         },
         PostProcessProvider {
             id: "anthropic".to_string(),
@@ -467,6 +497,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "https://api.anthropic.com/v1".to_string(),
             allow_base_url_edit: false,
             models_endpoint: Some("/models".to_string()),
+            available: true,
+            reason_unavailable: None,
         },
         PostProcessProvider {
             id: "groq".to_string(),
@@ -474,6 +506,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "https://api.groq.com/openai/v1".to_string(),
             allow_base_url_edit: false,
             models_endpoint: Some("/models".to_string()),
+            available: true,
+            reason_unavailable: None,
         },
         PostProcessProvider {
             id: "cerebras".to_string(),
@@ -481,6 +515,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "https://api.cerebras.ai/v1".to_string(),
             allow_base_url_edit: false,
             models_endpoint: Some("/models".to_string()),
+            available: true,
+            reason_unavailable: None,
         },
     ];
 
@@ -496,6 +532,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
             base_url: "apple-intelligence://local".to_string(),
             allow_base_url_edit: false,
             models_endpoint: None,
+            available: true,
+            reason_unavailable: None,
         });
     }
 
@@ -506,6 +544,8 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
         base_url: "http://localhost:11434/v1".to_string(),
         allow_base_url_edit: true,
         models_endpoint: Some("/models".to_string()),
+        available: true,
+        reason_unavailable: None,
     });
 
     providers
@@ -650,6 +690,18 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
         {
             settings.post_process_providers.push(provider.clone());
             changed = true;
+        } else if let Some(existing) = settings
+            .post_process_providers
+            .iter_mut()
+            .find(|existing| existing.id == provider.id)
+        {
+            if existing.available != provider.available
+                || existing.reason_unavailable != provider.reason_unavailable
+            {
+                existing.available = provider.available;
+                existing.reason_unavailable = provider.reason_unavailable.clone();
+                changed = true;
+            }
         }
 
         if !settings.post_process_api_keys.contains_key(&provider.id) {
@@ -676,7 +728,36 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
         }
     }
 
+    if ensure_post_process_provider_selection(settings) {
+        changed = true;
+    }
+
     changed
+}
+
+fn ensure_post_process_provider_selection(settings: &mut AppSettings) -> bool {
+    let selected_id = settings.post_process_provider_id.clone();
+    let selected_available = settings
+        .post_process_providers
+        .iter()
+        .find(|provider| provider.id == selected_id)
+        .map(|provider| provider.available)
+        .unwrap_or(false);
+
+    if selected_available {
+        return false;
+    }
+
+    if let Some(provider) = settings
+        .post_process_providers
+        .iter()
+        .find(|provider| provider.available)
+    {
+        settings.post_process_provider_id = provider.id.clone();
+        return true;
+    }
+
+    false
 }
 
 pub fn validate_qa_prompt(prompt: &str) -> Result<(), String> {

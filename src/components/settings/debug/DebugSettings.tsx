@@ -21,6 +21,10 @@ export const DebugSettings: React.FC = () => {
   const { getSetting } = useSettings();
   const pushToTalk = getSetting("push_to_talk");
   const isLinux = type() === "linux";
+  const internalProvider = (getSetting("post_process_providers") || []).find(
+    (provider) => provider.id === "internal",
+  );
+  const isInternalLlmAvailable = internalProvider?.available ?? false;
 
   const handleOpenRecordingsFolder = async () => {
     try {
@@ -44,7 +48,7 @@ export const DebugSettings: React.FC = () => {
         <PasteDelay descriptionMode="tooltip" grouped={true} />
         <AlwaysOnMicrophone descriptionMode="tooltip" grouped={true} />
         <ClamshellMicrophoneSelector descriptionMode="tooltip" grouped={true} />
-        <LocalLlmHello />
+        {isInternalLlmAvailable ? <LocalLlmHello /> : null}
         <Button
           size="sm"
           variant="secondary"
