@@ -50,6 +50,10 @@ describe("Notes autosave", () => {
       status: "ok",
       data: [note],
     });
+    (commands.createNote as any).mockResolvedValue({
+      status: "ok",
+      data: { ...note, id: "note-typeahead", title: "Typeahead Buffer (System)" },
+    });
     (commands.updateNote as any).mockResolvedValue({
       status: "ok",
       data: { ...note, body: "updated" },

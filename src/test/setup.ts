@@ -1,6 +1,11 @@
 import "@testing-library/jest-dom";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { vi } from "vitest";
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn().mockResolvedValue(() => Promise.resolve()),
+}));
 
 // Initialize i18n for tests
 if (!i18n.isInitialized) {

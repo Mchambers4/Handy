@@ -17,6 +17,13 @@ export default defineConfig({
         resources: "usable",
       },
     },
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/coverage/**",
+      "**/.{idea,git,cache,output,temp}/**",
+      "**/third_party/**",
+    ],
     setupFiles: ["src/test/setup.ts"],
     globals: true,
   },
