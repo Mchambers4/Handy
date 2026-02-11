@@ -14,6 +14,7 @@ interface HistoryUiStore {
   ) => void;
   refreshArmTtl: () => void;
   setInterviewMode: (enabled: boolean) => void;
+  seedLastActivatedAt: (entries: Array<{ id: number; timestamp: number }>) => void;
   getLastActivatedAt: (id: number) => number | undefined;
 }
 
@@ -71,6 +72,30 @@ export const useHistoryUiStore = create<HistoryUiStore>((set, get) => ({
 
   setInterviewMode: (enabled) => {
     set({ isInterviewMode: enabled });
+  },
+
+  seedLastActivatedAt: (entries) => {
+    if (entries.length === 0) {
+      return;
+    }
+
+    set((state) => {
+      let changed = false;
+      const next = { ...state.lastActivatedAt };
+
+      entries.forEach((entry) => {
+        if (next[entry.id] === undefined) {
+          next[entry.id] = entry.timestamp;
+          changed = true;
+        }
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      return { lastActivatedAt: next };
+    });
   },
 
   getLastActivatedAt: (id) => get().lastActivatedAt[id],

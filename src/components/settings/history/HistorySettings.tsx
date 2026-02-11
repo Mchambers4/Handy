@@ -38,6 +38,7 @@ export const HistorySettings: React.FC = () => {
     armActiveIncident,
     disarmActiveIncident,
     refreshArmTtl,
+    seedLastActivatedAt,
     setInterviewMode,
   } = useHistoryUiStore();
 
@@ -233,6 +234,7 @@ export const HistorySettings: React.FC = () => {
     try {
       const result = await commands.getHistoryEntries();
       if (result.status === "ok") {
+        seedLastActivatedAt(result.data);
         setHistoryEntries(result.data);
         setQaThreadDetails({});
       }
@@ -241,7 +243,7 @@ export const HistorySettings: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [seedLastActivatedAt]);
 
   useEffect(() => {
     loadHistoryEntries();
