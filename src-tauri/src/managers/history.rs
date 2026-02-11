@@ -120,6 +120,15 @@ pub struct HistoryManager {
 }
 
 impl HistoryManager {
+    pub fn format_transcript_text(timestamp: i64, text: &str) -> String {
+        let label = Self::format_timestamp_label(timestamp);
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return format!("Recorded: {}", label);
+        }
+        format!("Recorded: {}\n\n{}", label, trimmed)
+    }
+
     pub fn new(app_handle: &AppHandle) -> Result<Self> {
         // Create recordings directory in app data dir
         let app_data_dir = app_handle.path().app_data_dir()?;
@@ -255,6 +264,9 @@ impl HistoryManager {
         let timestamp = Utc::now().timestamp();
         let file_name = format!("bp-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
+        let transcription_text = Self::format_transcript_text(timestamp, &transcription_text);
+        let post_processed_text = post_processed_text
+            .map(|text| Self::format_transcript_text(timestamp, &text));
 
         // Save WAV file
         let file_path = self.recordings_dir.join(&file_name);
@@ -279,6 +291,47 @@ impl HistoryManager {
         }
 
         Ok(entry_id)
+    }
+
+    pub async fn replace_entry_audio(
+        &self,
+        entry_id: i64,
+        audio_samples: Vec<f32>,
+    ) -> Result<()> {
+        let conn = self.get_connection()?;
+        let old_file_name: Option<String> = conn
+            .query_row(
+                "SELECT file_name FROM transcription_history WHERE id = ?1",
+                params![entry_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let file_name = format!("bp-{}.wav", Utc::now().timestamp());
+        let file_path = self.recordings_dir.join(&file_name);
+        save_wav_file(file_path, &audio_samples).await?;
+
+        conn.execute(
+            "UPDATE transcription_history SET file_name = ?1 WHERE id = ?2",
+            params![file_name, entry_id],
+        )?;
+
+        if let Some(old_file_name) = old_file_name {
+            if old_file_name != file_name {
+                let old_path = self.recordings_dir.join(old_file_name);
+                if old_path.exists() {
+                    if let Err(e) = fs::remove_file(&old_path) {
+                        error!("Failed to delete old WAV file: {}", e);
+                    }
+                }
+            }
+        }
+
+        if let Err(e) = self.app_handle.emit("history-updated", ()) {
+            error!("Failed to emit history-updated event: {}", e);
+        }
+
+        Ok(())
     }
 
     fn save_to_database(
@@ -834,6 +887,15 @@ impl HistoryManager {
     fn format_timestamp_title(&self, timestamp: i64) -> String {
         if let Some(utc_datetime) = DateTime::from_timestamp(timestamp, 0) {
             // Convert UTC to local timezone
+            let local_datetime = utc_datetime.with_timezone(&Local);
+            local_datetime.format("%B %e, %Y - %l:%M%p").to_string()
+        } else {
+            format!("Recording {}", timestamp)
+        }
+    }
+
+    fn format_timestamp_label(timestamp: i64) -> String {
+        if let Some(utc_datetime) = DateTime::from_timestamp(timestamp, 0) {
             let local_datetime = utc_datetime.with_timezone(&Local);
             local_datetime.format("%B %e, %Y - %l:%M%p").to_string()
         } else {

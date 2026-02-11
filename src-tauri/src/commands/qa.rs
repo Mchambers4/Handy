@@ -1,14 +1,13 @@
-use crate::local_llm::{
-    run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings,
-};
+use crate::actions::{run_question_step, run_report_step};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::qa::{
-    QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary,
+    ActiveThreadState, QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary,
 };
 use crate::settings::get_settings;
 use crate::shortcut::handle_shortcut_event;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::HashSet;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
@@ -97,6 +96,35 @@ pub async fn arm_qa_answer_thread(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn set_active_thread(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_detail(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    if thread.is_none() {
+        return Err("QA thread not found".to_string());
+    }
+
+    let active_state = app.state::<ActiveThreadState>();
+    active_state.set_active(thread_id);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn clear_active_thread(app: AppHandle) -> Result<(), String> {
+    let active_state = app.state::<ActiveThreadState>();
+    active_state.clear_active();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn clear_qa_answer_thread(app: AppHandle) -> Result<(), String> {
     let qa_state = app.state::<QaAnswerState>();
     qa_state.clear_active();
@@ -127,17 +155,6 @@ pub async fn rerun_qa_thread(
         .map_err(|e| e.to_string())?;
 
     let settings = get_settings(&app);
-    let llm_settings = LocalLlmHelloSettings {
-        model_path: settings.local_llm_hello_model_path.clone(),
-        max_tokens: settings.local_llm_hello_max_tokens,
-        temperature: settings.local_llm_hello_temperature,
-        top_p: settings.local_llm_hello_top_p,
-        stop_on_newline: false,
-        grammar: None,
-        grammar_root: None,
-    };
-    let question_prompt = settings.qa_question_prompt.clone();
-    let report_prompt = settings.qa_report_prompt.clone();
 
     qa_manager
         .update_thread_question(
@@ -153,11 +170,10 @@ pub async fn rerun_qa_thread(
         return Err(e.to_string());
     }
 
-    let question_result = run_question_prompt_server(
+    let question_result = run_question_step(
         &app,
-        &llm_settings,
+        &settings,
         &thread_id,
-        &question_prompt,
         &transcript_text,
         &qa_entries,
     )
@@ -172,18 +188,17 @@ pub async fn rerun_qa_thread(
                 None,
                 None,
             );
-            let final_result = run_final_prompt_server(
+            let final_result = run_report_step(
                 &app,
-                &llm_settings,
+                &settings,
                 &thread_id,
-                &report_prompt,
                 &transcript_text,
                 &qa_entries,
             )
             .await;
             match final_result {
-                Ok(final_output) => qa_manager
-                    .set_draft_narrative(&thread_id, final_output.narrative)
+                Ok(narrative) => qa_manager
+                    .set_draft_narrative(&thread_id, narrative)
                     .map_err(|e| e.to_string())?,
                 Err(err) => qa_manager
                     .update_thread_question(
@@ -191,7 +206,7 @@ pub async fn rerun_qa_thread(
                         QaThreadStatus::Error,
                         thread.step_index,
                         None,
-                        Some(err.message),
+                        Some(err),
                     )
                     .map_err(|e| e.to_string())?,
             }
@@ -220,10 +235,153 @@ pub async fn rerun_qa_thread(
                 QaThreadStatus::Error,
                 thread.step_index,
                 None,
-                Some(err.message),
+                Some(err),
             )
             .map_err(|e| e.to_string())?,
     }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn regenerate_qa_questions(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_record(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())?;
+
+    let transcript_text = qa_manager
+        .get_transcript_text(thread.transcript_id)
+        .map_err(|e| e.to_string())?;
+    let qa_entries = qa_manager
+        .list_entries_for_thread(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let settings = get_settings(&app);
+
+    qa_manager
+        .clear_unanswered_questions(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let question_result = run_question_step(
+        &app,
+        &settings,
+        &thread_id,
+        &transcript_text,
+        &qa_entries,
+    )
+    .await;
+
+    match question_result {
+        Ok(output) if output.questions.is_empty() => qa_manager
+            .update_thread_question(
+                &thread_id,
+                QaThreadStatus::ReadyForFinal,
+                thread.step_index,
+                None,
+                None,
+            )
+            .map_err(|e| e.to_string())?,
+        Ok(output) => {
+            let answered_questions: HashSet<String> = qa_entries
+                .iter()
+                .map(|entry| entry.question.trim().to_ascii_lowercase())
+                .collect();
+
+            let filtered_questions: Vec<_> = output
+                .questions
+                .into_iter()
+                .filter(|question| {
+                    !answered_questions
+                        .contains(&question.question.trim().to_ascii_lowercase())
+                })
+                .collect();
+
+            if filtered_questions.is_empty() {
+                qa_manager
+                    .update_thread_question(
+                        &thread_id,
+                        QaThreadStatus::ReadyForFinal,
+                        thread.step_index,
+                        None,
+                        None,
+                    )
+                    .map_err(|e| e.to_string())?;
+                return Ok(());
+            }
+
+            let _ = qa_manager
+                .insert_pending_questions(&thread_id, &filtered_questions)
+                .map_err(|e| e.to_string())?;
+
+            let next_question = qa_manager
+                .next_unanswered_question(&thread_id)
+                .map_err(|e| e.to_string())?;
+
+            if let Some(next_question) = next_question {
+                qa_manager
+                    .update_thread_question(
+                        &thread_id,
+                        QaThreadStatus::NeedsAnswer,
+                        next_question.order_index,
+                        Some(next_question.question),
+                        None,
+                    )
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        Err(err) => qa_manager
+            .update_thread_question(
+                &thread_id,
+                QaThreadStatus::Error,
+                thread.step_index,
+                None,
+                Some(err),
+            )
+            .map_err(|e| e.to_string())?,
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn regenerate_qa_narrative(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    thread_id: String,
+) -> Result<(), String> {
+    let thread = qa_manager
+        .get_thread_record(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())?;
+
+    let transcript_text = qa_manager
+        .get_transcript_text(thread.transcript_id)
+        .map_err(|e| e.to_string())?;
+    let qa_entries = qa_manager
+        .list_entries_for_thread(&thread_id)
+        .map_err(|e| e.to_string())?;
+
+    let settings = get_settings(&app);
+    let narrative = run_report_step(
+        &app,
+        &settings,
+        &thread_id,
+        &transcript_text,
+        &qa_entries,
+    )
+    .await
+    .map_err(|err| err)?;
+
+    qa_manager
+        .set_draft_narrative(&thread_id, narrative)
+        .map_err(|e| e.to_string())?;
 
     Ok(())
 }

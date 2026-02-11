@@ -348,6 +348,12 @@
       "copyFullReport": "Copy Full Report",
       "questionPrefix": "Q:",
       "answerPrefix": "A:",
+      "moreQuestions": "3 More Questions",
+      "moreQuestionsLoading": "Generating...",
+      "moreQuestionsError": "Failed to generate more questions.",
+      "regenerateNarrative": "Regenerate Narrative",
+      "regenerateNarrativeLoading": "Regenerating...",
+      "regenerateNarrativeError": "Failed to regenerate narrative.",
       "aiStatus": {
         "error": "AI error",
         "errorDetail": "AI error: {{error}}",

@@ -137,6 +137,10 @@ pub struct QaAnswerState {
     active_thread_id: Mutex<Option<String>>,
 }
 
+pub struct ActiveThreadState {
+    active_thread_id: Mutex<Option<String>>,
+}
+
 impl QaAnswerState {
     pub fn new() -> Self {
         Self {
@@ -150,11 +154,45 @@ impl QaAnswerState {
         }
     }
 
+    pub fn get_active(&self) -> Option<String> {
+        self.active_thread_id
+            .lock()
+            .ok()
+            .and_then(|state| state.clone())
+    }
+
     pub fn take_active(&self) -> Option<String> {
         self.active_thread_id
             .lock()
             .ok()
             .and_then(|mut state| state.take())
+    }
+
+    pub fn clear_active(&self) {
+        if let Ok(mut state) = self.active_thread_id.lock() {
+            *state = None;
+        }
+    }
+}
+
+impl ActiveThreadState {
+    pub fn new() -> Self {
+        Self {
+            active_thread_id: Mutex::new(None),
+        }
+    }
+
+    pub fn set_active(&self, thread_id: String) {
+        if let Ok(mut state) = self.active_thread_id.lock() {
+            *state = Some(thread_id);
+        }
+    }
+
+    pub fn get_active(&self) -> Option<String> {
+        self.active_thread_id
+            .lock()
+            .ok()
+            .and_then(|state| state.clone())
     }
 
     pub fn clear_active(&self) {
@@ -407,8 +445,13 @@ impl QAManager {
     pub fn list_pending_questions(&self, thread_id: &str) -> Result<Vec<QaPendingQuestion>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-            "SELECT id, thread_id, field, question, status, order_index, created_at, answered_at
-             FROM qa_pending_questions WHERE thread_id = ?1 ORDER BY order_index ASC",
+            "SELECT id, thread_id, field, question,
+                    COALESCE(status, 'unanswered') as status,
+                    COALESCE(order_index, 0) as order_index,
+                    created_at, answered_at
+             FROM qa_pending_questions
+             WHERE thread_id = ?1
+             ORDER BY COALESCE(order_index, 0) ASC",
         )?;
         let rows = stmt.query_map(params![thread_id], |row| {
             let status_raw: String = row.get("status")?;
@@ -443,10 +486,13 @@ impl QAManager {
     pub fn next_unanswered_question(&self, thread_id: &str) -> Result<Option<QaPendingQuestion>> {
         let conn = self.get_connection()?;
         conn.query_row(
-            "SELECT id, thread_id, field, question, status, order_index, created_at, answered_at
+            "SELECT id, thread_id, field, question,
+                    COALESCE(status, 'unanswered') as status,
+                    COALESCE(order_index, 0) as order_index,
+                    created_at, answered_at
              FROM qa_pending_questions
-             WHERE thread_id = ?1 AND status = 'unanswered'
-             ORDER BY order_index ASC LIMIT 1",
+             WHERE thread_id = ?1 AND (status = 'unanswered' OR status IS NULL)
+             ORDER BY COALESCE(order_index, 0) ASC LIMIT 1",
             params![thread_id],
             |row| {
                 let status_raw: String = row.get("status")?;
@@ -485,6 +531,27 @@ impl QAManager {
         Ok(())
     }
 
+    pub fn clear_unanswered_questions(&self, thread_id: &str) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "DELETE FROM qa_pending_questions WHERE thread_id = ?1 AND status = 'unanswered'",
+            params![thread_id],
+        )?;
+        self.emit_thread_updated(thread_id);
+        self.emit_history_updated();
+        Ok(())
+    }
+
+    fn next_pending_order_index(&self, thread_id: &str) -> Result<i64> {
+        let conn = self.get_connection()?;
+        let max_index: i64 = conn.query_row(
+            "SELECT COALESCE(MAX(order_index), -1) FROM qa_pending_questions WHERE thread_id = ?1",
+            params![thread_id],
+            |row| row.get(0),
+        )?;
+        Ok(max_index + 1)
+    }
+
     pub fn insert_pending_questions(
         &self,
         thread_id: &str,
@@ -493,6 +560,7 @@ impl QAManager {
         let conn = self.get_connection()?;
         let now = Utc::now().timestamp();
         let mut inserted = Vec::new();
+        let start_index = self.next_pending_order_index(thread_id)?;
 
         for (index, question) in questions.iter().enumerate() {
             conn.execute(
@@ -503,7 +571,7 @@ impl QAManager {
                     question.field.trim(),
                     question.question.trim(),
                     QaPendingQuestionStatus::Unanswered.as_str(),
-                    index as i64,
+                    start_index + index as i64,
                     now
                 ],
             )?;

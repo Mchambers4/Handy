@@ -28,7 +28,7 @@ use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
 use managers::notes::NotesManager;
-use managers::qa::{QAManager, QaAnswerState};
+use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
@@ -140,6 +140,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
     let qa_answer_state = QaAnswerState::new();
+    let active_thread_state = ActiveThreadState::new();
 
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
@@ -150,6 +151,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
     app_handle.manage(qa_answer_state);
+    app_handle.manage(active_thread_state);
 
     // Schedule periodic sync for history entries and notes
     {
@@ -323,8 +325,6 @@ pub fn run() {
         shortcut::change_local_llm_hello_max_tokens_setting,
         shortcut::change_local_llm_hello_temperature_setting,
         shortcut::change_local_llm_hello_top_p_setting,
-        shortcut::change_qa_question_prompt_setting,
-        shortcut::change_qa_report_prompt_setting,
         shortcut::change_keyboard_implementation_setting,
         shortcut::get_keyboard_implementation,
         shortcut::handy_keys::start_handy_keys_recording,
@@ -388,6 +388,10 @@ pub fn run() {
         commands::qa::start_qa_answer_recording,
         commands::qa::arm_qa_answer_thread,
         commands::qa::clear_qa_answer_thread,
+        commands::qa::set_active_thread,
+        commands::qa::clear_active_thread,
+        commands::qa::regenerate_qa_questions,
+        commands::qa::regenerate_qa_narrative,
         commands::qa::rerun_qa_thread,
         commands::notes::list_notes,
         commands::notes::create_note,

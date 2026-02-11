@@ -13,7 +13,6 @@ mod handler;
 pub mod handy_keys;
 mod tauri_impl;
 
-use chrono::Utc;
 use log::{error, info, warn};
 use serde::Serialize;
 use specta::Type;
@@ -691,50 +690,6 @@ pub fn change_local_llm_hello_top_p_setting(app: AppHandle, top_p: f32) -> Resul
         serde_json::json!({
             "setting": "local_llm_hello_top_p",
             "value": top_p
-        }),
-    );
-
-    Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn change_qa_question_prompt_setting(app: AppHandle, prompt: String) -> Result<(), String> {
-    settings::validate_qa_prompt(&prompt)?;
-
-    let trimmed = prompt.trim().to_string();
-    let mut settings = settings::get_settings(&app);
-    settings.qa_question_prompt = trimmed.clone();
-    settings.qa_prompts_updated_at = Some(Utc::now().to_rfc3339());
-    settings::write_settings(&app, settings);
-
-    let _ = app.emit(
-        "settings-changed",
-        serde_json::json!({
-            "setting": "qa_question_prompt",
-            "value": trimmed
-        }),
-    );
-
-    Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn change_qa_report_prompt_setting(app: AppHandle, prompt: String) -> Result<(), String> {
-    settings::validate_qa_prompt(&prompt)?;
-
-    let trimmed = prompt.trim().to_string();
-    let mut settings = settings::get_settings(&app);
-    settings.qa_report_prompt = trimmed.clone();
-    settings.qa_prompts_updated_at = Some(Utc::now().to_rfc3339());
-    settings::write_settings(&app, settings);
-
-    let _ = app.emit(
-        "settings-changed",
-        serde_json::json!({
-            "setting": "qa_report_prompt",
-            "value": trimmed
         }),
     );
 

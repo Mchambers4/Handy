@@ -289,12 +289,6 @@ pub struct AppSettings {
     pub local_llm_hello_temperature: f32,
     #[serde(default = "default_local_llm_hello_top_p")]
     pub local_llm_hello_top_p: f32,
-    #[serde(default = "default_qa_question_prompt")]
-    pub qa_question_prompt: String,
-    #[serde(default = "default_qa_report_prompt")]
-    pub qa_report_prompt: String,
-    #[serde(default)]
-    pub qa_prompts_updated_at: Option<String>,
     #[serde(default)]
     pub custom_words: Vec<String>,
     #[serde(default)]
@@ -579,6 +573,19 @@ fn ensure_post_process_prompt_defaults(settings: &mut AppSettings) -> bool {
     changed
 }
 
+pub fn resolve_post_process_prompt(
+    settings: &AppSettings,
+    id: &str,
+    name: &str,
+) -> Result<String, String> {
+    settings
+        .post_process_prompts
+        .iter()
+        .find(|prompt| prompt.id == id || prompt.name.eq_ignore_ascii_case(name))
+        .map(|prompt| prompt.prompt.clone())
+        .ok_or_else(|| format!("Prompt '{}' was not found", name))
+}
+
 fn default_qa_question_prompt() -> String {
         r#"You are generating a batch of follow-up questions for a police notes Q&A workflow.
 
@@ -672,19 +679,6 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
     changed
 }
 
-fn ensure_qa_prompt_defaults(settings: &mut AppSettings) -> bool {
-    let mut changed = false;
-    if settings.qa_question_prompt.trim().is_empty() {
-        settings.qa_question_prompt = default_qa_question_prompt();
-        changed = true;
-    }
-    if settings.qa_report_prompt.trim().is_empty() {
-        settings.qa_report_prompt = default_qa_report_prompt();
-        changed = true;
-    }
-    changed
-}
-
 pub fn validate_qa_prompt(prompt: &str) -> Result<(), String> {
     let trimmed = prompt.trim();
     if trimmed.is_empty() {
@@ -757,9 +751,6 @@ pub fn get_default_settings() -> AppSettings {
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
         local_llm_hello_temperature: default_local_llm_hello_temperature(),
         local_llm_hello_top_p: default_local_llm_hello_top_p(),
-        qa_question_prompt: default_qa_question_prompt(),
-        qa_report_prompt: default_qa_report_prompt(),
-        qa_prompts_updated_at: None,
         custom_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::Never,
         word_correction_threshold: default_word_correction_threshold(),
@@ -861,10 +852,6 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
-    if ensure_qa_prompt_defaults(&mut settings) {
-        store.set("settings", serde_json::to_value(&settings).unwrap());
-    }
-
     settings
 }
 
@@ -890,10 +877,6 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
     }
 
     if ensure_post_process_prompt_defaults(&mut settings) {
-        store.set("settings", serde_json::to_value(&settings).unwrap());
-    }
-
-    if ensure_qa_prompt_defaults(&mut settings) {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 

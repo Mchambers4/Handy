@@ -7,16 +7,17 @@ use crate::local_llm::{
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
-use crate::managers::qa::{QAManager, QaAnswerState, QaThreadStatus};
+use crate::managers::qa::{ActiveThreadState, QAManager, QaAnswerState, QaThreadStatus};
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{
-    get_settings, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID,
+    get_settings, resolve_post_process_prompt, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID,
     INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
 use crate::shortcut;
 use crate::tray::{change_tray_icon, TrayIconState};
 use crate::utils::{self, show_recording_overlay, show_transcribing_overlay};
 use crate::ManagedToggleState;
+use chrono::Utc;
 use ferrous_opencc::{config::BuiltinConfig, OpenCC};
 use log::{debug, error};
 use once_cell::sync::Lazy;
@@ -35,19 +36,6 @@ pub trait ShortcutAction: Send + Sync {
 // Transcribe Action
 struct TranscribeAction;
 
-
-fn resolve_post_process_prompt(
-    settings: &AppSettings,
-    id: &str,
-    name: &str,
-) -> Result<String, String> {
-    settings
-        .post_process_prompts
-        .iter()
-        .find(|prompt| prompt.id == id || prompt.name.eq_ignore_ascii_case(name))
-        .map(|prompt| prompt.prompt.clone())
-        .ok_or_else(|| format!("Prompt '{}' was not found", name))
-}
 
 fn build_local_llm_settings(settings: &AppSettings) -> LocalLlmHelloSettings {
     LocalLlmHelloSettings {
@@ -136,7 +124,7 @@ async fn run_cleanup_step(
         .await
 }
 
-async fn run_question_step(
+pub(crate) async fn run_question_step(
     app: &AppHandle,
     settings: &AppSettings,
     thread_id: &str,
@@ -194,7 +182,7 @@ async fn run_question_step(
     Ok(parse_questions_batch(&raw))
 }
 
-async fn run_report_step(
+pub(crate) async fn run_report_step(
     app: &AppHandle,
     settings: &AppSettings,
     thread_id: &str,
@@ -420,7 +408,8 @@ impl ShortcutAction for TranscribeAction {
                             let settings = get_settings(&ah);
                             let mut final_text = transcription.clone();
                             let post_process_prompt: Option<String> = None;
-                            let qa_thread_id = ah.state::<QaAnswerState>().take_active();
+                            let qa_thread_id = ah.state::<QaAnswerState>().get_active();
+                            let active_thread_id = ah.state::<ActiveThreadState>().get_active();
 
                             // First, check if Chinese variant conversion is needed
                             if let Some(converted_text) =
@@ -442,6 +431,7 @@ impl ShortcutAction for TranscribeAction {
                             let ah_for_qa = ah.clone();
                             let final_text_for_qa = final_text.clone();
                             let qa_thread_id_for_spawn = qa_thread_id.clone();
+                            let active_thread_id_for_spawn = active_thread_id.clone();
                             let transcription_for_history = transcription.clone();
                             tauri::async_runtime::spawn(async move {
                                 if let Some(thread_id) = qa_thread_id_for_spawn {
@@ -470,6 +460,7 @@ impl ShortcutAction for TranscribeAction {
                                     {
                                         Ok(Some(question)) => question,
                                         Ok(None) => {
+                                            ah_for_qa.state::<QaAnswerState>().clear_active();
                                             let _ = qa_clone.update_thread_question(
                                                 &thread_id,
                                                 QaThreadStatus::Error,
@@ -575,6 +566,10 @@ impl ShortcutAction for TranscribeAction {
                                     } else {
                                         QaThreadStatus::NeedsAnswer
                                     };
+
+                                    if ready_for_final {
+                                        ah_for_qa.state::<QaAnswerState>().clear_active();
+                                    }
 
                                     let current_question = next_pending
                                         .as_ref()
@@ -718,6 +713,64 @@ impl ShortcutAction for TranscribeAction {
                                     return;
                                 }
 
+                                if let Some(thread_id) = active_thread_id_for_spawn {
+                                    let thread_record = match qa_clone.get_thread_record(&thread_id)
+                                    {
+                                        Ok(record) => record,
+                                        Err(e) => {
+                                            error!(
+                                                "Failed to fetch active thread {}: {}",
+                                                thread_id, e
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    let thread_record = match thread_record {
+                                        Some(record) => record,
+                                        None => {
+                                            error!("Active thread not found for continuation");
+                                            return;
+                                        }
+                                    };
+
+                                    let settings = get_settings(&ah_for_qa);
+                                    let cleaned_text = match run_cleanup_step(
+                                        &ah_for_qa,
+                                        &settings,
+                                        &thread_id,
+                                        &final_text_for_qa,
+                                    )
+                                    .await
+                                    {
+                                        Ok(cleaned) => cleaned,
+                                        Err(err) => {
+                                            error!("Failed to clean continuation text: {}", err);
+                                            final_text_for_qa.clone()
+                                        }
+                                    };
+
+                                    let timestamped_text = HistoryManager::format_transcript_text(
+                                        Utc::now().timestamp(),
+                                        &cleaned_text,
+                                    );
+                                    if let Err(e) = qa_clone.append_to_transcript(
+                                        thread_record.transcript_id,
+                                        &timestamped_text,
+                                    ) {
+                                        error!("Failed to append continuation text: {}", e);
+                                    }
+
+                                    if let Err(e) = hm_clone
+                                        .replace_entry_audio(thread_record.transcript_id, samples_clone)
+                                        .await
+                                    {
+                                        error!("Failed to replace continuation audio: {}", e);
+                                    }
+
+                                    return;
+                                }
+
                                 let entry_id = match hm_clone
                                     .save_transcription(
                                         samples_clone,
@@ -792,8 +845,18 @@ impl ShortcutAction for TranscribeAction {
                                     };
 
                                 if cleaned_transcript.trim() != final_text_for_qa.trim() {
-                                    if let Err(e) =
-                                        qa_clone.set_transcript_text(entry_id, &cleaned_transcript)
+                                    let timestamped_cleaned = match hm_clone
+                                        .get_entry_by_id(entry_id)
+                                        .await
+                                    {
+                                        Ok(Some(entry)) => HistoryManager::format_transcript_text(
+                                            entry.timestamp,
+                                            &cleaned_transcript,
+                                        ),
+                                        _ => cleaned_transcript.clone(),
+                                    };
+                                    if let Err(e) = qa_clone
+                                        .set_transcript_text(entry_id, &timestamped_cleaned)
                                     {
                                         error!("Failed to update cleaned transcript: {}", e);
                                     }

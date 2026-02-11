@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Trash2, ChevronDown, ChevronUp } from "lucide-react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { commands, type HistoryEntry, type QaThreadDetail } from "@/bindings";
@@ -47,6 +47,8 @@ export const HistorySettings: React.FC = () => {
     return historyEntries.find((entry) => entry.id === expandedEntryId) ?? null;
   }, [expandedEntryId, historyEntries]);
 
+  const activeThreadId = selectedEntry?.qa_thread_id ?? null;
+
   const queueGroups = useMemo(
     () => groupRecordings(historyEntries),
     [historyEntries],
@@ -74,6 +76,25 @@ export const HistorySettings: React.FC = () => {
   const heroReadyEntry = heroQuestionEntry
     ? null
     : selectedEntry ?? readyHeroEntry;
+
+  useEffect(() => {
+    if (!activeThreadId) {
+      invoke("clear_active_thread").catch((error) => {
+        console.error("Failed to clear active thread:", error);
+      });
+      return;
+    }
+
+    invoke("set_active_thread", { threadId: activeThreadId }).catch((error) => {
+      console.error("Failed to set active thread:", error);
+    });
+
+    return () => {
+      invoke("clear_active_thread").catch((error) => {
+        console.error("Failed to clear active thread:", error);
+      });
+    };
+  }, [activeThreadId]);
 
   const loadHistoryEntries = useCallback(async () => {
     try {
@@ -104,10 +125,26 @@ export const HistorySettings: React.FC = () => {
         loadHistoryEntries();
       });
 
+      const unlistenQaThread = await listen<string>("qa-thread-updated", (event) => {
+        const threadId = event.payload;
+        if (!threadId) {
+          return;
+        }
+        setQaThreadDetails((prev) => {
+          if (!prev[threadId]) {
+            return prev;
+          }
+          const next = { ...prev };
+          delete next[threadId];
+          return next;
+        });
+      });
+
       // Return cleanup function
       return () => {
         unlistenHistory();
         unlistenSync();
+        unlistenQaThread();
       };
     };
 
@@ -509,10 +546,17 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   );
   const [isDeleteArmed, setIsDeleteArmed] = useState(false);
   const deleteArmTimer = useRef<number | null>(null);
+  const [isRegeneratingQuestions, setIsRegeneratingQuestions] = useState(false);
+  const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [isRegeneratingNarrative, setIsRegeneratingNarrative] = useState(false);
+  const [regenerateNarrativeError, setRegenerateNarrativeError] =
+    useState<string | null>(null);
   const notAnsweredLabel = "Not yet answered.";
   const emptyNarrativeLabel = "No narrative yet";
   const showDetailsLabel = t("settings.history.showDetails", "Show details");
   const hideDetailsLabel = t("settings.history.hideDetails", "Hide details");
+  const canRegenerateQuestions = Boolean(entry.qa_thread_id);
+  const canRegenerateNarrative = Boolean(entry.qa_thread_id);
 
   const handleLoadAudio = useCallback(
     () => getAudioUrl(entry.file_name),
@@ -709,6 +753,50 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
     setTimeout(() => setCopyIndicator(null), 2000);
   };
 
+  const handleRegenerateQuestions = async () => {
+    if (!entry.qa_thread_id || isRegeneratingQuestions) {
+      return;
+    }
+
+    setIsRegeneratingQuestions(true);
+    setRegenerateError(null);
+    try {
+      await invoke("regenerate_qa_questions", { threadId: entry.qa_thread_id });
+    } catch (error) {
+      console.error("Failed to regenerate questions:", error);
+      setRegenerateError(
+        t(
+          "settings.history.moreQuestionsError",
+          "Failed to generate more questions.",
+        ),
+      );
+    } finally {
+      setIsRegeneratingQuestions(false);
+    }
+  };
+
+  const handleRegenerateNarrative = async () => {
+    if (!entry.qa_thread_id || isRegeneratingNarrative) {
+      return;
+    }
+
+    setIsRegeneratingNarrative(true);
+    setRegenerateNarrativeError(null);
+    try {
+      await invoke("regenerate_qa_narrative", { threadId: entry.qa_thread_id });
+    } catch (error) {
+      console.error("Failed to regenerate narrative:", error);
+      setRegenerateNarrativeError(
+        t(
+          "settings.history.regenerateNarrativeError",
+          "Failed to regenerate narrative.",
+        ),
+      );
+    } finally {
+      setIsRegeneratingNarrative(false);
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (deleteArmTimer.current) {
@@ -832,43 +920,69 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             </p>
           </section>
 
-          {qaItems.length > 0 ? (
+          {qaItems.length > 0 || canRegenerateQuestions ? (
             <section className="space-y-3 border-t border-mid-gray/20 pt-4 text-text/85">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                {t("settings.history.followUpLabel")}
-              </div>
-              <div className="space-y-2">
-                {qaItems.map((item, index) => (
-                  <div
-                    key={`${item.question}-${index}`}
-                    className="rounded-md border border-mid-gray/20 bg-mid-gray/5 px-3 py-2.5 space-y-1"
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                  {t("settings.history.followUpLabel")}
+                </div>
+                {canRegenerateQuestions ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleRegenerateQuestions}
+                    disabled={isRegeneratingQuestions}
+                    className="h-7"
                   >
-                    {item.status ? (
-                      <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
-                        {item.status === "answered"
-                          ? t("settings.history.answeredLabel", "Answered")
-                          : t("settings.history.pendingLabel", "Pending")}
-                      </div>
-                    ) : null}
-                    <div className="text-sm text-text/90">
-                      <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                        {t("settings.history.questionPrefix")}
-                      </span>{" "}
-                      {item.question}
-                    </div>
-                    <div className="text-sm text-text/80">
-                      <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                        {t("settings.history.answerPrefix")}
-                      </span>{" "}
-                      {item.answer && item.answer.length > 0 ? (
-                        item.answer
-                      ) : (
-                        <span className="text-text/50">{notAnsweredLabel}</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                    {isRegeneratingQuestions
+                      ? t(
+                          "settings.history.moreQuestionsLoading",
+                          "Generating...",
+                        )
+                      : t(
+                          "settings.history.moreQuestions",
+                          "3 More Questions",
+                        )}
+                  </Button>
+                ) : null}
               </div>
+              {regenerateError ? (
+                <div className="text-xs text-red-300">{regenerateError}</div>
+              ) : null}
+              {qaItems.length > 0 ? (
+                <div className="space-y-2">
+                  {qaItems.map((item, index) => (
+                    <div
+                      key={`${item.question}-${index}`}
+                      className="rounded-md border border-mid-gray/20 bg-mid-gray/5 px-3 py-2.5 space-y-1"
+                    >
+                      {item.status ? (
+                        <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
+                          {item.status === "answered"
+                            ? t("settings.history.answeredLabel", "Answered")
+                            : t("settings.history.pendingLabel", "Pending")}
+                        </div>
+                      ) : null}
+                      <div className="text-sm text-text/90">
+                        <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                          {t("settings.history.questionPrefix")}
+                        </span>{" "}
+                        {item.question}
+                      </div>
+                      <div className="text-sm text-text/80">
+                        <span className="text-mid-gray font-semibold tracking-[0.08em]">
+                          {t("settings.history.answerPrefix")}
+                        </span>{" "}
+                        {item.answer && item.answer.length > 0 ? (
+                          item.answer
+                        ) : (
+                          <span className="text-text/50">{notAnsweredLabel}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               {showAiError ? (
                 <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
                   {entry.qa_last_error}
@@ -878,9 +992,35 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           ) : null}
 
           <section className="space-y-3 border-t border-mid-gray/20 pt-4">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.draftNarrativeLabel")}
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                {t("settings.history.draftNarrativeLabel")}
+              </div>
+              {canRegenerateNarrative ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleRegenerateNarrative}
+                  disabled={isRegeneratingNarrative}
+                  className="h-7"
+                >
+                  {isRegeneratingNarrative
+                    ? t(
+                        "settings.history.regenerateNarrativeLoading",
+                        "Regenerating...",
+                      )
+                    : t(
+                        "settings.history.regenerateNarrative",
+                        "Regenerate Narrative",
+                      )}
+                </Button>
+              ) : null}
             </div>
+            {regenerateNarrativeError ? (
+              <div className="text-xs text-red-300">
+                {regenerateNarrativeError}
+              </div>
+            ) : null}
             <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
               {hasDraftNarrative ? draftNarrativeText : emptyNarrativeLabel}
             </p>

@@ -425,9 +425,6 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
         parsed.question = question;
 
         questions.push(parsed);
-        if questions.len() >= 3 {
-            break;
-        }
     }
 
     LlmQuestionsBatch { questions }
