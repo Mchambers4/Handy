@@ -35,8 +35,8 @@ export const HistorySettings: React.FC = () => {
   const { settings } = useSettings();
   const osType = useOsType();
   const needsAttentionLabel = "Needs attention";
-  const analyzingLabel = "Analyzing";
-  const readyForReviewLabel = "Ready for review";
+  const analyzingLabel = "";
+  const readyForReviewLabel = "";
   const earlierLabel = "Earlier";
   const moreMenuButtonIcon = "\u22ef";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
@@ -50,6 +50,7 @@ export const HistorySettings: React.FC = () => {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [moreMenuIndex, setMoreMenuIndex] = useState(0);
   const [isHeroDeleteArmed, setIsHeroDeleteArmed] = useState(false);
+  const [isRecordingActive, setIsRecordingActive] = useState(false);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
@@ -345,6 +346,36 @@ export const HistorySettings: React.FC = () => {
       });
     };
   }, [loadHistoryEntries]);
+
+  useEffect(() => {
+    let isMounted = true;
+    let pollTimer: number | null = null;
+
+    const pollRecordingStatus = async () => {
+      try {
+        const recording = await commands.isRecording();
+        if (isMounted) {
+          setIsRecordingActive(recording);
+        }
+      } catch {
+        if (isMounted) {
+          setIsRecordingActive(false);
+        }
+      }
+    };
+
+    void pollRecordingStatus();
+    pollTimer = window.setInterval(() => {
+      void pollRecordingStatus();
+    }, 500);
+
+    return () => {
+      isMounted = false;
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+      }
+    };
+  }, []);
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -1083,6 +1114,9 @@ export const HistorySettings: React.FC = () => {
               onSelect={() => armActiveIncident(activeEntry.id)}
               onCollapse={() => disarmActiveIncident("unknown")}
               showStatusIndicators={settings?.debug_mode ?? false}
+              isRecordingActive={
+                isRecordingActive && activeRecordingId === activeEntry.id
+              }
               onCopyContent={copyToClipboard}
               getAudioUrl={getAudioUrl}
               deleteAudio={deleteAudioEntry}
@@ -1107,6 +1141,9 @@ export const HistorySettings: React.FC = () => {
                     onSelect={() => armActiveIncident(entry.id)}
                     onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
+                    isRecordingActive={
+                      isRecordingActive && activeRecordingId === entry.id
+                    }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -1134,6 +1171,9 @@ export const HistorySettings: React.FC = () => {
                     onSelect={() => armActiveIncident(entry.id)}
                     onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
+                    isRecordingActive={
+                      isRecordingActive && activeRecordingId === entry.id
+                    }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -1161,6 +1201,9 @@ export const HistorySettings: React.FC = () => {
                     onSelect={() => armActiveIncident(entry.id)}
                     onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
+                    isRecordingActive={
+                      isRecordingActive && activeRecordingId === entry.id
+                    }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -1188,6 +1231,9 @@ export const HistorySettings: React.FC = () => {
                     onSelect={() => armActiveIncident(entry.id)}
                     onCollapse={() => disarmActiveIncident("unknown")}
                     showStatusIndicators={settings?.debug_mode ?? false}
+                    isRecordingActive={
+                      isRecordingActive && activeRecordingId === entry.id
+                    }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={deleteAudioEntry}
@@ -1209,6 +1255,7 @@ interface HistoryEntryProps {
   onSelect: () => void;
   onCollapse: () => void;
   showStatusIndicators: boolean;
+  isRecordingActive: boolean;
   onCopyContent: (text: string) => void;
   getAudioUrl: (fileName: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
@@ -1226,6 +1273,7 @@ const HistoryEntryComponent = React.forwardRef<
       onSelect,
       onCollapse,
       showStatusIndicators,
+      isRecordingActive,
       onCopyContent,
       getAudioUrl,
       deleteAudio,
@@ -1286,9 +1334,9 @@ const HistoryEntryComponent = React.forwardRef<
     const entryStateLabel = needsAttention
       ? "Needs attention"
       : isFinalizing
-        ? "Analyzing"
-        : "Ready for review";
-    const attentionSublabel = needsAttention ? "Clarification required" : null;
+        ? "Checking notes"
+        : "Report is ready";
+    const attentionSublabel = needsAttention ? "" : null;
     const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
 
     // Sync status indicator colors
@@ -1313,40 +1361,6 @@ const HistoryEntryComponent = React.forwardRef<
         case "pending":
         default:
           return t("settings.history.syncStatus.pending", "Pending sync");
-      }
-    };
-
-    const getAiStatusColor = () => {
-      switch (entry.qa_status) {
-        case "error":
-          return "bg-red-500";
-        case "draft_ready":
-        case "needs_answer":
-        case "ready_for_final":
-          return "bg-green-500";
-        case "captured":
-          return "bg-yellow-400";
-        default:
-          return "bg-gray-400";
-      }
-    };
-
-    const getAiStatusTitle = () => {
-      switch (entry.qa_status) {
-        case "error":
-          return entry.qa_last_error
-            ? t("settings.history.aiStatus.errorDetail", {
-                error: entry.qa_last_error,
-              })
-            : t("settings.history.aiStatus.error");
-        case "draft_ready":
-        case "needs_answer":
-        case "ready_for_final":
-          return t("settings.history.aiStatus.ready");
-        case "captured":
-          return t("settings.history.aiStatus.thinking");
-        default:
-          return t("settings.history.aiStatus.idle");
       }
     };
 
@@ -1422,6 +1436,67 @@ const HistoryEntryComponent = React.forwardRef<
         return;
       }
       onCopyContent(draftNarrativeText);
+    };
+
+    type PipelineNodeState = "idle" | "active" | "done";
+    type PipelineNode = {
+      key: string;
+      label: string;
+      state: PipelineNodeState;
+    };
+
+    const qaStatus = entry.qa_status ?? "";
+    const hasTranscript = transcriptText.length > 0;
+    const hasAnalyzeContext =
+      qaItems.length > 0 ||
+      Boolean(entry.qa_current_question) ||
+      Boolean(threadDetail?.pending_questions?.length);
+    const isAnalyzeActive = qaStatus === "captured";
+    const isAnalyzeDone =
+      qaStatus === "needs_answer" ||
+      qaStatus === "ready_for_final" ||
+      qaStatus === "draft_ready" ||
+      hasAnalyzeContext;
+    const isDraftActive =
+      isNarrativeGenerating ||
+      (qaStatus === "ready_for_final" && !hasDraftNarrative);
+    const isDraftDone = qaStatus === "draft_ready" || hasDraftNarrative;
+
+    const recordState: PipelineNodeState = isRecordingActive
+      ? "active"
+      : hasTranscript
+        ? "done"
+        : "active";
+    const analyzeState: PipelineNodeState = isRecordingActive || !hasTranscript
+      ? "idle"
+      : isAnalyzeActive
+        ? "active"
+        : isAnalyzeDone || isDraftActive || isDraftDone
+          ? "done"
+          : "idle";
+    const draftState: PipelineNodeState =
+      isRecordingActive || !hasTranscript || (!isAnalyzeDone && !isDraftActive)
+        ? "idle"
+        : isDraftActive
+          ? "active"
+          : isDraftDone
+            ? "done"
+            : "idle";
+
+    const pipelineNodes: PipelineNode[] = [
+      { key: "record", label: "Record", state: recordState },
+      { key: "review", label: "Review", state: analyzeState },
+      { key: "report", label: "Report", state: draftState },
+    ];
+    const hasActivePipelineNode = pipelineNodes.some(
+      (node) => node.state === "active",
+    );
+
+    const toPipelineGlyph = (state: PipelineNodeState) => {
+      if (state === "done") {
+        return "✓";
+      }
+      return state === "active" ? "●" : "○";
     };
 
     const handleCopyFullReport = () => {
@@ -1580,23 +1655,22 @@ const HistoryEntryComponent = React.forwardRef<
             handleToggleExpanded();
           }}
           aria-expanded={isExpanded}
-          className={`w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
+          className={`relative w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
             isExpanded ? "hover:bg-mid-gray/5" : ""
           }`}
         >
+          {hasActivePipelineNode ? (
+            <span className="recordings-pipeline-header-sweep" aria-hidden />
+          ) : null}
           <div className="flex flex-col items-start gap-1">
-            {!isExpanded ? (
-              <>
+            <>
+              {!isExpanded ? (
                 <div className="flex items-center gap-2">
                   {showStatusIndicators ? (
                     <>
                       <div
                         className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
                         title={getSyncStatusTitle()}
-                      />
-                      <div
-                        className={`w-2 h-2 rounded-full ${getAiStatusColor()}`}
-                        title={getAiStatusTitle()}
                       />
                     </>
                   ) : null}
@@ -1611,13 +1685,29 @@ const HistoryEntryComponent = React.forwardRef<
                     {entryStateLabel}
                   </span>
                 </div>
-                {attentionSublabel ? (
-                  <span className="text-xs text-text/60">
-                    {attentionSublabel}
-                  </span>
-                ) : null}
-              </>
-            ) : null}
+              ) : null}
+              <div className="recordings-pipeline-wrap">
+                <div
+                  className="recordings-pipeline"
+                  aria-label="Processing pipeline status"
+                >
+                  {pipelineNodes.map((node) => (
+                    <div key={node.key} className="recordings-pipeline-node">
+                      <span
+                        className={`recordings-pipeline-led recordings-pipeline-led-${node.state}`}
+                        aria-hidden
+                      >
+                        {toPipelineGlyph(node.state)}
+                      </span>
+                      <span className="recordings-pipeline-label">{node.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {!isExpanded && attentionSublabel ? (
+                <span className="text-xs text-text/60">{attentionSublabel}</span>
+              ) : null}
+            </>
           </div>
           <div className="ml-auto flex items-center text-xs font-medium text-text/60 self-start">
             {isExpanded ? (
@@ -1638,14 +1728,14 @@ const HistoryEntryComponent = React.forwardRef<
                 <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
                   {t("settings.history.draftNarrativeLabel")}
                 </div>
-                {isNarrativeGenerating ? (
+                {/* {isNarrativeGenerating ? (
                   <span className="text-xs text-text/50">
                     {t(
                       "settings.history.regenerateNarrativeLoading",
                       "Regenerating...",
                     )}
                   </span>
-                ) : null}
+                ) : null} */}
               </div>
               {regenerateNarrativeError ? (
                 <div className="text-xs text-red-300">

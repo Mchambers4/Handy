@@ -11,6 +11,7 @@ mod llm_client;
 mod llm_inference;
 mod local_llm;
 mod managers;
+mod needs_attention_notifier;
 mod overlay;
 mod settings;
 mod shortcut;
@@ -191,6 +192,20 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         });
     }
 
+    // Periodically evaluate needs-attention notifications with persisted exponential backoff.
+    {
+        let app_handle_clone = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(15));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+            loop {
+                interval.tick().await;
+                tray::tick_needs_attention_notifier(&app_handle_clone);
+            }
+        });
+    }
+
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
     // after permissions are confirmed (on macOS) or after onboarding completes.
@@ -214,7 +229,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let initial_theme = tray::get_current_theme(app_handle);
 
     // Choose the appropriate initial icon based on theme
-    let initial_icon_path = tray::get_icon_path(initial_theme, tray::TrayIconState::Idle);
+    let initial_state = tray::resolve_idle_like_tray_state(app_handle);
+    let initial_icon_path = tray::get_icon_path(initial_theme, initial_state.clone());
 
     let tray = TrayIconBuilder::new()
         .icon(
@@ -250,8 +266,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .unwrap();
     app_handle.manage(tray);
 
-    // Initialize tray menu with idle state
-    utils::update_tray_menu(app_handle, &utils::TrayIconState::Idle, None);
+    // Initialize tray menu with resolved state (idle vs needs attention)
+    utils::update_tray_menu(app_handle, &initial_state, None);
 
     // Get the autostart manager and configure based on user setting
     let autostart_manager = app_handle.autolaunch();
@@ -497,8 +513,8 @@ pub fn run() {
             }
             tauri::WindowEvent::ThemeChanged(theme) => {
                 log::info!("Theme changed to: {:?}", theme);
-                // Update tray icon to match new theme, maintaining idle state
-                utils::change_tray_icon(&window.app_handle(), utils::TrayIconState::Idle);
+                // Update tray icon to match new theme while preserving idle/needs-attention state
+                utils::set_idle_like_tray_icon(&window.app_handle());
             }
             _ => {}
         })

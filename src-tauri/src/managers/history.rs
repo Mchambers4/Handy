@@ -547,6 +547,23 @@ impl HistoryManager {
         Self::get_latest_entry_with_conn(&conn)
     }
 
+    pub fn has_needs_attention_entries(&self) -> Result<bool> {
+        let conn = self.get_connection()?;
+        let has_entries: bool = conn.query_row(
+            "SELECT EXISTS(
+                SELECT 1
+                FROM transcription_history h
+                INNER JOIN qa_threads q ON q.transcript_id = h.id
+                WHERE q.status = 'needs_answer'
+                LIMIT 1
+            )",
+            [],
+            |row| row.get(0),
+        )?;
+
+        Ok(has_entries)
+    }
+
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
                     "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,

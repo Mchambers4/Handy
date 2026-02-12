@@ -14,7 +14,7 @@ use crate::settings::{
     INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
 use crate::shortcut;
-use crate::tray::{change_tray_icon, TrayIconState};
+use crate::tray::{change_tray_icon, set_idle_like_tray_icon, TrayIconState};
 use crate::utils::{self, show_recording_overlay, show_transcribing_overlay};
 use crate::ManagedToggleState;
 use chrono::Utc;
@@ -1048,32 +1048,32 @@ impl ShortcutAction for TranscribeAction {
                                     }
                                     // Hide the overlay after transcription is complete
                                     utils::hide_recording_overlay(&ah_clone);
-                                    change_tray_icon(&ah_clone, TrayIconState::Idle);
+                                    set_idle_like_tray_icon(&ah_clone);
                                 })
                                 .unwrap_or_else(|e| {
                                     error!("Failed to run paste on main thread: {:?}", e);
                                     utils::hide_recording_overlay(&ah);
-                                    change_tray_icon(&ah, TrayIconState::Idle);
+                                    set_idle_like_tray_icon(&ah);
                                 });
                             } else {
                                 utils::hide_recording_overlay(&ah);
-                                change_tray_icon(&ah, TrayIconState::Idle);
+                                set_idle_like_tray_icon(&ah);
                             }
                         } else {
                             utils::hide_recording_overlay(&ah);
-                            change_tray_icon(&ah, TrayIconState::Idle);
+                            set_idle_like_tray_icon(&ah);
                         }
                     }
                     Err(err) => {
                         debug!("Global Shortcut Transcription error: {}", err);
                         utils::hide_recording_overlay(&ah);
-                        change_tray_icon(&ah, TrayIconState::Idle);
+                        set_idle_like_tray_icon(&ah);
                     }
                 }
             } else {
                 debug!("No samples retrieved from recording stop");
                 utils::hide_recording_overlay(&ah);
-                change_tray_icon(&ah, TrayIconState::Idle);
+                set_idle_like_tray_icon(&ah);
             }
 
             // Clear toggle state now that transcription is complete

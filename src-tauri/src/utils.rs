@@ -34,7 +34,7 @@ pub fn cancel_current_operation(app: &AppHandle) {
     audio_manager.cancel_recording();
 
     // Update tray icon and hide overlay
-    change_tray_icon(app, crate::tray::TrayIconState::Idle);
+    set_idle_like_tray_icon(app);
     hide_recording_overlay(app);
 
     // Unload model if immediate unload is enabled
