@@ -27,3 +27,20 @@
 - Cancel shortcut behavior remains unchanged.
 - Existing Answer Questions button flow remains unchanged when clicked manually.
 - Both shortcut backends (`tauri`, `handy_keys`) follow the same tap/hold outcome rules.
+
+## Phase 6 Validation Notes (2026-02-12)
+
+### Automated checks completed
+
+- `cargo check` passed in `src-tauri/`.
+- `bun run build` passed at repository root (`tsc && vite build`).
+
+### Manual interactive checks pending
+
+- Steps 3-12 require runtime keyboard/hotkey interaction and visual confirmation in the app UI.
+- These remain to be executed in an interactive test session:
+	- Hold hotkey path verification
+	- Quick-tap focus + first needs-attention selection + interview mode entry
+	- No-target no-op behavior
+	- Active-recording tap-ignore behavior
+	- Rapid-tap dedupe behavior

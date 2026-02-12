@@ -13,7 +13,12 @@ import { ChevronRight, ChevronUp } from "lucide-react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { commands, type HistoryEntry, type QaThreadDetail } from "@/bindings";
+import {
+  commands,
+  type HistoryEntry,
+  type QaThreadDetail,
+  type QuickHotkeyInterviewActivationPayload,
+} from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
@@ -65,6 +70,7 @@ export const HistorySettings: React.FC = () => {
     activeRecordingId,
     isInterviewMode,
     lastActivatedAt,
+    markQuickHotkeyActivation,
     armActiveIncident,
     disarmActiveIncident,
     refreshArmTtl,
@@ -434,6 +440,53 @@ export const HistorySettings: React.FC = () => {
         setHeroRecordError("Failed to arm recording");
       });
   }, []);
+
+  useEffect(() => {
+    const setupQuickHotkeyListener = async () => {
+      const unlistenQuickHotkey = await listen<QuickHotkeyInterviewActivationPayload>(
+        "quick-hotkey-interview-activate",
+        (event) => {
+          const payload = event.payload;
+          if (!payload?.recording_id || !payload?.qa_thread_id) {
+            return;
+          }
+
+          const accepted = markQuickHotkeyActivation(
+            payload.recording_id,
+            payload.qa_thread_id,
+          );
+          if (!accepted) {
+            return;
+          }
+
+          armActiveIncident(payload.recording_id);
+          setInterviewMode(true);
+          refreshArmTtl();
+          armAnswerThread(payload.qa_thread_id);
+        },
+      );
+
+      return () => {
+        unlistenQuickHotkey();
+      };
+    };
+
+    const cleanupPromise = setupQuickHotkeyListener();
+
+    return () => {
+      cleanupPromise.then((cleanup) => {
+        if (cleanup) {
+          cleanup();
+        }
+      });
+    };
+  }, [
+    armActiveIncident,
+    armAnswerThread,
+    markQuickHotkeyActivation,
+    refreshArmTtl,
+    setInterviewMode,
+  ]);
 
   const handleAnswerNextQuestion = () => {
     const threadId = heroQuestionEntry?.qa_thread_id ?? activeThreadId;

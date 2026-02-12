@@ -18,6 +18,13 @@ pub struct StartQaAnswerRecordingResponse {
     pub recording: bool,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct QuickHotkeyInterviewActivationPayload {
+    pub recording_id: i64,
+    pub qa_thread_id: String,
+    pub source: String,
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn list_qa_threads(

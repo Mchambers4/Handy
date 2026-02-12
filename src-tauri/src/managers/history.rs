@@ -547,21 +547,50 @@ impl HistoryManager {
         Self::get_latest_entry_with_conn(&conn)
     }
 
+    #[allow(dead_code)]
     pub fn has_needs_attention_entries(&self) -> Result<bool> {
+        Ok(self.get_first_needs_attention_entry()?.is_some())
+    }
+
+    #[allow(dead_code)]
+    pub fn get_first_needs_attention_entry(&self) -> Result<Option<HistoryEntry>> {
         let conn = self.get_connection()?;
-        let has_entries: bool = conn.query_row(
-            "SELECT EXISTS(
-                SELECT 1
-                FROM transcription_history h
-                INNER JOIN qa_threads q ON q.transcript_id = h.id
-                WHERE q.status = 'needs_answer'
-                LIMIT 1
-            )",
-            [],
-            |row| row.get(0),
+        let mut stmt = conn.prepare(
+            "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
+                    h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
+             FROM transcription_history h
+             INNER JOIN qa_threads q ON q.transcript_id = h.id
+             WHERE q.status = 'needs_answer'
+             ORDER BY h.timestamp DESC, h.id DESC
+             LIMIT 1",
         )?;
 
-        Ok(has_entries)
+        let entry = stmt
+            .query_row([], |row| {
+                Ok(HistoryEntry {
+                    id: row.get("id")?,
+                    file_name: row.get("file_name")?,
+                    timestamp: row.get("timestamp")?,
+                    saved: row.get("saved")?,
+                    title: row.get("title")?,
+                    transcription_text: row.get("transcription_text")?,
+                    post_processed_text: row.get("post_processed_text")?,
+                    post_process_prompt: row.get("post_process_prompt")?,
+                    draft_narrative: row.get("draft_narrative")?,
+                    qa_thread_id: row.get("qa_thread_id")?,
+                    qa_status: row.get("qa_status")?,
+                    qa_current_question: row.get("qa_current_question")?,
+                    qa_last_error: row.get("qa_last_error")?,
+                    sync_status: row.get("sync_status")?,
+                    sync_attempts: row.get("sync_attempts")?,
+                    last_sync_at: row.get("last_sync_at")?,
+                    last_sync_error: row.get("last_sync_error")?,
+                })
+            })
+            .optional()?;
+
+        Ok(entry)
     }
 
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {

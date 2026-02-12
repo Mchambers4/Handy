@@ -960,6 +960,7 @@ export type Note = { id: string; title: string | null; body: string; created_at:
 export type OverlayPosition = "none" | "top" | "bottom"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; available?: boolean; reason_unavailable?: string | null }
+export type QuickHotkeyInterviewActivationPayload = { recording_id: number; qa_thread_id: string; source: string }
 export type QaEntry = { thread_id: string; step_index: number; question: string; answer: string; created_at: string }
 export type QaPendingQuestion = { id: number; thread_id: string; field: string; question: string; status: QaPendingQuestionStatus; order_index: number; created_at: string; answered_at: string | null }
 export type QaPendingQuestionStatus = "unanswered" | "answered"

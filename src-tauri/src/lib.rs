@@ -35,9 +35,10 @@ use managers::transcription::TranscriptionManager;
 use signal_hook::consts::SIGUSR2;
 #[cfg(unix)]
 use signal_hook::iterator::Signals;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use tauri::image::Image;
 
 use tauri::tray::TrayIconBuilder;
@@ -94,7 +95,30 @@ struct ShortcutToggleStates {
 
 type ManagedToggleState = Mutex<ShortcutToggleStates>;
 
-fn show_main_window(app: &AppHandle) {
+#[derive(Default)]
+pub(crate) struct ShortcutPressTimingStates {
+    // Map: shortcut_binding_id -> press start time
+    pub pressed_at: HashMap<String, Instant>,
+    // Bindings whose delayed hold start has already been triggered.
+    pub hold_started: HashSet<String>,
+    // Last quick-tap activation instant by binding id to prevent duplicate bursts.
+    pub last_quick_activation_at: HashMap<String, Instant>,
+}
+
+pub(crate) type ManagedShortcutPressState = Mutex<ShortcutPressTimingStates>;
+
+pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str =
+    "quick-hotkey-interview-activate";
+
+pub(crate) fn emit_quick_hotkey_interview_activate(
+    app: &AppHandle,
+    payload: crate::commands::qa::QuickHotkeyInterviewActivationPayload,
+) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT, payload)
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn focus_main_window(app: &AppHandle) {
     if let Some(main_window) = app.get_webview_window("main") {
         // First, ensure the window is visible
         if let Err(e) = main_window.show() {
@@ -114,6 +138,10 @@ fn show_main_window(app: &AppHandle) {
     } else {
         log::error!("Main window not found.");
     }
+}
+
+fn show_main_window(app: &AppHandle) {
+    focus_main_window(app);
 }
 
 fn initialize_core_logic(app_handle: &AppHandle) {
@@ -137,6 +165,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+    let _ = history_manager.get_first_needs_attention_entry();
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
@@ -477,6 +506,7 @@ pub fn run() {
             Some(vec![]),
         ))
         .manage(Mutex::new(ShortcutToggleStates::default()))
+        .manage(Mutex::new(ShortcutPressTimingStates::default()))
         .setup(move |app| {
             let settings = get_settings(&app.handle());
             let tauri_log_level: tauri_plugin_log::LogLevel = settings.log_level.into();
