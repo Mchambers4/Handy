@@ -127,7 +127,9 @@ impl LlmManager {
             });
         }
 
-        let server_url = self.ensure_server_running(&model_path).await?;
+        let server_url = self
+            .ensure_server_running(&model_path, request.performance_mode)
+            .await?;
         debug!("Using llama-server at {}", server_url);
 
         let start = Instant::now();
@@ -261,7 +263,11 @@ impl LlmManager {
         }
     }
 
-    async fn ensure_server_running(&self, model_path: &PathBuf) -> Result<String, String> {
+    async fn ensure_server_running(
+        &self,
+        model_path: &PathBuf,
+        performance_mode: Option<LocalTypeaheadPerformanceMode>,
+    ) -> Result<String, String> {
         if std::env::var("HANDY_LLM_SERVER_URL")
             .ok()
             .filter(|v| !v.trim().is_empty())
@@ -280,10 +286,39 @@ impl LlmManager {
         let mut guard = self.server_process.lock().await;
         if guard.as_ref().is_none() {
             let server_binary = self.resolve_llama_server_binary()?;
+
+            let ctx_size = performance_mode
+                .unwrap_or(LocalTypeaheadPerformanceMode::Quality);
+            let ctx_size = std::env::var("HANDY_LLAMA_SERVER_CTX_SIZE")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(|| self.context_size_for_mode(ctx_size).to_string());
+
+            let threads = std::env::var("HANDY_LLAMA_SERVER_THREADS")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+                .filter(|v| *v > 0)
+                .unwrap_or_else(|| {
+                    std::thread::available_parallelism()
+                        .map(|v| v.get())
+                        .unwrap_or(4)
+                        .min(4)
+                });
+
             let mut command = Command::new(server_binary);
             command
                 .arg("-m")
                 .arg(model_path)
+                .arg("-c")
+                .arg(ctx_size)
+                .arg("--threads")
+                .arg(threads.to_string())
+                .arg("--threads-batch")
+                .arg(threads.to_string())
+                .arg("--threads-http")
+                .arg("2")
+                .arg("--parallel")
+                .arg("1")
                 .arg("--host")
                 .arg("127.0.0.1")
                 .arg("--port")
