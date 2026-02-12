@@ -46,11 +46,22 @@ fn build_llama_cpp() {
     let mut config = cmake::Config::new(llama_dir);
     config
         .define("BUILD_SHARED_LIBS", "ON")
+        .define("GGML_BACKEND_DL", "ON")
+        // llama.cpp CMake rejects GGML_NATIVE + GGML_BACKEND_DL.
+        // We rely on backend dynamic loading for llama-server, so force GGML_NATIVE off.
+        .define("GGML_NATIVE", "OFF")
         .define("LLAMA_BUILD_TESTS", "OFF")
         .define("LLAMA_BUILD_EXAMPLES", "OFF")
         .define("LLAMA_BUILD_SERVER", "ON")
         .define("LLAMA_BUILD_BENCHMARK", "OFF")
         .define("GGML_OPENMP", "OFF");
+
+    // MSBuild can intermittently crash (MSB4166) with high parallelism when building llama.cpp/ggml.
+    // The `cmake` crate forwards `NUM_JOBS` to `cmake --build --parallel`.
+    if cfg!(target_os = "windows") {
+        let jobs = std::env::var("HANDY_LLAMA_CMAKE_NUM_JOBS").unwrap_or_else(|_| "8".to_string());
+        std::env::set_var("NUM_JOBS", jobs);
+    }
 
     if cfg!(target_os = "windows") {
         config.define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreadedDLL");

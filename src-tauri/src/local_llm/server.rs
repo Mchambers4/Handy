@@ -149,9 +149,36 @@ async fn ensure_server_running(
 
     let server_binary = resolve_llama_server_binary(app)?;
     let mut command = Command::new(server_binary);
+
+    let ctx_size = std::env::var("HANDY_LLAMA_SERVER_CTX_SIZE")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| "2048".to_string());
+
+    let threads = std::env::var("HANDY_LLAMA_SERVER_THREADS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|v| v.get())
+                .unwrap_or(4)
+                .min(4)
+        });
+
     command
         .arg("-m")
         .arg(model_path)
+        .arg("-c")
+        .arg(ctx_size)
+        .arg("--threads")
+        .arg(threads.to_string())
+        .arg("--threads-batch")
+        .arg(threads.to_string())
+        .arg("--threads-http")
+        .arg("2")
+        .arg("--parallel")
+        .arg("1")
         .arg("--host")
         .arg("127.0.0.1")
         .arg("--port")
