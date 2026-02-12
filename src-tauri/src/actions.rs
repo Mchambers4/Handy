@@ -609,26 +609,31 @@ impl ShortcutAction for TranscribeAction {
                                     let settings = get_settings(&ah_for_qa);
                                     let cleaned_transcript = transcript_text;
 
-                                    let cleanup_result = run_cleanup_step(
-                                        &ah_for_qa,
-                                        &settings,
-                                        &thread_id,
-                                        &raw_answer,
-                                    )
-                                    .await;
+                                    let cleanup_enabled = settings.post_process_cleanup_enabled;
+                                    let cleaned_answer = if cleanup_enabled {
+                                        let cleanup_result = run_cleanup_step(
+                                            &ah_for_qa,
+                                            &settings,
+                                            &thread_id,
+                                            &raw_answer,
+                                        )
+                                        .await;
 
-                                    let cleaned_answer = match cleanup_result {
-                                        Ok(cleaned) => cleaned,
-                                        Err(err) => {
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                thread_status.clone(),
-                                                pending_question.order_index,
-                                                current_question,
-                                                Some(err),
-                                            );
-                                            return;
+                                        match cleanup_result {
+                                            Ok(cleaned) => cleaned,
+                                            Err(err) => {
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    thread_status.clone(),
+                                                    pending_question.order_index,
+                                                    current_question,
+                                                    Some(err),
+                                                );
+                                                return;
+                                            }
                                         }
+                                    } else {
+                                        raw_answer.clone()
                                     };
 
                                     if cleaned_answer.trim() != raw_answer.trim() {
@@ -753,19 +758,23 @@ impl ShortcutAction for TranscribeAction {
                                     };
 
                                     let settings = get_settings(&ah_for_qa);
-                                    let cleaned_text = match run_cleanup_step(
-                                        &ah_for_qa,
-                                        &settings,
-                                        &thread_id,
-                                        &final_text_for_qa,
-                                    )
-                                    .await
-                                    {
-                                        Ok(cleaned) => cleaned,
-                                        Err(err) => {
-                                            error!("Failed to clean continuation text: {}", err);
-                                            final_text_for_qa.clone()
+                                    let cleaned_text = if settings.post_process_cleanup_enabled {
+                                        match run_cleanup_step(
+                                            &ah_for_qa,
+                                            &settings,
+                                            &thread_id,
+                                            &final_text_for_qa,
+                                        )
+                                        .await
+                                        {
+                                            Ok(cleaned) => cleaned,
+                                            Err(err) => {
+                                                error!("Failed to clean continuation text: {}", err);
+                                                final_text_for_qa.clone()
+                                            }
                                         }
+                                    } else {
+                                        final_text_for_qa.clone()
                                     };
 
                                     let timestamped_text = HistoryManager::format_transcript_text(
@@ -843,7 +852,7 @@ impl ShortcutAction for TranscribeAction {
                                 );
 
                                 let settings = get_settings(&ah_for_qa);
-                                let cleaned_transcript =
+                                let cleaned_transcript = if settings.post_process_cleanup_enabled {
                                     match run_cleanup_step(&ah_for_qa, &settings, &thread_id, &final_text_for_qa)
                                         .await
                                     {
@@ -860,7 +869,10 @@ impl ShortcutAction for TranscribeAction {
                                             }
                                             return;
                                         }
-                                    };
+                                    }
+                                } else {
+                                    final_text_for_qa.clone()
+                                };
 
                                 if cleaned_transcript.trim() != final_text_for_qa.trim() {
                                     let timestamped_cleaned = match hm_clone
@@ -883,6 +895,46 @@ impl ShortcutAction for TranscribeAction {
 
                                 if let Err(e) = qa_clone.clear_pending_questions(&thread_id) {
                                     error!("Failed to clear pending questions: {}", e);
+                                }
+
+                                if !settings.post_process_qa_enabled {
+                                    let _ = qa_clone.update_thread_question(
+                                        &thread_id,
+                                        QaThreadStatus::ReadyForFinal,
+                                        0,
+                                        None,
+                                        None,
+                                    );
+
+                                    let final_result = run_report_step(
+                                        &ah_for_qa,
+                                        &settings,
+                                        &thread_id,
+                                        &cleaned_transcript,
+                                        &[],
+                                    )
+                                    .await;
+                                    match final_result {
+                                        Ok(narrative) => {
+                                            if let Err(e) =
+                                                qa_clone.set_draft_narrative(&thread_id, narrative)
+                                            {
+                                                error!("Failed to set draft narrative: {}", e);
+                                            }
+                                        }
+                                        Err(err) => {
+                                            if let Err(e) = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                0,
+                                                None,
+                                                Some(err),
+                                            ) {
+                                                error!("Failed to set QA thread error: {}", e);
+                                            }
+                                        }
+                                    }
+                                    return;
                                 }
 
                                 let question_result = run_question_step(
