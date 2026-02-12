@@ -5,6 +5,14 @@
 **Status**: Draft  
 **Input**: User description: "Push-to-talk must always record transcription. A quick hotkey press should open the app, expand the first recording that needs attention, and enter Q&A answer mode equivalent to pressing Answer Questions in the UI."
 
+## Clarifications
+
+### Session 2026-02-12
+
+- Q: For a quick hotkey tap when no recording needs attention, which behavior should be the product rule? → A: Simply do nothing.
+- Q: When a quick tap is detected while a transcription recording is already active, what should happen? → A: Ignore tap and continue recording uninterrupted.
+- Q: How should the quick-tap duration threshold be defined for this feature? → A: Fixed 250 ms.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Preserve Push-to-Talk Recording (Priority: P1)
@@ -68,18 +76,18 @@ As a user, I need clear separation between hold-to-record and quick-tap-to-answe
 - **FR-002**: The system MUST support two distinct hotkey interaction intents for the same record hotkey: hold-to-record and quick-tap-to-answer.
 - **FR-003**: The system MUST classify each hotkey interaction as either quick tap or hold using a deterministic duration rule.
 - **FR-004**: For interactions classified as hold, the system MUST perform normal push-to-talk transcription recording behavior.
-- **FR-005**: For interactions classified as quick tap, the system MUST bring the application window to the foreground.
+- **FR-005**: For interactions classified as quick tap with at least one needs-attention recording, the system MUST bring the application window to the foreground.
 - **FR-006**: For interactions classified as quick tap, the system MUST locate the first recording in needs-attention state according to the queue ordering shown to users.
 - **FR-007**: For interactions classified as quick tap, the system MUST select and expand that recording.
 - **FR-008**: For interactions classified as quick tap and a valid needs-attention target, the system MUST enter interview/Q&A answer mode equivalent to triggering the existing Answer Questions UI action.
 - **FR-009**: The system MUST ensure quick-tap and hold workflows are mutually exclusive for any single hotkey interaction.
-- **FR-010**: If no needs-attention recording exists on quick tap, the system MUST not start unintended recording and MUST leave the current recording state unchanged.
-- **FR-011**: If quick tap occurs while recording is active, the system MUST preserve current recording integrity and avoid mode-switch side effects that could corrupt the recording flow.
+- **FR-010**: If no needs-attention recording exists on quick tap, the system MUST perform no action (no focus change, no selection change, no interview-mode change, and no recording-state change).
+- **FR-011**: If quick tap occurs while recording is active, the system MUST ignore the quick tap and preserve current recording flow unchanged (no focus, selection, interview-mode, or recording-state changes).
 - **FR-012**: The system MUST provide predictable behavior under repeated rapid taps by preventing duplicate or conflicting interview-mode activation.
 
 ### Assumptions
 
-- A quick tap is defined as press-and-release within 300 milliseconds.
+- A quick tap is defined as press-and-release within 250 milliseconds.
 - “First recording that needs attention” follows the same user-visible ordering already used in the needs-attention queue.
 - Entering interview mode through hotkey should reuse the same user-facing state transitions and safeguards as clicking Answer Questions.
 

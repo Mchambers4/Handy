@@ -5,6 +5,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 ## Active Technologies
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
+- Rust (stable) backend, TypeScript/React frontend + Tauri, tauri-plugin-global-shortcut, handy-keys, Zustand, i18next (016-quick-hotkey-qa)
+- Existing settings store and history/QA persistence (SQLite via managers) (016-quick-hotkey-qa)
 
 - Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-store, serde, zustand, react, vite (009-ai-prompt-settings)
 - Tauri store (settings_store.json) for app settings; SQLite for history (unaffected) (009-ai-prompt-settings)
@@ -44,10 +46,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 016-quick-hotkey-qa: Added Rust (stable) backend, TypeScript/React frontend + Tauri, tauri-plugin-global-shortcut, handy-keys, Zustand, i18next
 - 013-build-flag-disable: Added Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun
 
 - 012-post-processing-pipeline: Added Rust (Tauri backend), TypeScript/React (frontend) + Tauri, tauri-plugin-store, React, Vite, Specta bindings
-- 011-llm-model-dropdown: Added Rust (stable) backend, TypeScript/React frontend + Tauri, React, Vite, tokio, reqwest, transcribe_rs
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->
