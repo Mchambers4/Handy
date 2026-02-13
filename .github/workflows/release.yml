@@ -1,5 +1,9 @@
 name: "Release"
 
+# Fork updater publication notes:
+# - Windows stable updater endpoint/public key are injected in build workflow from fork-controlled CI vars/secrets.
+# - Keep release publication permissions limited to approved maintainers and CI workflows.
+
 on: workflow_dispatch
 
 jobs:
@@ -74,7 +78,7 @@ jobs:
       target: ${{ matrix.target }}
       build-args: ${{ matrix.args }}
       sign-binaries: true
-      asset-prefix: "handy"
+      asset-prefix: ${{ github.event.repository.name }}
       upload-artifacts: false
       release-id: ${{ needs.create-release.outputs.release-id }}
     secrets: inherit

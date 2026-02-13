@@ -4,6 +4,13 @@
 
 This contract defines configuration and operational interfaces required to publish and validate Windows stable updates on the fork-managed updater path.
 
+## Operational Ownership Contract
+
+- Canonical operational procedure: `docs/fork-updater-runbook.md`
+- Canonical release evidence checklist: `docs/fork-updater-release-checklist.md`
+- Canonical incident record template: `docs/fork-updater-incident-template.md`
+- Release maintainers MUST keep these documents current with workflow/config changes.
+
 ## Configuration Contract
 
 ### Updater Configuration (`src-tauri/tauri.conf.json`)
@@ -46,6 +53,7 @@ This contract defines configuration and operational interfaces required to publi
 2. Metadata MUST reference existing signed artifacts only.
 3. Release promotion MUST be blocked if signature verification fails.
 4. Release promotion MUST be blocked if metadata validation fails.
+5. Release announcement MUST be blocked until checklist evidence is completed.
 
 ## Verification Contract
 
@@ -66,3 +74,4 @@ This contract defines configuration and operational interfaces required to publi
 - Pre-cutover users MUST follow manual reinstall instructions once.
 - Post-reinstall builds MUST use fork-managed endpoint and trust key for all future automatic updates.
 - Cutover notice MUST include support owner/contact and rollback communication path.
+- Any updater incident MUST be captured via `docs/fork-updater-incident-template.md`.

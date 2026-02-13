@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Fork-managed updater cutover scaffolding for Windows stable channel
+- CI scripts for updater endpoint/pubkey injection and validation
+- Fork updater operational documentation (runbook, release checklist, incident template)
+
 ## [0.3.0] - 2025-07-11
 
 ### Added

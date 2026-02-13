@@ -7,9 +7,9 @@
 
 **Purpose**: Establish fork updater automation scaffolding used by all stories.
 
-- [ ] T001 Create updater CI script directory docs in `scripts/ci/README-updater.md`
-- [ ] T002 Create updater config injection script scaffold in `scripts/ci/inject-updater-config.ps1`
-- [ ] T003 [P] Create updater config validation script scaffold in `scripts/ci/validate-updater-config.ps1`
+- [x] T001 Create updater CI script directory docs in `scripts/ci/README-updater.md`
+- [x] T002 Create updater config injection script scaffold in `scripts/ci/inject-updater-config.ps1`
+- [x] T003 [P] Create updater config validation script scaffold in `scripts/ci/validate-updater-config.ps1`
 
 ---
 
@@ -19,11 +19,11 @@
 
 **⚠️ CRITICAL**: No user story work should begin until this phase is complete.
 
-- [ ] T004 Wire build-time updater endpoint/key injection into `.github/workflows/build.yml`
-- [ ] T005 Add fail-fast checks for missing fork CI updater variables/secrets in `.github/workflows/build.yml`
-- [ ] T006 Update release workflow notes for fork-controlled stable publication in `.github/workflows/release.yml`
-- [ ] T007 Convert updater config to CI-injected placeholders in `src-tauri/tauri.conf.json`
-- [ ] T008 Preserve updater capability and update-check gating behavior in `src-tauri/src/lib.rs` and `src-tauri/capabilities/desktop.json`
+- [x] T004 Wire build-time updater endpoint/key injection into `.github/workflows/build.yml`
+- [x] T005 Add fail-fast checks for missing fork CI updater variables/secrets in `.github/workflows/build.yml`
+- [x] T006 Update release workflow notes for fork-controlled stable publication in `.github/workflows/release.yml`
+- [x] T007 Convert updater config to CI-injected placeholders in `src-tauri/tauri.conf.json`
+- [x] T008 Preserve updater capability and update-check gating behavior in `src-tauri/src/lib.rs` and `src-tauri/capabilities/desktop.json`
 
 **Checkpoint**: Foundation ready; user stories can now proceed.
 
@@ -35,11 +35,11 @@
 
 **Independent Test**: Build with fork CI endpoint/key values, reinstall from pre-cutover build, publish a newer signed build, and verify update discovery/install plus invalid-signature rejection.
 
-- [ ] T009 [US1] Implement endpoint/pubkey injection logic in `scripts/ci/inject-updater-config.ps1`
-- [ ] T010 [US1] Implement updater config validation (HTTPS endpoint + non-empty key) in `scripts/ci/validate-updater-config.ps1`
-- [ ] T011 [US1] Add updater configuration diagnostics during app startup in `src-tauri/src/lib.rs`
-- [ ] T012 [US1] Add CI execution step for updater config scripts in `.github/workflows/build.yml`
-- [ ] T013 [US1] Align update-check toggle guidance with fixed build-time config in `src/components/settings/UpdateChecksToggle.tsx`
+- [x] T009 [US1] Implement endpoint/pubkey injection logic in `scripts/ci/inject-updater-config.ps1`
+- [x] T010 [US1] Implement updater config validation (HTTPS endpoint + non-empty key) in `scripts/ci/validate-updater-config.ps1`
+- [x] T011 [US1] Add updater configuration diagnostics during app startup in `src-tauri/src/lib.rs`
+- [x] T012 [US1] Add CI execution step for updater config scripts in `.github/workflows/build.yml`
+- [x] T013 [US1] Align update-check toggle guidance with fixed build-time config in `src/components/settings/UpdateChecksToggle.tsx`
 
 **Checkpoint**: User Story 1 independently functional and verifiable.
 
@@ -51,11 +51,11 @@
 
 **Independent Test**: A maintainer follows the runbook in a clean environment and completes one successful fork release publication without undocumented steps.
 
-- [ ] T014 [US2] Document fork updater secrets/variables provisioning in `docs/fork-updater-runbook.md`
-- [ ] T015 [US2] Document first cutover and recurring stable release procedure in `docs/fork-updater-runbook.md`
-- [ ] T016 [P] [US2] Create release verification evidence checklist in `docs/fork-updater-release-checklist.md`
-- [ ] T017 [US2] Link quickstart steps to canonical runbook/checklist paths in `specs/017-reenable-auto-updates/quickstart.md`
-- [ ] T018 [US2] Synchronize release contract with runbook responsibilities in `specs/017-reenable-auto-updates/contracts/updater-release-contract.md`
+- [x] T014 [US2] Document fork updater secrets/variables provisioning in `docs/fork-updater-runbook.md`
+- [x] T015 [US2] Document first cutover and recurring stable release procedure in `docs/fork-updater-runbook.md`
+- [x] T016 [P] [US2] Create release verification evidence checklist in `docs/fork-updater-release-checklist.md`
+- [x] T017 [US2] Link quickstart steps to canonical runbook/checklist paths in `specs/017-reenable-auto-updates/quickstart.md`
+- [x] T018 [US2] Synchronize release contract with runbook responsibilities in `specs/017-reenable-auto-updates/contracts/updater-release-contract.md`
 
 **Checkpoint**: User Story 2 independently functional and verifiable.
 
@@ -67,11 +67,11 @@
 
 **Independent Test**: Simulate failure scenarios and confirm operators can follow documented recovery paths without unsafe release promotion.
 
-- [ ] T019 [US3] Add malformed metadata validation checks to release build flow in `.github/workflows/build.yml`
-- [ ] T020 [US3] Add rollback procedure for endpoint outage and bad metadata in `docs/fork-updater-runbook.md`
-- [ ] T021 [US3] Add signing key compromise and rotation playbook in `docs/fork-updater-runbook.md`
-- [ ] T022 [P] [US3] Create incident response template for updater outages in `docs/fork-updater-incident-template.md`
-- [ ] T023 [US3] Add failure-path drill steps to feature quickstart in `specs/017-reenable-auto-updates/quickstart.md`
+- [x] T019 [US3] Add malformed metadata validation checks to release build flow in `.github/workflows/build.yml`
+- [x] T020 [US3] Add rollback procedure for endpoint outage and bad metadata in `docs/fork-updater-runbook.md`
+- [x] T021 [US3] Add signing key compromise and rotation playbook in `docs/fork-updater-runbook.md`
+- [x] T022 [P] [US3] Create incident response template for updater outages in `docs/fork-updater-incident-template.md`
+- [x] T023 [US3] Add failure-path drill steps to feature quickstart in `specs/017-reenable-auto-updates/quickstart.md`
 
 **Checkpoint**: User Story 3 independently functional and verifiable.
 
@@ -81,9 +81,9 @@
 
 **Purpose**: Final consistency, validation, and release readiness across stories.
 
-- [ ] T024 [P] Reconcile wording across `specs/017-reenable-auto-updates/plan.md`, `specs/017-reenable-auto-updates/research.md`, and `specs/017-reenable-auto-updates/data-model.md`
+- [x] T024 [P] Reconcile wording across `specs/017-reenable-auto-updates/plan.md`, `specs/017-reenable-auto-updates/research.md`, and `specs/017-reenable-auto-updates/data-model.md`
 - [ ] T025 Validate quickstart end-to-end and record final checks in `specs/017-reenable-auto-updates/quickstart.md`
-- [ ] T026 [P] Add fork cutover release note entry in `CHANGELOG.md`
+- [x] T026 [P] Add fork cutover release note entry in `CHANGELOG.md`
 
 ---
 

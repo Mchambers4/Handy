@@ -7,6 +7,10 @@
 - Fork-owned public HTTPS hosting location ready for updater metadata/artifacts.
 - Fork CI variables/secrets defined for updater endpoint URL(s) and updater public key injection at build/release time.
 - A Windows test machine with a pre-cutover install and a second machine/VM for clean-install validation.
+- Canonical runbook and checklist available:
+	- `docs/fork-updater-runbook.md`
+	- `docs/fork-updater-release-checklist.md`
+	- `docs/fork-updater-incident-template.md`
 
 ## First Cutover Release (Bootstrap)
 
@@ -18,6 +22,7 @@
 6. Validate release artifacts/signatures and published updater metadata in fork hosting endpoint.
 7. Publish user-facing reinstall instructions and support contact path.
 8. Announce cutover window and require one-time reinstall for pre-cutover users.
+9. Record verification evidence using `docs/fork-updater-release-checklist.md`.
 
 ## Recurring Stable Release Flow
 
@@ -40,3 +45,11 @@
 1. If malformed metadata is published, unpublish/replace metadata and re-run validation before re-announcement.
 2. If signing compromise is suspected, rotate CI-managed signing key material and publish new trusted metadata/artifacts.
 3. If endpoint outage occurs, post status update and defer release announcement until checks pass.
+4. Record incident details and actions in `docs/fork-updater-incident-template.md`.
+
+## Validation Record
+
+- [ ] Quickstart executed end-to-end on Windows test environment.
+- [ ] Build-time updater injection and validation steps passed in CI.
+- [ ] Release evidence captured in `docs/fork-updater-release-checklist.md`.
+- [ ] Failure drill evidence captured for at least one scenario (invalid signature or endpoint outage).

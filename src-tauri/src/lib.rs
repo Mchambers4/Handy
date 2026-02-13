@@ -87,6 +87,45 @@ fn build_console_filter() -> env_filter::Filter {
     builder.build()
 }
 
+fn log_updater_config_diagnostics() {
+    let config_raw = include_str!("../tauri.conf.json");
+    let parsed = serde_json::from_str::<serde_json::Value>(config_raw);
+
+    let Ok(config) = parsed else {
+        log::warn!("Unable to parse tauri.conf.json for updater diagnostics");
+        return;
+    };
+
+    let updater = &config["plugins"]["updater"];
+    let pubkey = updater["pubkey"].as_str().unwrap_or_default();
+    let endpoints = updater["endpoints"]
+        .as_array()
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(|value| value.as_str())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let has_placeholder_pubkey = pubkey.contains("__FORK_UPDATER_PUBKEY__");
+    let has_placeholder_endpoint = endpoints
+        .iter()
+        .any(|value| value.contains("__FORK_UPDATER_ENDPOINTS__"));
+
+    if has_placeholder_pubkey || has_placeholder_endpoint {
+        log::warn!(
+            "Updater configuration still contains placeholder values. Ensure CI injection ran before release packaging"
+        );
+    }
+
+    log::info!(
+        "Updater diagnostics: endpoint_count={}, pubkey_configured={}",
+        endpoints.len(),
+        !pubkey.trim().is_empty()
+    );
+}
+
 #[derive(Default)]
 struct ShortcutToggleStates {
     // Map: shortcut_binding_id -> is_active
@@ -331,6 +370,7 @@ pub fn run() {
     // Parse console logging directives from RUST_LOG, falling back to info-level logging
     // when the variable is unset
     let console_filter = build_console_filter();
+    log_updater_config_diagnostics();
 
     let specta_builder = Builder::<tauri::Wry>::new().commands(collect_commands![
         shortcut::change_binding,
