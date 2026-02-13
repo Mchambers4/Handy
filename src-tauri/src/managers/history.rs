@@ -555,6 +555,10 @@ impl HistoryManager {
     #[allow(dead_code)]
     pub fn get_first_needs_attention_entry(&self) -> Result<Option<HistoryEntry>> {
         let conn = self.get_connection()?;
+        Self::get_first_needs_attention_entry_with_conn(&conn)
+    }
+
+    fn get_first_needs_attention_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
             "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
                     q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
@@ -562,6 +566,12 @@ impl HistoryManager {
              FROM transcription_history h
              INNER JOIN qa_threads q ON q.transcript_id = h.id
              WHERE q.status = 'needs_answer'
+                                OR EXISTS (
+                                        SELECT 1
+                                        FROM qa_pending_questions p
+                                        WHERE p.thread_id = q.id
+                                            AND (p.status = 'unanswered' OR p.status IS NULL)
+                                )
              ORDER BY h.timestamp DESC, h.id DESC
              LIMIT 1",
         )?;
@@ -1149,5 +1159,121 @@ mod tests {
 
         assert_eq!(updated_entry.sync_status, "failed");
         assert_eq!(updated_entry.sync_attempts, 2);
+    }
+
+    #[test]
+    fn needs_attention_detects_needs_answer_status() {
+        let conn = setup_conn();
+        insert_entry(&conn, 700, "needs answer", None);
+
+        conn.execute(
+            "INSERT INTO qa_threads (id, transcript_id, status, step_index, current_question, draft_narrative, last_error, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                "thread-1",
+                1,
+                "needs_answer",
+                0,
+                "What happened?",
+                Option::<String>::None,
+                Option::<String>::None,
+                123_i64,
+                123_i64
+            ],
+        )
+        .expect("insert qa thread");
+
+        let entry = HistoryManager::get_first_needs_attention_entry_with_conn(&conn)
+            .expect("query needs attention")
+            .expect("entry exists");
+
+        assert_eq!(entry.id, 1);
+    }
+
+    #[test]
+    fn needs_attention_detects_unanswered_pending_even_if_status_stale() {
+        let conn = setup_conn();
+        insert_entry(&conn, 800, "stale status", None);
+
+        conn.execute(
+            "INSERT INTO qa_threads (id, transcript_id, status, step_index, current_question, draft_narrative, last_error, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                "thread-2",
+                1,
+                "captured",
+                0,
+                Option::<String>::None,
+                Option::<String>::None,
+                Option::<String>::None,
+                123_i64,
+                123_i64
+            ],
+        )
+        .expect("insert qa thread");
+
+        conn.execute(
+            "INSERT INTO qa_pending_questions (thread_id, field, question, status, order_index, created_at, answered_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                "thread-2",
+                "context",
+                "Please clarify sequence.",
+                "unanswered",
+                0_i64,
+                123_i64,
+                Option::<i64>::None
+            ],
+        )
+        .expect("insert unanswered pending question");
+
+        let entry = HistoryManager::get_first_needs_attention_entry_with_conn(&conn)
+            .expect("query needs attention")
+            .expect("entry exists");
+
+        assert_eq!(entry.id, 1);
+    }
+
+    #[test]
+    fn needs_attention_ignores_threads_without_question() {
+        let conn = setup_conn();
+        insert_entry(&conn, 900, "no question", None);
+
+        conn.execute(
+            "INSERT INTO qa_threads (id, transcript_id, status, step_index, current_question, draft_narrative, last_error, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                "thread-3",
+                1,
+                "captured",
+                0,
+                Option::<String>::None,
+                Option::<String>::None,
+                Option::<String>::None,
+                123_i64,
+                123_i64
+            ],
+        )
+        .expect("insert qa thread");
+
+        conn.execute(
+            "INSERT INTO qa_pending_questions (thread_id, field, question, status, order_index, created_at, answered_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                "thread-3",
+                "context",
+                "Already answered",
+                "answered",
+                0_i64,
+                123_i64,
+                Some(124_i64)
+            ],
+        )
+        .expect("insert answered pending question");
+
+        let entry = HistoryManager::get_first_needs_attention_entry_with_conn(&conn)
+            .expect("query needs attention");
+
+        assert!(entry.is_none());
     }
 }

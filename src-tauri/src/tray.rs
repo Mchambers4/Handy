@@ -188,7 +188,10 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
 
     let tray = app.state::<TrayIcon>();
     let _ = tray.set_menu(Some(menu));
+    #[cfg(target_os = "macos")]
     let _ = tray.set_icon_as_template(true);
+    #[cfg(not(target_os = "macos"))]
+    let _ = tray.set_icon_as_template(false);
 }
 
 fn last_transcript_text(entry: &HistoryEntry) -> &str {
