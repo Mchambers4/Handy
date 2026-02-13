@@ -81,4 +81,5 @@ jobs:
       asset-prefix: ${{ github.event.repository.name }}
       upload-artifacts: false
       release-id: ${{ needs.create-release.outputs.release-id }}
+      ref: ${{ github.ref }}
     secrets: inherit
