@@ -69,9 +69,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "__FORK_UPDATER_PUBKEY__",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJBQjcyMDk1MjA2NjAxRjkKUldUNUFXWWdsU0MzdXRRZi8zYzhqV2FaNUVDbDd2Rk5VM1IvWWowVXdmRFNKQ1BrMXF5RFFsLy8K",
       "endpoints": [
-        "__FORK_UPDATER_ENDPOINTS__"
+        "https://example.invalid/latest.json"
       ]
     }
   }
