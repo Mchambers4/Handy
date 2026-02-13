@@ -38,7 +38,7 @@ on:
       ref:
         required: false
         type: string
-        default: ${{ github.ref }}
+        default: ""
       is-debug-build:
         required: false
         type: boolean

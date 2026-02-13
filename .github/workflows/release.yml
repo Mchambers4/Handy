@@ -77,4 +77,5 @@ jobs:
       asset-prefix: "handy"
       upload-artifacts: false
       release-id: ${{ needs.create-release.outputs.release-id }}
+      ref: ${{ github.ref }}
     secrets: inherit
