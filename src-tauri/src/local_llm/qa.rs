@@ -117,6 +117,12 @@ pub async fn run_question_prompt_server(
         result.elapsed_ms
     );
 
+    info!(
+        "Local LLM QA raw response: thread_id={} prompt_kind=questions_batch text={}",
+        thread_id,
+        result.text
+    );
+
     Ok(parse_questions_batch(&result.text))
 }
 
@@ -363,28 +369,20 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
         }
     };
 
-    let root_object = match value.as_object() {
-        Some(object) => object,
-        None => {
+    let questions_value = match &value {
+        serde_json::Value::Object(object) => match object.get("questions") {
+            Some(questions) => questions,
+            None => {
+                warn!(
+                    "Invalid question batch JSON: missing 'questions' array. JSON was: {json}"
+                );
+                return LlmQuestionsBatch { questions: Vec::new() };
+            }
+        },
+        serde_json::Value::Array(_) => &value,
+        _ => {
             warn!(
-                "Invalid question batch JSON: expected object with 'questions' array. JSON was: {json}"
-            );
-            return LlmQuestionsBatch { questions: Vec::new() };
-        }
-    };
-
-    if root_object.len() != 1 || !root_object.contains_key("questions") {
-        warn!(
-            "Invalid question batch JSON: unexpected keys. JSON was: {json}"
-        );
-        return LlmQuestionsBatch { questions: Vec::new() };
-    }
-
-    let questions_value = match root_object.get("questions") {
-        Some(value) => value,
-        None => {
-            warn!(
-                "Invalid question batch JSON: missing 'questions' array. JSON was: {json}"
+                "Invalid question batch JSON: expected object or array payload. JSON was: {json}"
             );
             return LlmQuestionsBatch { questions: Vec::new() };
         }
@@ -402,8 +400,12 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
 
     let mut questions = Vec::new();
     for item in items {
+        if !item.is_object() {
+            continue;
+        }
+
         if let Some(obj) = item.as_object() {
-            if obj.len() != 2 || !obj.contains_key("field") || !obj.contains_key("question") {
+            if !obj.contains_key("field") || !obj.contains_key("question") {
                 continue;
             }
         }
@@ -415,10 +417,15 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
         };
 
         let field_lc = parsed.field.trim().to_ascii_lowercase();
-        if !ALLOWED_FIELDS.contains(&field_lc.as_str()) {
-            continue;
+        if ALLOWED_FIELDS.contains(&field_lc.as_str()) {
+            parsed.field = field_lc;
+        } else {
+            warn!(
+                "Question batch contains unknown field '{}' ; coercing to 'reason'",
+                parsed.field
+            );
+            parsed.field = "reason".to_string();
         }
-        parsed.field = field_lc;
 
         let question = parsed.question.trim().to_string();
         if question.is_empty() {

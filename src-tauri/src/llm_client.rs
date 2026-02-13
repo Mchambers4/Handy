@@ -1,5 +1,5 @@
 use crate::settings::PostProcessProvider;
-use log::debug;
+use log::{debug, info};
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE, REFERER, USER_AGENT};
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,16 @@ struct ChatChoice {
 #[derive(Debug, Deserialize)]
 struct ChatMessageResponse {
     content: Option<String>,
+}
+
+fn truncate_for_log(value: &str, max_chars: usize) -> String {
+    let mut iter = value.chars();
+    let truncated: String = iter.by_ref().take(max_chars).collect();
+    if iter.next().is_some() {
+        format!("{}… [truncated]", truncated)
+    } else {
+        truncated
+    }
 }
 
 /// Build headers for API requests based on provider type
@@ -123,9 +133,20 @@ pub async fn send_chat_completion(
         ));
     }
 
-    let completion: ChatCompletionResponse = response
-        .json()
+    let response_body = response
+        .text()
         .await
+        .map_err(|e| format!("Failed to read API response body: {}", e))?;
+
+    info!(
+        "Chat completion raw response provider={} model={} status={} body={}",
+        provider.id,
+        model,
+        status,
+        truncate_for_log(&response_body, 4000)
+    );
+
+    let completion: ChatCompletionResponse = serde_json::from_str(&response_body)
         .map_err(|e| format!("Failed to parse API response: {}", e))?;
 
     Ok(completion

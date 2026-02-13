@@ -191,6 +191,14 @@ pub(crate) async fn run_question_step(
         crate::llm_client::send_chat_completion_text(&provider, api_key, &model, prompt).await?
     };
 
+    log::info!(
+        "QA question-step raw response: thread_id={} provider={} model={} payload={}",
+        thread_id,
+        provider.id,
+        model,
+        raw
+    );
+
     Ok(parse_questions_batch(&raw))
 }
 
