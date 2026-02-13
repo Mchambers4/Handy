@@ -4,7 +4,9 @@
 
 - [ ] `FORK_UPDATER_ENDPOINTS` configured (HTTPS URLs)
 - [ ] `FORK_UPDATER_PUBKEY` configured
+- [ ] `PUBLIC_UPDATES_REPO` configured (default `ryanbourque/bp-notes-updates`)
 - [ ] Signing secrets present (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`)
+- [ ] `UPDATES_REPO_TOKEN` present (write access to public updates repo)
 - [ ] Release maintainers/approvers available
 
 ## Build/Publish

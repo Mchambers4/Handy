@@ -17,12 +17,15 @@ Set these in repository/environment variables or secrets:
 
 - `FORK_UPDATER_ENDPOINTS` (comma-separated HTTPS URLs)
 - `FORK_UPDATER_PUBKEY` (updater public key)
+- `PUBLIC_UPDATES_REPO` (public repo for updater artifacts, default `ryanbourque/bp-notes-updates`)
 - `TAURI_SIGNING_PRIVATE_KEY`
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+- `UPDATES_REPO_TOKEN` (PAT with Contents: Read/Write on public updates repo)
 
 ## First Cutover (Manual Reinstall Bootstrap)
 
 1. Confirm endpoint hosts updater metadata/artifacts over HTTPS.
+   - Recommended endpoint: `https://github.com/ryanbourque/bp-notes-updates/releases/latest/download/latest.json`
 2. Confirm signing keypair is provisioned and CI secrets are populated.
 3. Trigger release workflow and ensure updater injection/validation steps pass.
 4. Confirm Windows updater metadata (`latest.json`) is generated and valid.
