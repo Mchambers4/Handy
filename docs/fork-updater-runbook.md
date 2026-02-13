@@ -4,6 +4,8 @@
 
 This runbook covers fork-owned updater releases for Windows stable channel, including cutover, recurring releases, rollback, and key-rotation response.
 
+For a release-day, no-rebuild-first checklist, see `docs/publish-update-checklist.md`.
+
 ## Ownership
 
 - Endpoint ownership: fork maintainer
@@ -43,6 +45,73 @@ Set these in repository/environment variables or secrets:
    - metadata validation
 4. Validate update discovery/install from a post-cutover Windows client.
 5. Record evidence in release checklist before announcement.
+
+## Release Operator SOP
+
+Use this procedure for each stable Windows release.
+
+### A. Preflight (must pass)
+
+1. Confirm release branch/head is pushed and version bump is merged.
+2. Confirm required CI values exist in source/private repo:
+   - `FORK_UPDATER_ENDPOINTS`
+   - `FORK_UPDATER_PUBKEY`
+   - `TAURI_SIGNING_PRIVATE_KEY`
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+   - `UPDATES_REPO_TOKEN`
+   - `PUBLIC_UPDATES_REPO`
+3. Confirm public updates repo is reachable and writable.
+
+### B. Build + Draft Release
+
+1. Trigger `Release` workflow (GitHub Actions UI).
+2. Wait for `create-release` and Windows `build` jobs to pass.
+3. Verify draft release exists with expected tag (`vX.Y.Z`) and signed Windows assets.
+
+Optional CLI trigger:
+
+```bash
+gh workflow run "Release" --ref main
+```
+
+### C. Publish + Mirror Updater Artifacts
+
+1. Publish the draft release in source/private repo.
+2. Confirm `Publish Updater Artifacts` starts automatically (`release.published` trigger).
+3. Verify mirror workflow succeeds and uploads to public updates repo.
+
+Manual fallback (if trigger did not run):
+
+```bash
+gh workflow run "Publish Updater Artifacts" -f release_tag=vX.Y.Z --ref main
+```
+
+### D. Validate Public Updater Payload
+
+1. Open public repo release for `vX.Y.Z`.
+2. Confirm release contains:
+   - `latest.json`
+   - Windows installer asset(s) (`.exe`, `.msi`)
+   - Signature files (`.sig`)
+3. Open `latest.json` and verify each platform URL points to:
+   - `https://github.com/<PUBLIC_UPDATES_REPO>/releases/download/vX.Y.Z/...`
+
+### E. Client Smoke Test (required)
+
+1. Install previous app version on a Windows machine.
+2. Trigger update check in-app.
+3. Confirm download, install, relaunch, and target version.
+4. Run one negative-path check (invalid signature or endpoint outage) and confirm safe failure.
+
+### F. Evidence + Closeout
+
+Record:
+
+- Source `Release` workflow URL
+- `Publish Updater Artifacts` workflow URL
+- Public release URL
+- Smoke test outcome (success/failure)
+- Negative-path test outcome
 
 ## Rollback Procedures
 
