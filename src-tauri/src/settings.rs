@@ -445,7 +445,7 @@ fn default_post_process_enabled() -> bool {
 }
 
 fn default_post_process_cleanup_enabled() -> bool {
-    true
+    false
 }
 
 fn default_post_process_qa_enabled() -> bool {

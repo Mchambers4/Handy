@@ -745,6 +745,8 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     }
 
+                                    set_idle_like_tray_icon(&ah_for_qa);
+
                                     return;
                                 }
 
