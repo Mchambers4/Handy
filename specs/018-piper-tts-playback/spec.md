@@ -41,7 +41,7 @@ As an officer, when I enter Q&A using the keyboard hotkey, the currently active 
 
 **Acceptance Scenarios**:
 
-1. **Given** TTS is enabled and a voice is selected, **When** the officer enters Q&A with the hotkey, **Then** the current question is spoken once immediately and the visual UI state does not change.
+1. **Given** TTS is enabled and a voice is selected, **When** the officer enters Q&A with the hotkey, **Then** the current question is spoken once within the SC-001 latency threshold and the visual UI state does not change.
 2. **Given** no voice is selected or TTS is disabled, **When** the officer enters Q&A with the hotkey, **Then** Q&A proceeds normally without blocking and without question audio.
 
 ---
@@ -75,10 +75,11 @@ As an officer, after answering one question in a hotkey-started Q&A session, eac
 - **FR-002**: System MUST show both installed voice models and downloadable voice models in that selector.
 - **FR-003**: System MUST allow officers to download voice models for offline use and indicate download progress/status.
 - **FR-003a**: System MUST apply the same model source, trust, and integrity-validation standard used by existing STT and LLM model management flows.
+- **FR-003b**: System MUST restrict TTS downloads to application-defined model catalog entries (no user-supplied model URLs in v1) and enforce the same integrity-check path used by existing STT/LLM model download flows.
 - **FR-004**: System MUST persist the selected voice model and TTS enabled/disabled state across application restarts.
 - **FR-004a**: System MUST default TTS to disabled until an officer explicitly enables it.
 - **FR-005**: System MUST read the active Q&A question aloud exactly once when Q&A is entered through the configured hotkey and playback preconditions are met.
-- **FR-006**: System MUST automatically read each newly generated next question in the same hotkey-started Q&A session only after the officer submits an answer to the current question and playback preconditions remain met.
+- **FR-006**: System MUST automatically read each newly generated next question in the same hotkey-started Q&A session only after the officer submits an answer and the next question becomes active, while playback preconditions remain met.
 - **FR-007**: System MUST NOT trigger Q&A question playback for sessions entered via mouse/UI click.
 - **FR-007a**: System MUST lock Q&A session audio mode at session start; mode MUST NOT change mid-session based on subsequent interaction method.
 - **FR-008**: System MUST preserve existing visual UI behavior during playback (no additional visual flow changes beyond status updates).
@@ -86,7 +87,7 @@ As an officer, after answering one question in a hotkey-started Q&A session, eac
 - **FR-010**: System MUST ensure playback failures are non-blocking and do not prevent officers from continuing Q&A.
 - **FR-011**: System MUST keep all question text processing and playback local to the device (no mandatory network dependency for speaking installed voices).
 - **FR-012**: System MUST remove temporary audio artifacts after playback is completed or aborted.
-- **FR-013**: System MUST complete current question audio before starting next-question audio; next-question playback MAY be queued but MUST NOT start before the post-answer next-question event.
+- **FR-013**: System MUST apply non-interrupting playback concurrency: if question audio is already in progress, that audio completes first, and any eligible subsequent playback request is queued.
 
 ### Key Entities _(include if feature involves data)_
 
@@ -102,7 +103,13 @@ As an officer, after answering one question in a hotkey-started Q&A session, eac
 - TTS model distribution and validation follow the same governance path already established for STT/LLM models.
 - If TTS prerequisites are not met (disabled, no selected model, playback error), Q&A continues silently without retry loops in v1.
 - Installing or selecting a voice model does not implicitly enable TTS.
-- "Immediately" for user experience purposes means playback starts quickly enough to support conversational flow.
+- "Immediately" for user experience purposes is concretely defined by SC-001 and SC-002 latency thresholds.
+
+## Model Governance Baseline
+
+- In v1, TTS model download sources are limited to app-defined catalog entries only.
+- User-supplied download URLs are out of scope for v1.
+- Integrity validation follows the same verification path already used for STT/LLM model download flows.
 
 ## Dependencies
 
