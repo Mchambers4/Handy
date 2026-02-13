@@ -1,6 +1,8 @@
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::apple_intelligence;
-use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
+use crate::audio_feedback::{
+    play_feedback_sound, play_feedback_sound_blocking, play_notification_ding, SoundType,
+};
 use crate::local_llm::{
     parse_questions_batch, render_qa_block, render_prompt_template, run_cleanup_prompt_server,
     run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings, LlmQuestionsBatch,
@@ -612,6 +614,8 @@ impl ShortcutAction for TranscribeAction {
                                         None,
                                     ) {
                                         error!("Failed to update QA thread question: {}", e);
+                                    } else if thread_status == QaThreadStatus::NeedsAnswer {
+                                        play_notification_ding(&ah_for_qa);
                                     }
 
                                     let settings = get_settings(&ah_for_qa);
@@ -1025,6 +1029,8 @@ impl ShortcutAction for TranscribeAction {
                                                 None,
                                             ) {
                                                 error!("Failed to update QA thread question: {}", e);
+                                            } else {
+                                                play_notification_ding(&ah_for_qa);
                                             }
                                         }
                                     }

@@ -99,12 +99,6 @@ fn advance_delay(previous_delay: u64) -> u64 {
 }
 
 pub fn maybe_notify_needs_attention(app: &AppHandle, has_needs_attention: bool) {
-    if !has_needs_attention {
-        return;
-    }
-
-    let now = now_epoch_seconds();
-
     let mut runtime = match NOTIFIER_STATE.lock() {
         Ok(guard) => guard,
         Err(_) => return,
@@ -114,6 +108,16 @@ pub fn maybe_notify_needs_attention(app: &AppHandle, has_needs_attention: bool) 
         runtime.state = load_state_from_disk(app);
         runtime.loaded = true;
     }
+
+    if !has_needs_attention {
+        if runtime.state.next_allowed_at_epoch_seconds != 0 || runtime.state.current_delay_seconds != 0 {
+            runtime.state = BackoffState::default();
+            save_state_to_disk(app, &runtime.state);
+        }
+        return;
+    }
+
+    let now = now_epoch_seconds();
 
     if now < runtime.state.next_allowed_at_epoch_seconds {
         return;
