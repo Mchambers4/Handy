@@ -39,8 +39,8 @@
 
 - Steps 3-12 require runtime keyboard/hotkey interaction and visual confirmation in the app UI.
 - These remain to be executed in an interactive test session:
-	- Hold hotkey path verification
-	- Quick-tap focus + first needs-attention selection + interview mode entry
-	- No-target no-op behavior
-	- Active-recording tap-ignore behavior
-	- Rapid-tap dedupe behavior
+  - Hold hotkey path verification
+  - Quick-tap focus + first needs-attention selection + interview mode entry
+  - No-target no-op behavior
+  - Active-recording tap-ignore behavior
+  - Rapid-tap dedupe behavior

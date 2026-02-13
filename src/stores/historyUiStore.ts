@@ -26,7 +26,10 @@ interface HistoryUiStore {
     entries: Array<{ id: number; timestamp: number }>,
   ) => void;
   getLastActivatedAt: (id: number) => number | undefined;
-  markQuickHotkeyActivation: (recordingId: number, qaThreadId: string) => boolean;
+  markQuickHotkeyActivation: (
+    recordingId: number,
+    qaThreadId: string,
+  ) => boolean;
 }
 
 export const useHistoryUiStore = create<HistoryUiStore>((set, get) => ({

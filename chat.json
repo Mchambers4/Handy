@@ -1,1 +1,11 @@
-{"messages":[{"content":"You are a helpful assistant.","role":"system"},{"content":"Reply with the single word OK","role":"user"}],"stream":false,"max_tokens":8,"temperature":0,"model":"local","top_p":1}
+{
+  "messages": [
+    { "content": "You are a helpful assistant.", "role": "system" },
+    { "content": "Reply with the single word OK", "role": "user" }
+  ],
+  "stream": false,
+  "max_tokens": 8,
+  "temperature": 0,
+  "model": "local",
+  "top_p": 1
+}

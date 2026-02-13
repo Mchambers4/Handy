@@ -443,28 +443,29 @@ export const HistorySettings: React.FC = () => {
 
   useEffect(() => {
     const setupQuickHotkeyListener = async () => {
-      const unlistenQuickHotkey = await listen<QuickHotkeyInterviewActivationPayload>(
-        "quick-hotkey-interview-activate",
-        (event) => {
-          const payload = event.payload;
-          if (!payload?.recording_id || !payload?.qa_thread_id) {
-            return;
-          }
+      const unlistenQuickHotkey =
+        await listen<QuickHotkeyInterviewActivationPayload>(
+          "quick-hotkey-interview-activate",
+          (event) => {
+            const payload = event.payload;
+            if (!payload?.recording_id || !payload?.qa_thread_id) {
+              return;
+            }
 
-          const accepted = markQuickHotkeyActivation(
-            payload.recording_id,
-            payload.qa_thread_id,
-          );
-          if (!accepted) {
-            return;
-          }
+            const accepted = markQuickHotkeyActivation(
+              payload.recording_id,
+              payload.qa_thread_id,
+            );
+            if (!accepted) {
+              return;
+            }
 
-          armActiveIncident(payload.recording_id);
-          setInterviewMode(true);
-          refreshArmTtl();
-          armAnswerThread(payload.qa_thread_id);
-        },
-      );
+            armActiveIncident(payload.recording_id);
+            setInterviewMode(true);
+            refreshArmTtl();
+            armAnswerThread(payload.qa_thread_id);
+          },
+        );
 
       return () => {
         unlistenQuickHotkey();
@@ -1520,13 +1521,14 @@ const HistoryEntryComponent = React.forwardRef<
       : hasTranscript
         ? "done"
         : "active";
-    const analyzeState: PipelineNodeState = isRecordingActive || !hasTranscript
-      ? "idle"
-      : isAnalyzeActive
-        ? "active"
-        : isAnalyzeDone || isDraftActive || isDraftDone
-          ? "done"
-          : "idle";
+    const analyzeState: PipelineNodeState =
+      isRecordingActive || !hasTranscript
+        ? "idle"
+        : isAnalyzeActive
+          ? "active"
+          : isAnalyzeDone || isDraftActive || isDraftDone
+            ? "done"
+            : "idle";
     const draftState: PipelineNodeState =
       isRecordingActive || !hasTranscript || (!isAnalyzeDone && !isDraftActive)
         ? "idle"
@@ -1752,13 +1754,17 @@ const HistoryEntryComponent = React.forwardRef<
                       >
                         {toPipelineGlyph(node.state)}
                       </span>
-                      <span className="recordings-pipeline-label">{node.label}</span>
+                      <span className="recordings-pipeline-label">
+                        {node.label}
+                      </span>
                     </div>
                   ))}
                 </div>
               </div>
               {!isExpanded && attentionSublabel ? (
-                <span className="text-xs text-text/60">{attentionSublabel}</span>
+                <span className="text-xs text-text/60">
+                  {attentionSublabel}
+                </span>
               ) : null}
             </>
           </div>

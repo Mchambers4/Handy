@@ -180,7 +180,8 @@ const PROMPT_DEFS = [
     placeholderKey: "settings.postProcessing.prompts.qa.placeholder",
     toggleSettingKey: "post_process_qa_enabled" as const,
     toggleLabelKey: "settings.postProcessing.prompts.qa.toggle.label",
-    toggleDescriptionKey: "settings.postProcessing.prompts.qa.toggle.description",
+    toggleDescriptionKey:
+      "settings.postProcessing.prompts.qa.toggle.description",
   },
   {
     id: "report",
@@ -193,7 +194,8 @@ const PROMPT_DEFS = [
 
 const PostProcessingSettingsPromptsComponent: React.FC = () => {
   const { t } = useTranslation();
-  const { getSetting, refreshSettings, updateSetting, isUpdating } = useSettings();
+  const { getSetting, refreshSettings, updateSetting, isUpdating } =
+    useSettings();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [isSaving, setIsSaving] = useState<Record<string, boolean>>({});
@@ -303,16 +305,12 @@ const PostProcessingSettingsPromptsComponent: React.FC = () => {
                   updateSetting(def.toggleSettingKey!, checked)
                 }
                 isUpdating={isUpdating(def.toggleSettingKey)}
-                label={
-                  t(def.toggleLabelKey!, {
-                    defaultValue: `${def.name} step`,
-                  })
-                }
-                description={
-                  t(def.toggleDescriptionKey!, {
-                    defaultValue: `Enable the ${def.name} step in the post-processing pipeline.`,
-                  })
-                }
+                label={t(def.toggleLabelKey!, {
+                  defaultValue: `${def.name} step`,
+                })}
+                description={t(def.toggleDescriptionKey!, {
+                  defaultValue: `Enable the ${def.name} step in the post-processing pipeline.`,
+                })}
                 descriptionMode="tooltip"
                 grouped={true}
               />

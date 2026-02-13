@@ -40,3 +40,4 @@ release/
 recording_*
 .crush/
 src-tauri/resources/llama/llama-server.exe
+third_party/*

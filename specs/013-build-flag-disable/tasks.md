@@ -69,7 +69,7 @@ description: "Task list for Build Flag for Internal LLM"
 - [x] T014 [US3] Disable unavailable providers in state mapping for the provider dropdown in src/components/settings/PostProcessingSettingsApi/usePostProcessProviderState.ts
 - [x] T015 [P] [US3] Show disabled provider reasons in the dropdown UI in src/components/ui/Dropdown.tsx and src/components/settings/PostProcessingSettingsApi/ProviderSelect.tsx
 - [x] T016 [US3] Add a UI notice when Internal is disabled and selection falls back in src/components/settings/post-processing/PostProcessingSettings.tsx
-- [x] T017 [P] [US3] Add i18n strings for internal-disabled messaging in src/i18n/locales/en/translation.json and propagate to other locale files under src/i18n/locales/*/translation.json
+- [x] T017 [P] [US3] Add i18n strings for internal-disabled messaging in src/i18n/locales/en/translation.json and propagate to other locale files under src/i18n/locales/\*/translation.json
 
 **Checkpoint**: Internal is disabled in the UI and users are informed when it is unavailable.
 

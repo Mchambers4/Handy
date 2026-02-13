@@ -3,6 +3,7 @@
 Auto-generated from all feature plans. Last updated: 2026-02-05
 
 ## Active Technologies
+
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
 - Rust (stable) backend, TypeScript/React frontend + Tauri, tauri-plugin-global-shortcut, handy-keys, Zustand, i18next (016-quick-hotkey-qa)
@@ -50,10 +51,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+
 - 017-reenable-auto-updates: Added Rust (stable), TypeScript/React, YAML GitHub Actions workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action`
 - 017-reenable-auto-updates: Added Rust (stable) backend, TypeScript/React frontend, YAML CI workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action`
 - 016-quick-hotkey-qa: Added Rust (stable) backend, TypeScript/React frontend + Tauri, tauri-plugin-global-shortcut, handy-keys, Zustand, i18next
-
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

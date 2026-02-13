@@ -17,25 +17,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/HotkeyInteractionRequest'
+              $ref: "#/components/schemas/HotkeyInteractionRequest"
       responses:
-        '200':
+        "200":
           description: Routed successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HotkeyInteractionResponse'
+                $ref: "#/components/schemas/HotkeyInteractionResponse"
   /qa/needs-attention/first:
     get:
       summary: Resolve first needs-attention recording in current queue order
       operationId: getFirstNeedsAttentionTarget
       responses:
-        '200':
+        "200":
           description: Resolution result
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NeedsAttentionResolutionResponse'
+                $ref: "#/components/schemas/NeedsAttentionResolutionResponse"
   /qa/interview/activate:
     post:
       summary: Activate interview mode for resolved target (Answer Questions equivalent)
@@ -45,14 +45,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InterviewActivationRequest'
+              $ref: "#/components/schemas/InterviewActivationRequest"
       responses:
-        '200':
+        "200":
           description: Activation accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InterviewActivationResponse'
+                $ref: "#/components/schemas/InterviewActivationResponse"
 components:
   schemas:
     HotkeyInteractionRequest:
@@ -97,7 +97,7 @@ components:
         found:
           type: boolean
         target:
-          $ref: '#/components/schemas/NeedsAttentionTarget'
+          $ref: "#/components/schemas/NeedsAttentionTarget"
     NeedsAttentionTarget:
       type: object
       required: [recordingId, qaThreadId]

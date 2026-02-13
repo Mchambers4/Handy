@@ -8,9 +8,9 @@
 - Fork CI variables/secrets defined for updater endpoint URL(s) and updater public key injection at build/release time.
 - A Windows test machine with a pre-cutover install and a second machine/VM for clean-install validation.
 - Canonical runbook and checklist available:
-	- `docs/fork-updater-runbook.md`
-	- `docs/fork-updater-release-checklist.md`
-	- `docs/fork-updater-incident-template.md`
+  - `docs/fork-updater-runbook.md`
+  - `docs/fork-updater-release-checklist.md`
+  - `docs/fork-updater-incident-template.md`
 
 ## First Cutover Release (Bootstrap)
 

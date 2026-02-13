@@ -7,9 +7,9 @@
 
 **Purpose**: Add minimal scaffolding for quick-hotkey orchestration surfaces.
 
-- [X] T001 Add quick-hotkey interview activation payload types in src-tauri/src/commands/qa.rs
-- [X] T002 [P] Add frontend quick-hotkey activation payload typing in src/bindings.ts
-- [X] T003 [P] Add quick-hotkey activation listener scaffold in src/components/settings/history/HistorySettings.tsx
+- [x] T001 Add quick-hotkey interview activation payload types in src-tauri/src/commands/qa.rs
+- [x] T002 [P] Add frontend quick-hotkey activation payload typing in src/bindings.ts
+- [x] T003 [P] Add quick-hotkey activation listener scaffold in src/components/settings/history/HistorySettings.tsx
 
 ---
 
@@ -19,11 +19,11 @@
 
 **⚠️ CRITICAL**: Complete this phase before any user story work.
 
-- [X] T004 Add transcribe press-timing tracker state in src-tauri/src/lib.rs
-- [X] T005 Implement shared gesture timing helpers in src-tauri/src/shortcut/handler.rs
-- [X] T006 Add reusable main-window focus helper usage path in src-tauri/src/lib.rs
-- [X] T007 [P] Add first-needs-attention resolver helper in src-tauri/src/managers/history.rs
-- [X] T008 [P] Wire quick-hotkey activation event registration in src-tauri/src/lib.rs
+- [x] T004 Add transcribe press-timing tracker state in src-tauri/src/lib.rs
+- [x] T005 Implement shared gesture timing helpers in src-tauri/src/shortcut/handler.rs
+- [x] T006 Add reusable main-window focus helper usage path in src-tauri/src/lib.rs
+- [x] T007 [P] Add first-needs-attention resolver helper in src-tauri/src/managers/history.rs
+- [x] T008 [P] Wire quick-hotkey activation event registration in src-tauri/src/lib.rs
 
 **Checkpoint**: Foundational gesture + event infrastructure is ready.
 
@@ -35,9 +35,9 @@
 
 **Independent Test**: Hold the transcribe hotkey for >250ms and verify normal start/stop transcription with no Q&A auto-navigation.
 
-- [X] T009 [US1] Implement 250ms hold-vs-tap classification for transcribe interactions in src-tauri/src/shortcut/handler.rs
-- [X] T010 [US1] Route hold interactions through existing push-to-talk start/stop path in src-tauri/src/shortcut/handler.rs
-- [X] T011 [US1] Preserve cancel shortcut and recording stop cleanup behavior in src-tauri/src/actions.rs
+- [x] T009 [US1] Implement 250ms hold-vs-tap classification for transcribe interactions in src-tauri/src/shortcut/handler.rs
+- [x] T010 [US1] Route hold interactions through existing push-to-talk start/stop path in src-tauri/src/shortcut/handler.rs
+- [x] T011 [US1] Preserve cancel shortcut and recording stop cleanup behavior in src-tauri/src/actions.rs
 
 **Checkpoint**: Long-hold transcription behavior remains intact.
 
@@ -49,11 +49,11 @@
 
 **Independent Test**: With at least one needs-attention recording, quick tap once and verify focus + select/expand + interview mode activation.
 
-- [X] T012 [US2] Implement quick-tap target resolution using needs-attention queue ordering in src-tauri/src/managers/history.rs
-- [X] T013 [US2] Implement quick-tap orchestration (focus + target + emit activation event) in src-tauri/src/shortcut/handler.rs
-- [X] T014 [US2] Emit/consume quick-hotkey interview activation event contract in src-tauri/src/commands/qa.rs
-- [X] T015 [US2] Handle activation event to select/expand target and enter interview mode in src/components/settings/history/HistorySettings.tsx
-- [X] T016 [P] [US2] Add store helpers for interview activation idempotency in src/stores/historyUiStore.ts
+- [x] T012 [US2] Implement quick-tap target resolution using needs-attention queue ordering in src-tauri/src/managers/history.rs
+- [x] T013 [US2] Implement quick-tap orchestration (focus + target + emit activation event) in src-tauri/src/shortcut/handler.rs
+- [x] T014 [US2] Emit/consume quick-hotkey interview activation event contract in src-tauri/src/commands/qa.rs
+- [x] T015 [US2] Handle activation event to select/expand target and enter interview mode in src/components/settings/history/HistorySettings.tsx
+- [x] T016 [P] [US2] Add store helpers for interview activation idempotency in src/stores/historyUiStore.ts
 
 **Checkpoint**: Quick tap enters Q&A flow for first needs-attention target.
 
@@ -65,11 +65,11 @@
 
 **Independent Test**: Verify quick tap does nothing when no target; verify quick tap is ignored while recording; verify rapid taps do not create duplicate interview activations.
 
-- [X] T017 [US3] Implement strict no-target no-op branch for quick tap in src-tauri/src/shortcut/handler.rs
-- [X] T018 [US3] Implement active-recording quick-tap ignore branch in src-tauri/src/shortcut/handler.rs
-- [X] T019 [US3] Add backend rapid-tap dedupe guard for activation emission in src-tauri/src/shortcut/handler.rs
-- [X] T020 [US3] Add frontend duplicate activation guard in src/components/settings/history/HistorySettings.tsx
-- [X] T021 [US3] Add classification/no-op reason logging for observability in src-tauri/src/shortcut/handler.rs
+- [x] T017 [US3] Implement strict no-target no-op branch for quick tap in src-tauri/src/shortcut/handler.rs
+- [x] T018 [US3] Implement active-recording quick-tap ignore branch in src-tauri/src/shortcut/handler.rs
+- [x] T019 [US3] Add backend rapid-tap dedupe guard for activation emission in src-tauri/src/shortcut/handler.rs
+- [x] T020 [US3] Add frontend duplicate activation guard in src/components/settings/history/HistorySettings.tsx
+- [x] T021 [US3] Add classification/no-op reason logging for observability in src-tauri/src/shortcut/handler.rs
 
 **Checkpoint**: Hold/tap workflows are mutually exclusive and stable under edge conditions.
 
@@ -80,7 +80,7 @@
 **Purpose**: Validate and document behavior across all stories.
 
 - [ ] T022 [P] Run quickstart validation steps in specs/016-quick-hotkey-qa/quickstart.md
-- [X] T023 [P] Document final behavior notes and edge-case outcomes in specs/016-quick-hotkey-qa/quickstart.md
+- [x] T023 [P] Document final behavior notes and edge-case outcomes in specs/016-quick-hotkey-qa/quickstart.md
 
 ---
 
