@@ -17,3 +17,11 @@ pub async fn run_llama_server_completion(
 ) -> Result<LlamaServerCompletion, String> {
     Err("Internal LLM is disabled in this build".to_string())
 }
+
+pub async fn get_llama_server_status() -> String {
+    "none".to_string()
+}
+
+pub async fn prewarm_llama_server(_app: &AppHandle) -> Result<(), String> {
+    Ok(())
+}

@@ -2,6 +2,9 @@ import React from "react";
 
 type ModelStatus =
   | "ready"
+  | "idle"
+  | "active"
+  | "inactive"
   | "loading"
   | "downloading"
   | "extracting"
@@ -34,6 +37,12 @@ const ModelStatusButton: React.FC<ModelStatusButtonProps> = ({
     switch (status) {
       case "ready":
         return "bg-green-400";
+      case "idle":
+        return "bg-green-400";
+      case "active":
+        return "bg-yellow-400 animate-pulse";
+      case "inactive":
+        return "bg-mid-gray/60";
       case "loading":
         return "bg-yellow-400 animate-pulse";
       case "downloading":

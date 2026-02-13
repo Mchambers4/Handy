@@ -1,7 +1,10 @@
 use crate::managers::llm_models::LlmModelManager;
 use crate::settings::LocalTypeaheadPerformanceMode;
 use crate::llm_inference::acquire_llm_inference_permit;
-use log::{debug, info};
+use crate::local_llm::{
+    mark_llama_server_active, mark_llama_server_idle, mark_llama_server_none,
+};
+use log::{debug, info, warn};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -9,6 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use tokio::sync::{watch, Mutex, Semaphore};
 use tokio::time::sleep;
@@ -20,6 +24,7 @@ const DEFAULT_REPEAT_PENALTY: f32 = 1.1;
 const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:4891";
 const FAST_CTX_SIZE: &str = "1024";
 const QUALITY_CTX_SIZE: &str = "2048";
+const DEFAULT_READY_TIMEOUT_SECS: u64 = 120;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -143,6 +148,8 @@ impl LlmManager {
             stream: false,
         };
 
+        mark_llama_server_active();
+
         let response = self
             .http_client
             .post(format!("{}/v1/completions", server_url))
@@ -150,10 +157,14 @@ impl LlmManager {
             .timeout(Duration::from_millis(DEFAULT_TIMEOUT_MS))
             .send()
             .await
-            .map_err(|e| format!("Failed to call llama-server: {}", e))?;
+            .map_err(|e| {
+                mark_llama_server_none();
+                format!("Failed to call llama-server: {}", e)
+            })?;
 
         let latency_ms = start.elapsed().as_millis() as u64;
         if !response.status().is_success() {
+            mark_llama_server_idle();
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             return Err(format!("llama-server returned {}: {}", status, body));
@@ -162,7 +173,10 @@ impl LlmManager {
         let completion: LlamaCompletionResponse = response
             .json()
             .await
-            .map_err(|e| format!("Failed to parse llama-server response: {}", e))?;
+            .map_err(|e| {
+                mark_llama_server_idle();
+                format!("Failed to parse llama-server response: {}", e)
+            })?;
 
         let mut suggestion = completion
             .choices
@@ -187,6 +201,8 @@ impl LlmManager {
         } else {
             LlmSuggestStatus::Ok
         };
+
+        mark_llama_server_idle();
 
         Ok(LlmSuggestResponse {
             request_id,
@@ -268,18 +284,23 @@ impl LlmManager {
         model_path: &PathBuf,
         performance_mode: Option<LocalTypeaheadPerformanceMode>,
     ) -> Result<String, String> {
+        mark_llama_server_active();
+
         if std::env::var("HANDY_LLM_SERVER_URL")
             .ok()
             .filter(|v| !v.trim().is_empty())
             .is_some()
         {
             if self.check_server_ready(&self.server_url).await {
+                mark_llama_server_idle();
                 return Ok(self.server_url.clone());
             }
+            mark_llama_server_none();
             return Err("HANDY_LLM_SERVER_URL is set but server is not reachable".to_string());
         }
 
         if self.check_server_ready(&self.server_url).await {
+            mark_llama_server_idle();
             return Ok(self.server_url.clone());
         }
 
@@ -326,7 +347,12 @@ impl LlmManager {
                 .arg("--log-disable")
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null());
+                .stderr(std::process::Stdio::piped());
+
+            #[cfg(target_os = "windows")]
+            {
+                command.creation_flags(0x08000000);
+            }
 
             let child = command
                 .spawn()
@@ -335,21 +361,90 @@ impl LlmManager {
         }
         drop(guard);
 
-        for _ in 0..20 {
+        let wait_secs: u64 = std::env::var("HANDY_LLAMA_SERVER_READY_TIMEOUT_SECS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(DEFAULT_READY_TIMEOUT_SECS);
+        let max_checks = (wait_secs * 1000) / 250;
+
+        for _ in 0..max_checks {
             if self.check_server_ready(&self.server_url).await {
+                mark_llama_server_idle();
                 return Ok(self.server_url.clone());
             }
+
+            let mut guard = self.server_process.lock().await;
+            if let Some(child) = guard.as_mut() {
+                match child.try_wait() {
+                    Ok(Some(status)) => {
+                        mark_llama_server_none();
+                        let stderr = read_child_stderr(child).await;
+                        *guard = None;
+                        if let Some(stderr) = stderr {
+                            let details = stderr.trim();
+                            if !details.is_empty() {
+                                return Err(format!(
+                                    "llama-server exited early: {status}. stderr: {details}"
+                                ));
+                            }
+                        }
+                        return Err(format!("llama-server exited early: {status}"));
+                    }
+                    Ok(None) => {}
+                    Err(err) => {
+                        warn!("Failed to check llama-server process state: {}", err);
+                    }
+                }
+            } else {
+                mark_llama_server_none();
+                return Err("llama-server process disappeared during startup".to_string());
+            }
+            drop(guard);
+
             sleep(Duration::from_millis(250)).await;
         }
+
+        let mut guard = self.server_process.lock().await;
+        if let Some(child) = guard.as_mut() {
+            let stderr = read_child_stderr(child).await;
+            let _ = child.kill().await;
+            *guard = None;
+            mark_llama_server_none();
+            if let Some(stderr) = stderr {
+                let details = stderr.trim();
+                if !details.is_empty() {
+                    return Err(format!(
+                        "llama-server did not become ready. stderr: {}",
+                        details
+                    ));
+                }
+            }
+        }
+        drop(guard);
+
+        mark_llama_server_none();
 
         Err("llama-server did not become ready".to_string())
     }
 
     async fn check_server_ready(&self, base_url: &str) -> bool {
+        let health_response = self
+            .http_client
+            .get(format!("{}/health", base_url))
+            .timeout(Duration::from_millis(750))
+            .send()
+            .await;
+        if health_response
+            .map(|resp| resp.status().is_success())
+            .unwrap_or(false)
+        {
+            return true;
+        }
+
         let response = self
             .http_client
             .get(format!("{}/v1/models", base_url))
-            .timeout(Duration::from_millis(500))
+            .timeout(Duration::from_millis(750))
             .send()
             .await;
         response.map(|resp| resp.status().is_success()).unwrap_or(false)
@@ -384,4 +479,13 @@ impl LlmManager {
 
         Ok(true)
     }
+}
+
+async fn read_child_stderr(child: &mut tokio::process::Child) -> Option<String> {
+    let mut stderr = child.stderr.take()?;
+    let mut buffer = Vec::new();
+    if stderr.read_to_end(&mut buffer).await.is_ok() {
+        return Some(String::from_utf8_lossy(&buffer).to_string());
+    }
+    None
 }

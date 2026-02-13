@@ -23,6 +23,16 @@ pub use server::run_llama_server_completion;
 #[cfg(not(feature = "internal-llm"))]
 pub use server_stub::run_llama_server_completion;
 
+#[cfg(feature = "internal-llm")]
+pub use server::get_llama_server_status;
+#[cfg(not(feature = "internal-llm"))]
+pub use server_stub::get_llama_server_status;
+
+#[cfg(feature = "internal-llm")]
+pub use server::prewarm_llama_server;
+#[cfg(not(feature = "internal-llm"))]
+pub use server_stub::prewarm_llama_server;
+
 #[cfg(all(test, feature = "internal-llm"))]
 mod tests;
 

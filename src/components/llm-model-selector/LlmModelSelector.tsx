@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { produce } from "immer";
 import type { LlmModelInfo } from "@/bindings";
@@ -24,6 +25,7 @@ interface DownloadStats {
 }
 
 type LlmModelStatus = "ready" | "downloading" | "error" | "unloaded" | "none";
+type LlamaServerStatus = "none" | "active" | "idle";
 
 const LlmModelSelector: React.FC = () => {
   const { t } = useTranslation();
@@ -45,6 +47,7 @@ const LlmModelSelector: React.FC = () => {
   const [downloadStats, setDownloadStats] = useState<
     Record<string, DownloadStats>
   >({});
+  const [serverStatus, setServerStatus] = useState<LlamaServerStatus>("none");
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   const refreshModels = async () => {
@@ -72,6 +75,27 @@ const LlmModelSelector: React.FC = () => {
   useEffect(() => {
     refreshModels();
     refreshCurrentModel();
+
+    let active = true;
+    const pollServerStatus = async () => {
+      try {
+        const status = await invoke<string>("get_llama_server_status_command");
+        if (active) {
+          if (status === "active" || status === "idle") {
+            setServerStatus(status);
+          } else {
+            setServerStatus("none");
+          }
+        }
+      } catch {
+        if (active) {
+          setServerStatus("none");
+        }
+      }
+    };
+
+    pollServerStatus();
+    const statusPollInterval = window.setInterval(pollServerStatus, 350);
 
     const downloadProgressUnlisten = listen<DownloadProgress>(
       "llm-model-download-progress",
@@ -146,6 +170,8 @@ const LlmModelSelector: React.FC = () => {
     );
 
     return () => {
+      active = false;
+      window.clearInterval(statusPollInterval);
       downloadProgressUnlisten.then((fn) => fn());
       downloadCompleteUnlisten.then((fn) => fn());
       selectionChangedUnlisten.then((fn) => fn());
@@ -280,16 +306,22 @@ const LlmModelSelector: React.FC = () => {
 
   const showDropdown = settings?.debug_mode ?? false;
   const modelStatus = getModelStatus();
+  const indicatorStatus =
+    serverStatus === "active"
+      ? "active"
+      : serverStatus === "idle"
+        ? "idle"
+        : "inactive";
 
   return (
     <>
       <div className="relative" ref={dropdownRef}>
         <ModelStatusButton
-          status={modelStatus}
+          status={indicatorStatus}
           displayText={getModelDisplayText()}
           showCaret={showDropdown}
           showText={showDropdown}
-          showIndicator={showDropdown}
+          showIndicator
           isDropdownOpen={isDropdownOpen}
           onClick={
             showDropdown ? () => setIsDropdownOpen((prev) => !prev) : undefined

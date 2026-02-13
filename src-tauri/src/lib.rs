@@ -222,6 +222,21 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
 
+    {
+        let app_handle_clone = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+            match crate::local_llm::prewarm_llama_server(&app_handle_clone).await {
+                Ok(()) => {
+                    log::info!("Local llama-server prewarm complete");
+                }
+                Err(err) => {
+                    log::warn!("Local llama-server prewarm skipped: {}", err);
+                }
+            }
+        });
+    }
+
     // Schedule periodic sync for history entries and notes
     {
         let history_manager_clone = history_manager.clone();
@@ -430,6 +445,7 @@ pub fn run() {
         commands::initialize_enigo,
         commands::initialize_shortcuts,
         commands::local_llm::run_local_llm_hello,
+        commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,
         commands::models::get_model_info,
         commands::models::download_model,

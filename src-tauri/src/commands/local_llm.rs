@@ -1,6 +1,8 @@
 #[cfg(feature = "internal-llm")]
 use crate::local_llm::{run_llama_server_completion, LocalLlmHelloSettings};
 #[cfg(feature = "internal-llm")]
+use crate::local_llm::get_llama_server_status;
+#[cfg(feature = "internal-llm")]
 use crate::managers::llm_models::LlmModelManager;
 use crate::settings::get_settings;
 use serde::{Deserialize, Serialize};
@@ -53,6 +55,13 @@ pub async fn run_local_llm_hello(
     })
 }
 
+#[cfg(feature = "internal-llm")]
+#[tauri::command]
+#[specta::specta]
+pub async fn get_llama_server_status_command() -> Result<String, String> {
+    Ok(get_llama_server_status().await)
+}
+
 #[cfg(not(feature = "internal-llm"))]
 #[tauri::command]
 #[specta::specta]
@@ -61,4 +70,11 @@ pub async fn run_local_llm_hello(
     _prompt: Option<String>,
 ) -> Result<LocalLlmHelloResponse, String> {
     Err("Internal LLM is disabled in this build".to_string())
+}
+
+#[cfg(not(feature = "internal-llm"))]
+#[tauri::command]
+#[specta::specta]
+pub async fn get_llama_server_status_command() -> Result<String, String> {
+    Ok("none".to_string())
 }
