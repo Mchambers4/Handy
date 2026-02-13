@@ -3,6 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 
 import ModelSelector from "../model-selector";
 import LlmModelSelector from "../llm-model-selector";
+import TtsModelSelector from "../tts-model-selector";
 import UpdateChecker from "../update-checker/UpdateChecker";
 import { useSettings } from "@/hooks/useSettings";
 
@@ -41,6 +42,7 @@ const Footer: React.FC = () => {
             <>
               <ModelSelector />
               <LlmModelSelector />
+              <TtsModelSelector />
             </>
           ) : null}
         </div>

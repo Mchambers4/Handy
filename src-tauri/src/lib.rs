@@ -30,6 +30,7 @@ use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
 use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
+use managers::tts::TtsManager;
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
@@ -208,6 +209,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let tts_manager =
+        Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
     let qa_answer_state = QaAnswerState::new();
     let active_thread_state = ActiveThreadState::new();
 
@@ -219,6 +222,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
+    app_handle.manage(tts_manager.clone());
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
 
@@ -463,6 +467,11 @@ pub fn run() {
         commands::llm_models::set_active_llm_model,
         commands::llm_models::download_llm_model,
         commands::llm_models::delete_llm_model,
+        commands::tts::list_tts_models,
+        commands::tts::get_tts_settings,
+        commands::tts::download_tts_model,
+        commands::tts::select_tts_model,
+        commands::tts::update_tts_settings,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,
         commands::audio::get_available_microphones,

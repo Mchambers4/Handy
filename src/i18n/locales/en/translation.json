@@ -128,6 +128,14 @@
     "noModelDownloadRequired": "No Model - Download Required",
     "deleteModel": "Delete {{modelName}}"
   },
+  "ttsSelector": {
+    "notSelected": "No voice selected",
+    "downloading": "Downloading...",
+    "installed": "Installed Voices",
+    "available": "Available Voices",
+    "active": "Active",
+    "download": "Download"
+  },
   "settings": {
     "general": {
       "title": "Settings",

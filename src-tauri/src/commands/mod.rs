@@ -5,7 +5,11 @@ pub mod local_llm;
 pub mod models;
 pub mod notes;
 pub mod qa;
+pub mod tts;
 pub mod transcription;
+
+#[cfg(test)]
+mod tts_tests;
 
 use crate::settings::{get_settings, write_settings, AppSettings, LogLevel};
 use crate::utils::cancel_current_operation;

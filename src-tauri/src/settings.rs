@@ -295,6 +295,12 @@ pub struct AppSettings {
     pub local_llm_hello_model_path: Option<String>,
     #[serde(default)]
     pub selected_llm_model_id: Option<String>,
+    #[serde(default = "default_tts_enabled")]
+    pub tts_enabled: bool,
+    #[serde(default)]
+    pub selected_tts_model: Option<String>,
+    #[serde(default)]
+    pub tts_model_unload_timeout: Option<u64>,
     #[serde(default = "default_local_llm_hello_max_tokens")]
     pub local_llm_hello_max_tokens: u32,
     #[serde(default = "default_local_llm_hello_temperature")]
@@ -379,6 +385,10 @@ fn default_update_checks_enabled() -> bool {
 
 fn default_selected_language() -> String {
     "auto".to_string()
+}
+
+fn default_tts_enabled() -> bool {
+    false
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -988,6 +998,9 @@ pub fn get_default_settings() -> AppSettings {
         log_level: default_log_level(),
         local_llm_hello_model_path: None,
         selected_llm_model_id: None,
+        tts_enabled: default_tts_enabled(),
+        selected_tts_model: None,
+        tts_model_unload_timeout: None,
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
         local_llm_hello_temperature: default_local_llm_hello_temperature(),
         local_llm_hello_top_p: default_local_llm_hello_top_p(),

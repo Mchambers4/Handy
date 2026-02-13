@@ -11,12 +11,12 @@
 
 **Purpose**: Create feature scaffolding and entry points
 
-- [ ] T001 Create TTS manager module scaffold in src-tauri/src/managers/tts.rs
-- [ ] T002 Register TTS manager module export in src-tauri/src/managers/mod.rs
-- [ ] T003 Create TTS command module scaffold in src-tauri/src/commands/tts.rs
-- [ ] T004 Register TTS command module export in src-tauri/src/commands/mod.rs
-- [ ] T005 [P] Create frontend TTS selector component scaffolds in src/components/tts-model-selector/TtsModelSelector.tsx and src/components/tts-model-selector/TtsModelDropdown.tsx
-- [ ] T006 [P] Create frontend TTS state scaffolds in src/stores/ttsStore.ts and src/hooks/useTtsModels.ts
+- [x] T001 Create TTS manager module scaffold in src-tauri/src/managers/tts.rs
+- [x] T002 Register TTS manager module export in src-tauri/src/managers/mod.rs
+- [x] T003 Create TTS command module scaffold in src-tauri/src/commands/tts.rs
+- [x] T004 Register TTS command module export in src-tauri/src/commands/mod.rs
+- [x] T005 [P] Create frontend TTS selector component scaffolds in src/components/tts-model-selector/TtsModelSelector.tsx and src/components/tts-model-selector/TtsModelDropdown.tsx
+- [x] T006 [P] Create frontend TTS state scaffolds in src/stores/ttsStore.ts and src/hooks/useTtsModels.ts
 
 ---
 
@@ -26,15 +26,15 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T007 Add TTS settings fields and defaults in src-tauri/src/settings.rs
-- [ ] T008 Regenerate and validate settings bindings for new TTS fields in src/bindings.ts
-- [ ] T009 Wire `TtsManager` into app state initialization in src-tauri/src/lib.rs
-- [ ] T010 Register TTS commands in Tauri invoke handler in src-tauri/src/lib.rs
-- [ ] T011 Implement TTS model catalog data structure and app-data model directory resolution in src-tauri/src/managers/tts.rs
-- [ ] T012 Implement shared TTS event payload types and emit helpers in src-tauri/src/managers/tts.rs
-- [ ] T013 [P] Implement Piper subprocess launcher with Windows hidden-console flags in src-tauri/src/managers/tts.rs
-- [ ] T014 [P] Implement temp WAV lifecycle helpers (create/play/delete) in src-tauri/src/managers/tts.rs
-- [ ] T015 [P] Add shared frontend TTS event listeners and typed state transitions in src/stores/ttsStore.ts
+- [x] T007 Add TTS settings fields and defaults in src-tauri/src/settings.rs
+- [x] T008 Regenerate and validate settings bindings for new TTS fields in src/bindings.ts
+- [x] T009 Wire `TtsManager` into app state initialization in src-tauri/src/lib.rs
+- [x] T010 Register TTS commands in Tauri invoke handler in src-tauri/src/lib.rs
+- [x] T011 Implement TTS model catalog data structure and app-data model directory resolution in src-tauri/src/managers/tts.rs
+- [x] T012 Implement shared TTS event payload types and emit helpers in src-tauri/src/managers/tts.rs
+- [x] T013 [P] Implement Piper subprocess launcher with Windows hidden-console flags in src-tauri/src/managers/tts.rs
+- [x] T014 [P] Implement temp WAV lifecycle helpers (create/play/delete) in src-tauri/src/managers/tts.rs
+- [x] T015 [P] Add shared frontend TTS event listeners and typed state transitions in src/stores/ttsStore.ts
 
 **Checkpoint**: Foundation ready; user stories can start
 
@@ -48,20 +48,20 @@
 
 ### Tests for User Story 1
 
-- [ ] T016 [P] [US1] Add command-level tests for list/select/get settings behavior in src-tauri/src/commands/tts_tests.rs
-- [ ] T017 [P] [US1] Add manager tests for model download status/progress transitions in src-tauri/src/managers/tts_tests.rs
-- [ ] T018 [P] [US1] Add frontend store test for TTS model event handling in src/stores/__tests__/ttsStore.test.ts
+- [x] T016 [P] [US1] Add command-level tests for list/select/get settings behavior in src-tauri/src/commands/tts_tests.rs
+- [x] T017 [P] [US1] Add manager tests for model download status/progress transitions in src-tauri/src/managers/tts_tests.rs
+- [x] T018 [P] [US1] Add frontend store test for TTS model event handling in src/stores/__tests__/ttsStore.test.ts
 
 ### Implementation for User Story 1
 
-- [ ] T019 [US1] Implement `list_tts_models` and `get_tts_settings` commands in src-tauri/src/commands/tts.rs
-- [ ] T020 [US1] Implement `download_tts_model` command and progress event emission in src-tauri/src/commands/tts.rs and src-tauri/src/managers/tts.rs
-- [ ] T021 [US1] Implement `select_tts_model` and `update_tts_settings` commands with persistence in src-tauri/src/commands/tts.rs and src-tauri/src/settings.rs
-- [ ] T022 [US1] Implement trust/governance validation parity with existing STT/LLM model policy in src-tauri/src/managers/tts.rs
-- [ ] T023 [US1] Implement TTS selector button/dropdown UI in src/components/tts-model-selector/TtsModelSelector.tsx and src/components/tts-model-selector/TtsModelDropdown.tsx
-- [ ] T024 [US1] Integrate TTS selector into footer model area in src/components/footer/Footer.tsx
-- [ ] T025 [US1] Add i18n keys for TTS selector states in src/i18n/locales/en/translation.json and src/i18n/locales/es/translation.json and src/i18n/locales/fr/translation.json and src/i18n/locales/vi/translation.json
-- [ ] T026 [US1] Regenerate command bindings for new TTS commands in src/bindings.ts
+- [x] T019 [US1] Implement `list_tts_models` and `get_tts_settings` commands in src-tauri/src/commands/tts.rs
+- [x] T020 [US1] Implement `download_tts_model` command and progress event emission in src-tauri/src/commands/tts.rs and src-tauri/src/managers/tts.rs
+- [x] T021 [US1] Implement `select_tts_model` and `update_tts_settings` commands with persistence in src-tauri/src/commands/tts.rs and src-tauri/src/settings.rs
+- [x] T022 [US1] Implement trust/governance validation parity with existing STT/LLM model policy in src-tauri/src/managers/tts.rs
+- [x] T023 [US1] Implement TTS selector button/dropdown UI in src/components/tts-model-selector/TtsModelSelector.tsx and src/components/tts-model-selector/TtsModelDropdown.tsx
+- [x] T024 [US1] Integrate TTS selector into footer model area in src/components/footer/Footer.tsx
+- [x] T025 [US1] Add i18n keys for TTS selector states in src/i18n/locales/en/translation.json and src/i18n/locales/es/translation.json and src/i18n/locales/fr/translation.json and src/i18n/locales/vi/translation.json
+- [x] T026 [US1] Regenerate command bindings for new TTS commands in src/bindings.ts
 
 **Checkpoint**: User Story 1 is independently functional and testable
 

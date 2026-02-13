@@ -111,6 +111,14 @@
     "noModelDownloadRequired": "Chưa Có Mô Hình - Cần Tải Xuống",
     "deleteModel": "Xóa {{modelName}}"
   },
+  "ttsSelector": {
+    "notSelected": "Chưa chọn giọng nói",
+    "downloading": "Đang tải xuống...",
+    "installed": "Giọng Nói Đã Cài",
+    "available": "Giọng Nói Có Sẵn",
+    "active": "Đang hoạt động",
+    "download": "Tải xuống"
+  },
   "settings": {
     "general": {
       "title": "Chung",

@@ -111,6 +111,14 @@
     "noModelDownloadRequired": "Aucun Modèle - Téléchargement Requis",
     "deleteModel": "Supprimer {{modelName}}"
   },
+  "ttsSelector": {
+    "notSelected": "Aucune voix sélectionnée",
+    "downloading": "Téléchargement...",
+    "installed": "Voix Installées",
+    "available": "Voix Disponibles",
+    "active": "Actif",
+    "download": "Télécharger"
+  },
   "settings": {
     "general": {
       "title": "Général",
