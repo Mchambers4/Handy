@@ -314,9 +314,9 @@ jobs:
         if: contains(inputs.platform, 'windows') && inputs.release-id != ''
         shell: pwsh
         run: |
-          $latestFiles = Get-ChildItem -Path "src-tauri/target" -Recurse -Filter "latest.json" -ErrorAction SilentlyContinue
+          $latestFiles = Get-ChildItem -Path "." -Recurse -Filter "latest.json" -ErrorAction SilentlyContinue
           if (-not $latestFiles -or $latestFiles.Count -eq 0) {
-            throw "No latest.json updater metadata artifacts found under src-tauri/target"
+            throw "No latest.json updater metadata artifacts found in workspace"
           }
 
           foreach ($file in $latestFiles) {
