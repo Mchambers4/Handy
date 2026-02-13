@@ -5,6 +5,15 @@
 **Status**: Draft  
 **Input**: User description: "Local TTS via Piper (Audio Question Playback)"
 
+## Clarifications
+
+### Session 2026-02-13
+
+- Q: How should overlapping playback triggers be handled when a new question event occurs while audio is already playing? → A: Queue playback, finish current question audio first, and only play next-question audio after the user answers the current question.
+- Q: Should TTS be enabled automatically after selecting/installing a voice model? → A: No. Keep TTS disabled by default; officer must explicitly enable it.
+- Q: What source/trust standard should govern TTS model downloads and validation? → A: Follow the same standard used for STT and LLM models.
+- Q: Can Q&A audio mode change mid-session based on interaction method? → A: No. Lock audio mode at Q&A session start; only a new session may change it.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Enable and select a local voice (Priority: P1)
@@ -54,8 +63,9 @@ As an officer, after answering one question in a hotkey-started Q&A session, eac
 
 - A question becomes active while no model is installed: the system skips playback and continues Q&A without interruption.
 - Voice playback fails for a specific question: the system reports a non-blocking error and continues Q&A flow.
-- Officer switches from a hotkey-started session to manual UI navigation: audio behavior follows the current session mode and does not leak across sessions.
+- Officer switches interaction method mid-session (hotkey to click or click to hotkey): audio behavior does not change until a new Q&A session starts.
 - Device output is unavailable at playback time: question audio is skipped for that attempt and the user can continue answering.
+- A new question-related trigger appears while current audio is still playing: current audio is allowed to finish, and next-question audio waits for the post-answer transition event.
 
 ## Requirements _(mandatory)_
 
@@ -64,28 +74,34 @@ As an officer, after answering one question in a hotkey-started Q&A session, eac
 - **FR-001**: System MUST provide a voice model selector in the existing bottom status bar pattern used for model selection.
 - **FR-002**: System MUST show both installed voice models and downloadable voice models in that selector.
 - **FR-003**: System MUST allow officers to download voice models for offline use and indicate download progress/status.
+- **FR-003a**: System MUST apply the same model source, trust, and integrity-validation standard used by existing STT and LLM model management flows.
 - **FR-004**: System MUST persist the selected voice model and TTS enabled/disabled state across application restarts.
+- **FR-004a**: System MUST default TTS to disabled until an officer explicitly enables it.
 - **FR-005**: System MUST read the active Q&A question aloud exactly once when Q&A is entered through the configured hotkey and playback preconditions are met.
-- **FR-006**: System MUST automatically read each newly generated next question in the same hotkey-started Q&A session while playback preconditions remain met.
+- **FR-006**: System MUST automatically read each newly generated next question in the same hotkey-started Q&A session only after the officer submits an answer to the current question and playback preconditions remain met.
 - **FR-007**: System MUST NOT trigger Q&A question playback for sessions entered via mouse/UI click.
+- **FR-007a**: System MUST lock Q&A session audio mode at session start; mode MUST NOT change mid-session based on subsequent interaction method.
 - **FR-008**: System MUST preserve existing visual UI behavior during playback (no additional visual flow changes beyond status updates).
 - **FR-009**: System MUST emit frontend-consumable status events for model state changes, download progress, playback start/finish, and playback errors.
 - **FR-010**: System MUST ensure playback failures are non-blocking and do not prevent officers from continuing Q&A.
 - **FR-011**: System MUST keep all question text processing and playback local to the device (no mandatory network dependency for speaking installed voices).
 - **FR-012**: System MUST remove temporary audio artifacts after playback is completed or aborted.
+- **FR-013**: System MUST complete current question audio before starting next-question audio; next-question playback MAY be queued but MUST NOT start before the post-answer next-question event.
 
 ### Key Entities _(include if feature involves data)_
 
 - **TTS Voice Model**: A selectable local voice package with identity, language, installation status, and availability metadata.
 - **TTS Playback Preference**: User-level settings for whether TTS is enabled and which voice model is selected.
-- **Q&A Session Mode**: Session-scoped flag indicating whether the current Q&A flow was initiated via hotkey (audio-eligible) or via UI click (audio-ineligible).
+- **Q&A Session Mode**: A session-start decision (hotkey = audio-eligible, UI click = audio-ineligible) that remains immutable for the lifetime of that Q&A session.
 - **Playback Attempt**: A single request to speak one question, including lifecycle states (queued, started, finished, failed) and cleanup outcome.
 
 ## Assumptions
 
 - The existing bottom status bar has room for one additional model selector entry that follows current interaction conventions.
 - Available voice models and their metadata can be retrieved from a predefined catalog and downloaded when internet is available.
+- TTS model distribution and validation follow the same governance path already established for STT/LLM models.
 - If TTS prerequisites are not met (disabled, no selected model, playback error), Q&A continues silently without retry loops in v1.
+- Installing or selecting a voice model does not implicitly enable TTS.
 - "Immediately" for user experience purposes means playback starts quickly enough to support conversational flow.
 
 ## Dependencies
