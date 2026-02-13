@@ -35,7 +35,7 @@ const Footer: React.FC = () => {
     <div className="w-full border-t border-mid-gray/20 pt-3">
       <div className="flex items-center justify-between text-xs px-4 pb-3 text-text/60 gap-3">
         <div className="flex items-center gap-4">
-          {version ? <span className="tabular-nums">v{version}</span> : null}
+          {version ? <span className="tabular-nums">{version}</span> : null}
           <UpdateChecker />
           {showModelSelector ? (
             <>
