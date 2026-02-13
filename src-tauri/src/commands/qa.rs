@@ -5,6 +5,7 @@ use crate::managers::qa::{
 };
 use crate::settings::get_settings;
 use crate::shortcut::handle_shortcut_event;
+use crate::tray::set_idle_like_tray_icon;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
@@ -15,6 +16,13 @@ use tauri::{AppHandle, Manager, State};
 pub struct StartQaAnswerRecordingResponse {
     pub thread_id: String,
     pub recording: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct QuickHotkeyInterviewActivationPayload {
+    pub recording_id: i64,
+    pub qa_thread_id: String,
+    pub source: String,
 }
 
 #[tauri::command]
@@ -240,6 +248,7 @@ pub async fn rerun_qa_thread(
             .map_err(|e| e.to_string())?,
     }
 
+    set_idle_like_tray_icon(&app);
     Ok(())
 }
 
@@ -346,6 +355,7 @@ pub async fn regenerate_qa_questions(
             .map_err(|e| e.to_string())?,
     }
 
+    set_idle_like_tray_icon(&app);
     Ok(())
 }
 
@@ -383,5 +393,6 @@ pub async fn regenerate_qa_narrative(
         .set_draft_narrative(&thread_id, narrative)
         .map_err(|e| e.to_string())?;
 
+    set_idle_like_tray_icon(&app);
     Ok(())
 }

@@ -12,6 +12,7 @@ use tauri::{AppHandle, Manager};
 pub enum SoundType {
     Start,
     Stop,
+    Notification,
 }
 
 fn resolve_sound_path(
@@ -28,8 +29,10 @@ fn get_sound_path(settings: &AppSettings, sound_type: SoundType) -> String {
     match (settings.sound_theme, sound_type) {
         (SoundTheme::Custom, SoundType::Start) => "custom_start.wav".to_string(),
         (SoundTheme::Custom, SoundType::Stop) => "custom_stop.wav".to_string(),
+        (SoundTheme::Custom, SoundType::Notification) => "custom_stop.wav".to_string(),
         (_, SoundType::Start) => settings.sound_theme.to_start_path(),
         (_, SoundType::Stop) => settings.sound_theme.to_stop_path(),
+        (_, SoundType::Notification) => settings.sound_theme.to_stop_path(),
     }
 }
 
@@ -64,6 +67,13 @@ pub fn play_test_sound(app: &AppHandle, sound_type: SoundType) {
     let settings = settings::get_settings(app);
     if let Some(path) = resolve_sound_path(app, &settings, sound_type) {
         play_sound_blocking(app, &path);
+    }
+}
+
+pub fn play_notification_ding(app: &AppHandle) {
+    let settings = settings::get_settings(app);
+    if let Some(path) = resolve_sound_path(app, &settings, SoundType::Notification) {
+        play_sound_async(app, path);
     }
 }
 

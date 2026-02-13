@@ -11,6 +11,7 @@ mod llm_client;
 mod llm_inference;
 mod local_llm;
 mod managers;
+mod needs_attention_notifier;
 mod overlay;
 mod settings;
 mod shortcut;
@@ -34,9 +35,10 @@ use managers::transcription::TranscriptionManager;
 use signal_hook::consts::SIGUSR2;
 #[cfg(unix)]
 use signal_hook::iterator::Signals;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use tauri::image::Image;
 
 use tauri::tray::TrayIconBuilder;
@@ -85,6 +87,45 @@ fn build_console_filter() -> env_filter::Filter {
     builder.build()
 }
 
+fn log_updater_config_diagnostics() {
+    let config_raw = include_str!("../tauri.conf.json");
+    let parsed = serde_json::from_str::<serde_json::Value>(config_raw);
+
+    let Ok(config) = parsed else {
+        log::warn!("Unable to parse tauri.conf.json for updater diagnostics");
+        return;
+    };
+
+    let updater = &config["plugins"]["updater"];
+    let pubkey = updater["pubkey"].as_str().unwrap_or_default();
+    let endpoints = updater["endpoints"]
+        .as_array()
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(|value| value.as_str())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let has_placeholder_pubkey = pubkey.contains("__FORK_UPDATER_PUBKEY__");
+    let has_placeholder_endpoint = endpoints
+        .iter()
+        .any(|value| value.contains("__FORK_UPDATER_ENDPOINTS__"));
+
+    if has_placeholder_pubkey || has_placeholder_endpoint {
+        log::warn!(
+            "Updater configuration still contains placeholder values. Ensure CI injection ran before release packaging"
+        );
+    }
+
+    log::info!(
+        "Updater diagnostics: endpoint_count={}, pubkey_configured={}",
+        endpoints.len(),
+        !pubkey.trim().is_empty()
+    );
+}
+
 #[derive(Default)]
 struct ShortcutToggleStates {
     // Map: shortcut_binding_id -> is_active
@@ -93,7 +134,30 @@ struct ShortcutToggleStates {
 
 type ManagedToggleState = Mutex<ShortcutToggleStates>;
 
-fn show_main_window(app: &AppHandle) {
+#[derive(Default)]
+pub(crate) struct ShortcutPressTimingStates {
+    // Map: shortcut_binding_id -> press start time
+    pub pressed_at: HashMap<String, Instant>,
+    // Bindings whose delayed hold start has already been triggered.
+    pub hold_started: HashSet<String>,
+    // Last quick-tap activation instant by binding id to prevent duplicate bursts.
+    pub last_quick_activation_at: HashMap<String, Instant>,
+}
+
+pub(crate) type ManagedShortcutPressState = Mutex<ShortcutPressTimingStates>;
+
+pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str =
+    "quick-hotkey-interview-activate";
+
+pub(crate) fn emit_quick_hotkey_interview_activate(
+    app: &AppHandle,
+    payload: crate::commands::qa::QuickHotkeyInterviewActivationPayload,
+) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT, payload)
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn focus_main_window(app: &AppHandle) {
     if let Some(main_window) = app.get_webview_window("main") {
         // First, ensure the window is visible
         if let Err(e) = main_window.show() {
@@ -113,6 +177,10 @@ fn show_main_window(app: &AppHandle) {
     } else {
         log::error!("Main window not found.");
     }
+}
+
+fn show_main_window(app: &AppHandle) {
+    focus_main_window(app);
 }
 
 fn initialize_core_logic(app_handle: &AppHandle) {
@@ -136,6 +204,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+    let _ = history_manager.get_first_needs_attention_entry();
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
@@ -191,6 +260,20 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         });
     }
 
+    // Periodically evaluate needs-attention notifications with persisted exponential backoff.
+    {
+        let app_handle_clone = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(15));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+            loop {
+                interval.tick().await;
+                tray::tick_needs_attention_notifier(&app_handle_clone);
+            }
+        });
+    }
+
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
     // after permissions are confirmed (on macOS) or after onboarding completes.
@@ -214,7 +297,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let initial_theme = tray::get_current_theme(app_handle);
 
     // Choose the appropriate initial icon based on theme
-    let initial_icon_path = tray::get_icon_path(initial_theme, tray::TrayIconState::Idle);
+    let initial_state = tray::resolve_idle_like_tray_state(app_handle);
+    let initial_icon_path = tray::get_icon_path(initial_theme, initial_state.clone());
 
     let tray = TrayIconBuilder::new()
         .icon(
@@ -250,8 +334,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .unwrap();
     app_handle.manage(tray);
 
-    // Initialize tray menu with idle state
-    utils::update_tray_menu(app_handle, &utils::TrayIconState::Idle, None);
+    // Initialize tray menu with resolved state (idle vs needs attention)
+    utils::update_tray_menu(app_handle, &initial_state, None);
 
     // Get the autostart manager and configure based on user setting
     let autostart_manager = app_handle.autolaunch();
@@ -286,6 +370,7 @@ pub fn run() {
     // Parse console logging directives from RUST_LOG, falling back to info-level logging
     // when the variable is unset
     let console_filter = build_console_filter();
+    log_updater_config_diagnostics();
 
     let specta_builder = Builder::<tauri::Wry>::new().commands(collect_commands![
         shortcut::change_binding,
@@ -304,6 +389,8 @@ pub fn run() {
         shortcut::change_paste_method_setting,
         shortcut::change_clipboard_handling_setting,
         shortcut::change_post_process_enabled_setting,
+        shortcut::change_post_process_cleanup_enabled_setting,
+        shortcut::change_post_process_qa_enabled_setting,
         shortcut::change_experimental_enabled_setting,
         shortcut::change_post_process_base_url_setting,
         shortcut::change_post_process_api_key_setting,
@@ -459,6 +546,7 @@ pub fn run() {
             Some(vec![]),
         ))
         .manage(Mutex::new(ShortcutToggleStates::default()))
+        .manage(Mutex::new(ShortcutPressTimingStates::default()))
         .setup(move |app| {
             let settings = get_settings(&app.handle());
             let tauri_log_level: tauri_plugin_log::LogLevel = settings.log_level.into();
@@ -495,8 +583,8 @@ pub fn run() {
             }
             tauri::WindowEvent::ThemeChanged(theme) => {
                 log::info!("Theme changed to: {:?}", theme);
-                // Update tray icon to match new theme, maintaining idle state
-                utils::change_tray_icon(&window.app_handle(), utils::TrayIconState::Idle);
+                // Update tray icon to match new theme while preserving idle/needs-attention state
+                utils::set_idle_like_tray_icon(&window.app_handle());
             }
             _ => {}
         })

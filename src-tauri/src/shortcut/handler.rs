@@ -3,14 +3,137 @@
 //! This module contains the common logic for handling shortcut events,
 //! used by both the Tauri and handy-keys implementations.
 
-use log::warn;
+use log::{debug, warn};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
 use crate::actions::ACTION_MAP;
 use crate::managers::audio::AudioRecordingManager;
+use crate::managers::history::HistoryManager;
 use crate::settings::get_settings;
+use crate::commands::qa::QuickHotkeyInterviewActivationPayload;
+use crate::emit_quick_hotkey_interview_activate;
+use crate::focus_main_window;
+use crate::ManagedShortcutPressState;
 use crate::ManagedToggleState;
+
+const QUICK_TAP_THRESHOLD_MS: u128 = 250;
+const QUICK_TAP_DEDUPE_WINDOW_MS: u128 = 800;
+
+fn remember_press_time(app: &AppHandle, binding_id: &str) {
+    if let Ok(mut states) = app.state::<ManagedShortcutPressState>().lock() {
+        states
+            .pressed_at
+            .insert(binding_id.to_string(), std::time::Instant::now());
+        states.hold_started.remove(binding_id);
+    }
+}
+
+fn mark_hold_started_if_pressed(app: &AppHandle, binding_id: &str) -> bool {
+    if let Ok(mut states) = app.state::<ManagedShortcutPressState>().lock() {
+        if states.pressed_at.contains_key(binding_id) && !states.hold_started.contains(binding_id) {
+            states.hold_started.insert(binding_id.to_string());
+            return true;
+        }
+    }
+    false
+}
+
+fn consume_press_metadata(app: &AppHandle, binding_id: &str) -> (Option<u128>, bool) {
+    if let Ok(mut states) = app.state::<ManagedShortcutPressState>().lock() {
+        let duration = states
+            .pressed_at
+            .remove(binding_id)
+            .map(|started_at| started_at.elapsed().as_millis());
+        let hold_started = states.hold_started.remove(binding_id);
+        return (duration, hold_started);
+    }
+    (None, false)
+}
+
+fn is_quick_tap(duration_ms: Option<u128>) -> bool {
+    duration_ms.is_some_and(|elapsed| elapsed <= QUICK_TAP_THRESHOLD_MS)
+}
+
+fn should_emit_quick_tap_activation(app: &AppHandle, binding_id: &str) -> bool {
+    if let Ok(mut states) = app.state::<ManagedShortcutPressState>().lock() {
+        let now = std::time::Instant::now();
+        if let Some(last) = states.last_quick_activation_at.get(binding_id) {
+            if now.duration_since(*last).as_millis() < QUICK_TAP_DEDUPE_WINDOW_MS {
+                return false;
+            }
+        }
+
+        states
+            .last_quick_activation_at
+            .insert(binding_id.to_string(), now);
+        return true;
+    }
+
+    true
+}
+
+fn schedule_delayed_hold_start(app: &AppHandle, binding_id: &str, hotkey_string: &str) {
+    let app_handle = app.clone();
+    let binding = binding_id.to_string();
+    let shortcut = hotkey_string.to_string();
+
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(tokio::time::Duration::from_millis(
+            QUICK_TAP_THRESHOLD_MS as u64,
+        ))
+        .await;
+
+        if !mark_hold_started_if_pressed(&app_handle, &binding) {
+            return;
+        }
+
+        if let Some(action) = ACTION_MAP.get(&binding) {
+            action.start(&app_handle, &binding, &shortcut);
+        }
+    });
+}
+
+fn handle_quick_tap_interview_activation(app: &AppHandle) {
+    let audio_manager = app.state::<Arc<AudioRecordingManager>>();
+    if audio_manager.is_recording() {
+        debug!("Quick-tap ignored: recording already active");
+        return;
+    }
+
+    if !should_emit_quick_tap_activation(app, "transcribe") {
+        debug!("Quick-tap ignored: dedupe window active");
+        return;
+    }
+
+    let history_manager = app.state::<Arc<HistoryManager>>();
+    let target_entry = match history_manager.get_first_needs_attention_entry() {
+        Ok(Some(entry)) => entry,
+        _ => {
+            debug!("Quick-tap no-op: no needs-attention target found");
+            return;
+        }
+    };
+
+    let Some(qa_thread_id) = target_entry.qa_thread_id else {
+        debug!("Quick-tap no-op: target missing qa_thread_id");
+        return;
+    };
+
+    focus_main_window(app);
+
+    let payload = QuickHotkeyInterviewActivationPayload {
+        recording_id: target_entry.id,
+        qa_thread_id,
+        source: "quick_hotkey_tap".to_string(),
+    };
+
+    debug!(
+        "Quick-tap activation emitted: recording_id={} source={}",
+        payload.recording_id, payload.source
+    );
+    let _ = emit_quick_hotkey_interview_activate(app, payload);
+}
 
 /// Handle a shortcut event from either implementation.
 ///
@@ -40,6 +163,41 @@ pub fn handle_shortcut_event(
         );
         return;
     };
+
+    let uses_ptt_gesture_routing =
+        settings.push_to_talk && binding_id == "transcribe" && hotkey_string != "qa-inbox";
+
+    if uses_ptt_gesture_routing {
+        if is_pressed {
+            remember_press_time(app, binding_id);
+            schedule_delayed_hold_start(app, binding_id, hotkey_string);
+            return;
+        }
+
+        let (duration_ms, hold_started) = consume_press_metadata(app, binding_id);
+        if is_quick_tap(duration_ms) {
+            debug!(
+                "Gesture classified: quick_tap binding={} duration_ms={:?}",
+                binding_id, duration_ms
+            );
+            handle_quick_tap_interview_activation(app);
+            return;
+        }
+
+        if hold_started {
+            debug!(
+                "Gesture classified: hold binding={} duration_ms={:?}",
+                binding_id, duration_ms
+            );
+            action.stop(app, binding_id, hotkey_string);
+        } else {
+            debug!(
+                "Gesture release ignored: hold start never triggered binding={} duration_ms={:?}",
+                binding_id, duration_ms
+            );
+        }
+        return;
+    }
 
     // Cancel binding: only fires when recording and key is pressed
     if binding_id == "cancel" {

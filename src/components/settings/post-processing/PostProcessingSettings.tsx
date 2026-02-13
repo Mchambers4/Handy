@@ -7,6 +7,7 @@ import { Alert } from "../../ui/Alert";
 import { SettingContainer, SettingsGroup, Textarea } from "@/components/ui";
 import { Button } from "../../ui/Button";
 import { ResetButton } from "../../ui/ResetButton";
+import { ToggleSwitch } from "../../ui/ToggleSwitch";
 
 import { ProviderSelect } from "../PostProcessingSettingsApi/ProviderSelect";
 import { BaseUrlField } from "../PostProcessingSettingsApi/BaseUrlField";
@@ -166,6 +167,10 @@ const PROMPT_DEFS = [
     titleKey: "settings.postProcessing.prompts.cleanup.title",
     descriptionKey: "settings.postProcessing.prompts.cleanup.description",
     placeholderKey: "settings.postProcessing.prompts.cleanup.placeholder",
+    toggleSettingKey: "post_process_cleanup_enabled" as const,
+    toggleLabelKey: "settings.postProcessing.prompts.cleanup.toggle.label",
+    toggleDescriptionKey:
+      "settings.postProcessing.prompts.cleanup.toggle.description",
   },
   {
     id: "qa",
@@ -173,6 +178,10 @@ const PROMPT_DEFS = [
     titleKey: "settings.postProcessing.prompts.qa.title",
     descriptionKey: "settings.postProcessing.prompts.qa.description",
     placeholderKey: "settings.postProcessing.prompts.qa.placeholder",
+    toggleSettingKey: "post_process_qa_enabled" as const,
+    toggleLabelKey: "settings.postProcessing.prompts.qa.toggle.label",
+    toggleDescriptionKey:
+      "settings.postProcessing.prompts.qa.toggle.description",
   },
   {
     id: "report",
@@ -185,7 +194,8 @@ const PROMPT_DEFS = [
 
 const PostProcessingSettingsPromptsComponent: React.FC = () => {
   const { t } = useTranslation();
-  const { getSetting, refreshSettings } = useSettings();
+  const { getSetting, refreshSettings, updateSetting, isUpdating } =
+    useSettings();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [isSaving, setIsSaving] = useState<Record<string, boolean>>({});
@@ -282,48 +292,69 @@ const PostProcessingSettingsPromptsComponent: React.FC = () => {
         const isDirty = draftValue.trim() !== originalValue.trim();
         const error = errors[def.id] ?? null;
         const saving = isSaving[def.id] ?? false;
+        const isToggleEnabled = def.toggleSettingKey
+          ? (getSetting(def.toggleSettingKey) ?? true)
+          : true;
 
         return (
-          <SettingContainer
-            key={def.id}
-            title={t(def.titleKey)}
-            description={t(def.descriptionKey)}
-            descriptionMode="tooltip"
-            layout="stacked"
-            grouped={true}
-          >
-            <div className="space-y-2">
-              <Textarea
-                value={draftValue}
-                onChange={(event) =>
-                  setDrafts((prev) => ({
-                    ...prev,
-                    [def.id]: event.target.value,
-                  }))
+          <div key={def.id} className="space-y-3">
+            {def.toggleSettingKey ? (
+              <ToggleSwitch
+                checked={isToggleEnabled}
+                onChange={(checked) =>
+                  updateSetting(def.toggleSettingKey!, checked)
                 }
-                placeholder={t(def.placeholderKey)}
-                className="min-h-[160px] w-full max-w-none"
-                disabled={saving}
+                isUpdating={isUpdating(def.toggleSettingKey)}
+                label={t(def.toggleLabelKey!, {
+                  defaultValue: `${def.name} step`,
+                })}
+                description={t(def.toggleDescriptionKey!, {
+                  defaultValue: `Enable the ${def.name} step in the post-processing pipeline.`,
+                })}
+                descriptionMode="tooltip"
+                grouped={true}
               />
-              <div className="flex items-center justify-between text-xs text-mid-gray">
-                <span>
-                  {t("settings.postProcessing.prompts.counter", {
-                    count: draftValue.length,
-                    max: MAX_PROMPT_LENGTH,
-                  })}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => handleSave(def.id, def.name)}
-                  disabled={!isDirty || saving}
-                >
-                  {t("settings.postProcessing.prompts.save")}
-                </Button>
+            ) : null}
+            <SettingContainer
+              title={t(def.titleKey)}
+              description={t(def.descriptionKey)}
+              descriptionMode="tooltip"
+              layout="stacked"
+              grouped={true}
+            >
+              <div className="space-y-2">
+                <Textarea
+                  value={draftValue}
+                  onChange={(event) =>
+                    setDrafts((prev) => ({
+                      ...prev,
+                      [def.id]: event.target.value,
+                    }))
+                  }
+                  placeholder={t(def.placeholderKey)}
+                  className="min-h-[160px] w-full max-w-none"
+                  disabled={saving}
+                />
+                <div className="flex items-center justify-between text-xs text-mid-gray">
+                  <span>
+                    {t("settings.postProcessing.prompts.counter", {
+                      count: draftValue.length,
+                      max: MAX_PROMPT_LENGTH,
+                    })}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleSave(def.id, def.name)}
+                    disabled={!isDirty || saving}
+                  >
+                    {t("settings.postProcessing.prompts.save")}
+                  </Button>
+                </div>
+                {error && <div className="text-xs text-red-500">{error}</div>}
               </div>
-              {error && <div className="text-xs text-red-500">{error}</div>}
-            </div>
-          </SettingContainer>
+            </SettingContainer>
+          </div>
         );
       })}
       <div className="text-xs text-mid-gray">

@@ -1,6 +1,8 @@
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::apple_intelligence;
-use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
+use crate::audio_feedback::{
+    play_feedback_sound, play_feedback_sound_blocking, play_notification_ding, SoundType,
+};
 use crate::local_llm::{
     parse_questions_batch, render_qa_block, render_prompt_template, run_cleanup_prompt_server,
     run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings, LlmQuestionsBatch,
@@ -14,7 +16,7 @@ use crate::settings::{
     INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
 use crate::shortcut;
-use crate::tray::{change_tray_icon, TrayIconState};
+use crate::tray::{change_tray_icon, set_idle_like_tray_icon, TrayIconState};
 use crate::utils::{self, show_recording_overlay, show_transcribing_overlay};
 use crate::ManagedToggleState;
 use chrono::Utc;
@@ -190,6 +192,14 @@ pub(crate) async fn run_question_step(
             .unwrap_or_default();
         crate::llm_client::send_chat_completion_text(&provider, api_key, &model, prompt).await?
     };
+
+    log::info!(
+        "QA question-step raw response: thread_id={} provider={} model={} payload={}",
+        thread_id,
+        provider.id,
+        model,
+        raw
+    );
 
     Ok(parse_questions_batch(&raw))
 }
@@ -604,31 +614,38 @@ impl ShortcutAction for TranscribeAction {
                                         None,
                                     ) {
                                         error!("Failed to update QA thread question: {}", e);
+                                    } else if thread_status == QaThreadStatus::NeedsAnswer {
+                                        play_notification_ding(&ah_for_qa);
                                     }
 
                                     let settings = get_settings(&ah_for_qa);
                                     let cleaned_transcript = transcript_text;
 
-                                    let cleanup_result = run_cleanup_step(
-                                        &ah_for_qa,
-                                        &settings,
-                                        &thread_id,
-                                        &raw_answer,
-                                    )
-                                    .await;
+                                    let cleanup_enabled = settings.post_process_cleanup_enabled;
+                                    let cleaned_answer = if cleanup_enabled {
+                                        let cleanup_result = run_cleanup_step(
+                                            &ah_for_qa,
+                                            &settings,
+                                            &thread_id,
+                                            &raw_answer,
+                                        )
+                                        .await;
 
-                                    let cleaned_answer = match cleanup_result {
-                                        Ok(cleaned) => cleaned,
-                                        Err(err) => {
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                thread_status.clone(),
-                                                pending_question.order_index,
-                                                current_question,
-                                                Some(err),
-                                            );
-                                            return;
+                                        match cleanup_result {
+                                            Ok(cleaned) => cleaned,
+                                            Err(err) => {
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    thread_status.clone(),
+                                                    pending_question.order_index,
+                                                    current_question,
+                                                    Some(err),
+                                                );
+                                                return;
+                                            }
                                         }
+                                    } else {
+                                        raw_answer.clone()
                                     };
 
                                     if cleaned_answer.trim() != raw_answer.trim() {
@@ -753,19 +770,23 @@ impl ShortcutAction for TranscribeAction {
                                     };
 
                                     let settings = get_settings(&ah_for_qa);
-                                    let cleaned_text = match run_cleanup_step(
-                                        &ah_for_qa,
-                                        &settings,
-                                        &thread_id,
-                                        &final_text_for_qa,
-                                    )
-                                    .await
-                                    {
-                                        Ok(cleaned) => cleaned,
-                                        Err(err) => {
-                                            error!("Failed to clean continuation text: {}", err);
-                                            final_text_for_qa.clone()
+                                    let cleaned_text = if settings.post_process_cleanup_enabled {
+                                        match run_cleanup_step(
+                                            &ah_for_qa,
+                                            &settings,
+                                            &thread_id,
+                                            &final_text_for_qa,
+                                        )
+                                        .await
+                                        {
+                                            Ok(cleaned) => cleaned,
+                                            Err(err) => {
+                                                error!("Failed to clean continuation text: {}", err);
+                                                final_text_for_qa.clone()
+                                            }
                                         }
+                                    } else {
+                                        final_text_for_qa.clone()
                                     };
 
                                     let timestamped_text = HistoryManager::format_transcript_text(
@@ -843,7 +864,7 @@ impl ShortcutAction for TranscribeAction {
                                 );
 
                                 let settings = get_settings(&ah_for_qa);
-                                let cleaned_transcript =
+                                let cleaned_transcript = if settings.post_process_cleanup_enabled {
                                     match run_cleanup_step(&ah_for_qa, &settings, &thread_id, &final_text_for_qa)
                                         .await
                                     {
@@ -860,7 +881,10 @@ impl ShortcutAction for TranscribeAction {
                                             }
                                             return;
                                         }
-                                    };
+                                    }
+                                } else {
+                                    final_text_for_qa.clone()
+                                };
 
                                 if cleaned_transcript.trim() != final_text_for_qa.trim() {
                                     let timestamped_cleaned = match hm_clone
@@ -883,6 +907,46 @@ impl ShortcutAction for TranscribeAction {
 
                                 if let Err(e) = qa_clone.clear_pending_questions(&thread_id) {
                                     error!("Failed to clear pending questions: {}", e);
+                                }
+
+                                if !settings.post_process_qa_enabled {
+                                    let _ = qa_clone.update_thread_question(
+                                        &thread_id,
+                                        QaThreadStatus::ReadyForFinal,
+                                        0,
+                                        None,
+                                        None,
+                                    );
+
+                                    let final_result = run_report_step(
+                                        &ah_for_qa,
+                                        &settings,
+                                        &thread_id,
+                                        &cleaned_transcript,
+                                        &[],
+                                    )
+                                    .await;
+                                    match final_result {
+                                        Ok(narrative) => {
+                                            if let Err(e) =
+                                                qa_clone.set_draft_narrative(&thread_id, narrative)
+                                            {
+                                                error!("Failed to set draft narrative: {}", e);
+                                            }
+                                        }
+                                        Err(err) => {
+                                            if let Err(e) = qa_clone.update_thread_question(
+                                                &thread_id,
+                                                QaThreadStatus::Error,
+                                                0,
+                                                None,
+                                                Some(err),
+                                            ) {
+                                                error!("Failed to set QA thread error: {}", e);
+                                            }
+                                        }
+                                    }
+                                    return;
                                 }
 
                                 let question_result = run_question_step(
@@ -965,6 +1029,8 @@ impl ShortcutAction for TranscribeAction {
                                                 None,
                                             ) {
                                                 error!("Failed to update QA thread question: {}", e);
+                                            } else {
+                                                play_notification_ding(&ah_for_qa);
                                             }
                                         }
                                     }
@@ -996,32 +1062,32 @@ impl ShortcutAction for TranscribeAction {
                                     }
                                     // Hide the overlay after transcription is complete
                                     utils::hide_recording_overlay(&ah_clone);
-                                    change_tray_icon(&ah_clone, TrayIconState::Idle);
+                                    set_idle_like_tray_icon(&ah_clone);
                                 })
                                 .unwrap_or_else(|e| {
                                     error!("Failed to run paste on main thread: {:?}", e);
                                     utils::hide_recording_overlay(&ah);
-                                    change_tray_icon(&ah, TrayIconState::Idle);
+                                    set_idle_like_tray_icon(&ah);
                                 });
                             } else {
                                 utils::hide_recording_overlay(&ah);
-                                change_tray_icon(&ah, TrayIconState::Idle);
+                                set_idle_like_tray_icon(&ah);
                             }
                         } else {
                             utils::hide_recording_overlay(&ah);
-                            change_tray_icon(&ah, TrayIconState::Idle);
+                            set_idle_like_tray_icon(&ah);
                         }
                     }
                     Err(err) => {
                         debug!("Global Shortcut Transcription error: {}", err);
                         utils::hide_recording_overlay(&ah);
-                        change_tray_icon(&ah, TrayIconState::Idle);
+                        set_idle_like_tray_icon(&ah);
                     }
                 }
             } else {
                 debug!("No samples retrieved from recording stop");
                 utils::hide_recording_overlay(&ah);
-                change_tray_icon(&ah, TrayIconState::Idle);
+                set_idle_like_tray_icon(&ah);
             }
 
             // Clear toggle state now that transcription is complete

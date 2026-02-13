@@ -1,4 +1,5 @@
 use crate::managers::history::{HistoryEntry, HistoryManager};
+use crate::tray::set_idle_like_tray_icon;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 
@@ -43,14 +44,17 @@ pub async fn get_audio_file_path(
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_history_entry(
-    _app: AppHandle,
+    app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
     id: i64,
 ) -> Result<(), String> {
     history_manager
         .delete_entry(id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    set_idle_like_tray_icon(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -68,6 +72,7 @@ pub async fn update_history_limit(
         .cleanup_old_entries()
         .map_err(|e| e.to_string())?;
 
+    set_idle_like_tray_icon(&app);
     Ok(())
 }
 
@@ -97,6 +102,7 @@ pub async fn update_recording_retention_period(
         .cleanup_old_entries()
         .map_err(|e| e.to_string())?;
 
+    set_idle_like_tray_icon(&app);
     Ok(())
 }
 

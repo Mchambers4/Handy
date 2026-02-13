@@ -9,7 +9,7 @@ paths:
     get:
       summary: List available post-processing providers
       responses:
-        '200':
+        "200":
           description: Provider list
           content:
             application/json:
@@ -19,7 +19,7 @@ paths:
                   providers:
                     type: array
                     items:
-                      $ref: '#/components/schemas/PostProcessingProvider'
+                      $ref: "#/components/schemas/PostProcessingProvider"
   /post-processing/provider:
     put:
       summary: Set the active post-processing provider
@@ -28,20 +28,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SetProviderRequest'
+              $ref: "#/components/schemas/SetProviderRequest"
       responses:
-        '200':
+        "200":
           description: Provider updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PostProcessingProvider'
-        '400':
+                $ref: "#/components/schemas/PostProcessingProvider"
+        "400":
           description: Invalid provider
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
   /post-processing/run:
     post:
       summary: Run post-processing with the active provider
@@ -50,20 +50,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RunPostProcessingRequest'
+              $ref: "#/components/schemas/RunPostProcessingRequest"
       responses:
-        '200':
+        "200":
           description: Post-processing result
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RunPostProcessingResponse'
-        '400':
+                $ref: "#/components/schemas/RunPostProcessingResponse"
+        "400":
           description: Request rejected
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     PostProcessingProvider:

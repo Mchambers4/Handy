@@ -3,6 +3,11 @@ import { create } from "zustand";
 interface HistoryUiStore {
   activeRecordingId: number | null;
   isInterviewMode: boolean;
+  lastQuickHotkeyActivation: {
+    recordingId: number;
+    qaThreadId: string;
+    at: number;
+  } | null;
   lastActivatedAt: Record<number, number>;
   lastArmAt: number | null;
   armNonce: number;
@@ -21,11 +26,16 @@ interface HistoryUiStore {
     entries: Array<{ id: number; timestamp: number }>,
   ) => void;
   getLastActivatedAt: (id: number) => number | undefined;
+  markQuickHotkeyActivation: (
+    recordingId: number,
+    qaThreadId: string,
+  ) => boolean;
 }
 
 export const useHistoryUiStore = create<HistoryUiStore>((set, get) => ({
   activeRecordingId: null,
   isInterviewMode: false,
+  lastQuickHotkeyActivation: null,
   lastActivatedAt: {},
   lastArmAt: null,
   armNonce: 0,
@@ -118,4 +128,27 @@ export const useHistoryUiStore = create<HistoryUiStore>((set, get) => ({
   },
 
   getLastActivatedAt: (id) => get().lastActivatedAt[id],
+
+  markQuickHotkeyActivation: (recordingId, qaThreadId) => {
+    const now = Date.now();
+    const last = get().lastQuickHotkeyActivation;
+    if (
+      last &&
+      last.recordingId === recordingId &&
+      last.qaThreadId === qaThreadId &&
+      now - last.at < 1000
+    ) {
+      return false;
+    }
+
+    set({
+      lastQuickHotkeyActivation: {
+        recordingId,
+        qaThreadId,
+        at: now,
+      },
+    });
+
+    return true;
+  },
 }));

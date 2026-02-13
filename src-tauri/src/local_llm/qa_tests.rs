@@ -65,8 +65,41 @@ fn parse_questions_batch_allows_more_than_three_questions() {
 }
 
 #[test]
-fn parse_questions_batch_drops_invalid_fields() {
+fn parse_questions_batch_coerces_unknown_fields_to_reason() {
     let raw = r#"{"questions":[{"field":"invalid","question":"What happened?"}]}"#;
     let batch = parse_questions_batch(raw);
-    assert!(batch.questions.is_empty());
+    assert_eq!(batch.questions.len(), 1);
+    assert_eq!(batch.questions[0].field, "reason");
+}
+
+#[test]
+fn parse_questions_batch_allows_additional_root_keys() {
+    let raw = r#"{"questions":[{"field":"location","question":"Where did this happen?"}],"meta":{"turn":1}}"#;
+    let batch = parse_questions_batch(raw);
+    assert_eq!(batch.questions.len(), 1);
+    assert_eq!(batch.questions[0].field, "location");
+}
+
+#[test]
+fn parse_questions_batch_allows_array_payload() {
+    let raw = r#"[{"field":"datetime","question":"When did this occur?"}]"#;
+    let batch = parse_questions_batch(raw);
+    assert_eq!(batch.questions.len(), 1);
+    assert_eq!(batch.questions[0].field, "datetime");
+}
+
+#[test]
+fn parse_questions_batch_allows_additional_item_keys() {
+    let raw = r#"{"questions":[{"field":"people","question":"Who was involved?","priority":"high"}]}"#;
+    let batch = parse_questions_batch(raw);
+    assert_eq!(batch.questions.len(), 1);
+    assert_eq!(batch.questions[0].field, "people");
+}
+
+#[test]
+fn parse_questions_batch_coerces_constraint_field_to_reason() {
+    let raw = r#"{"questions":[{"field":"constraint","question":"What constraints apply?"}]}"#;
+    let batch = parse_questions_batch(raw);
+    assert_eq!(batch.questions.len(), 1);
+    assert_eq!(batch.questions[0].field, "reason");
 }

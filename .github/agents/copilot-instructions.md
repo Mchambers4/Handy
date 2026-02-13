@@ -3,8 +3,15 @@
 Auto-generated from all feature plans. Last updated: 2026-02-05
 
 ## Active Technologies
+
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
+- Rust (stable) backend, TypeScript/React frontend + Tauri, tauri-plugin-global-shortcut, handy-keys, Zustand, i18next (016-quick-hotkey-qa)
+- Existing settings store and history/QA persistence (SQLite via managers) (016-quick-hotkey-qa)
+- Rust (stable) backend, TypeScript/React frontend, YAML CI workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action` (017-reenable-auto-updates)
+- Tauri settings store + static HTTPS-hosted updater metadata/artifacts (017-reenable-auto-updates)
+- Rust (stable), TypeScript/React, YAML GitHub Actions workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action` (017-reenable-auto-updates)
+- Tauri settings store + fork-hosted HTTPS updater metadata/artifacts (017-reenable-auto-updates)
 
 - Rust (edition 2021), TypeScript 5.6, React 18, Tauri 2.9.x + tauri, tauri-plugin-store, serde, zustand, react, vite (009-ai-prompt-settings)
 - Tauri store (settings_store.json) for app settings; SQLite for history (unaffected) (009-ai-prompt-settings)
@@ -44,10 +51,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
-- 013-build-flag-disable: Added Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun
 
-- 012-post-processing-pipeline: Added Rust (Tauri backend), TypeScript/React (frontend) + Tauri, tauri-plugin-store, React, Vite, Specta bindings
-- 011-llm-model-dropdown: Added Rust (stable) backend, TypeScript/React frontend + Tauri, React, Vite, tokio, reqwest, transcribe_rs
+- 017-reenable-auto-updates: Added Rust (stable), TypeScript/React, YAML GitHub Actions workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action`
+- 017-reenable-auto-updates: Added Rust (stable) backend, TypeScript/React frontend, YAML CI workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action`
+- 016-quick-hotkey-qa: Added Rust (stable) backend, TypeScript/React frontend + Tauri, tauri-plugin-global-shortcut, handy-keys, Zustand, i18next
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

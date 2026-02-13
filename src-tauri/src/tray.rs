@@ -1,4 +1,5 @@
 use crate::managers::history::{HistoryEntry, HistoryManager};
+use crate::needs_attention_notifier;
 use crate::settings;
 use crate::tray_i18n::get_tray_translations;
 use log::{error, info, warn};
@@ -12,6 +13,7 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 #[derive(Clone, Debug, PartialEq)]
 pub enum TrayIconState {
     Idle,
+    NeedsAttention,
     Recording,
     Transcribing,
 }
@@ -47,17 +49,58 @@ pub fn get_icon_path(theme: AppTheme, state: TrayIconState) -> &'static str {
     match (theme, state) {
         // Dark theme uses light icons
         (AppTheme::Dark, TrayIconState::Idle) => "resources/tray_idle.png",
+        (AppTheme::Dark, TrayIconState::NeedsAttention) => "resources/tray_transcribing.png",
         (AppTheme::Dark, TrayIconState::Recording) => "resources/tray_recording.png",
         (AppTheme::Dark, TrayIconState::Transcribing) => "resources/tray_transcribing.png",
         // Light theme uses dark icons
         (AppTheme::Light, TrayIconState::Idle) => "resources/tray_idle_dark.png",
+        (AppTheme::Light, TrayIconState::NeedsAttention) => "resources/tray_transcribing_dark.png",
         (AppTheme::Light, TrayIconState::Recording) => "resources/tray_recording_dark.png",
         (AppTheme::Light, TrayIconState::Transcribing) => "resources/tray_transcribing_dark.png",
         // Colored theme uses pink icons (for Linux)
         (AppTheme::Colored, TrayIconState::Idle) => "resources/handy.png",
+        (AppTheme::Colored, TrayIconState::NeedsAttention) => "resources/transcribing.png",
         (AppTheme::Colored, TrayIconState::Recording) => "resources/recording.png",
         (AppTheme::Colored, TrayIconState::Transcribing) => "resources/transcribing.png",
     }
+}
+
+fn has_needs_attention_items(app: &AppHandle) -> bool {
+    let Some(history_manager) = app.try_state::<Arc<HistoryManager>>() else {
+        return false;
+    };
+
+    match history_manager.has_needs_attention_entries() {
+        Ok(has_entries) => has_entries,
+        Err(err) => {
+            warn!(
+                "Failed to evaluate needs-attention tray state, falling back to idle: {}",
+                err
+            );
+            false
+        }
+    }
+}
+
+pub fn resolve_idle_like_tray_state(app: &AppHandle) -> TrayIconState {
+    if has_needs_attention_items(app) {
+        TrayIconState::NeedsAttention
+    } else {
+        TrayIconState::Idle
+    }
+}
+
+pub fn set_idle_like_tray_icon(app: &AppHandle) {
+    let state = resolve_idle_like_tray_state(app);
+    if state == TrayIconState::NeedsAttention {
+        needs_attention_notifier::maybe_notify_needs_attention(app, true);
+    }
+    change_tray_icon(app, state);
+}
+
+pub fn tick_needs_attention_notifier(app: &AppHandle) {
+    let has_needs_attention = has_needs_attention_items(app);
+    needs_attention_notifier::maybe_notify_needs_attention(app, has_needs_attention);
 }
 
 pub fn change_tray_icon(app: &AppHandle, icon: TrayIconState) {
@@ -130,7 +173,7 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
             )
             .expect("failed to create menu")
         }
-        TrayIconState::Idle => Menu::with_items(
+        TrayIconState::Idle | TrayIconState::NeedsAttention => Menu::with_items(
             app,
             &[
                 &copy_last_transcript_i,

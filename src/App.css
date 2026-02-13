@@ -129,6 +129,91 @@
   word-break: break-word;
 }
 
+.recordings-pipeline-wrap {
+  position: relative;
+  padding-top: 0.3rem;
+}
+
+.recordings-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  align-items: center;
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+}
+
+.recordings-pipeline-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
+.recordings-pipeline-led {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.9rem;
+  height: 0.9rem;
+  line-height: 1;
+  transition: color 180ms ease;
+}
+
+.recordings-pipeline-led-idle {
+  color: rgb(128 128 128 / 0.7);
+}
+
+.recordings-pipeline-led-done {
+  color: rgb(15 15 15 / 0.88);
+}
+
+.recordings-pipeline-led-active {
+  color: rgb(47 107 255 / 0.95);
+}
+
+.recordings-pipeline-header-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(47 107 255 / 0.15),
+    rgb(47 107 255 / 0.9),
+    rgb(47 107 255 / 0.15),
+    transparent
+  );
+  animation: recordings-header-sweep 5.4s linear infinite;
+}
+
+.recordings-pipeline-label {
+  color: rgb(15 15 15 / 0.68);
+  text-transform: uppercase;
+}
+
+@keyframes recordings-header-sweep {
+  0% {
+    transform: translateX(-55%);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateX(55%);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(-55%);
+    opacity: 0.2;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .recordings-hero {
     background: linear-gradient(
@@ -136,5 +221,13 @@
       rgba(75, 140, 255, 0.2),
       rgba(44, 43, 41, 0.9)
     );
+  }
+
+  .recordings-pipeline-led-done {
+    color: rgb(251 251 251 / 0.9);
+  }
+
+  .recordings-pipeline-label {
+    color: rgb(251 251 251 / 0.7);
   }
 }

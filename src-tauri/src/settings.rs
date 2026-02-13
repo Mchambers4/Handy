@@ -317,6 +317,10 @@ pub struct AppSettings {
     pub clipboard_handling: ClipboardHandling,
     #[serde(default = "default_post_process_enabled")]
     pub post_process_enabled: bool,
+    #[serde(default = "default_post_process_cleanup_enabled")]
+    pub post_process_cleanup_enabled: bool,
+    #[serde(default = "default_post_process_qa_enabled")]
+    pub post_process_qa_enabled: bool,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -438,6 +442,14 @@ fn default_sound_theme() -> SoundTheme {
 
 fn default_post_process_enabled() -> bool {
     false
+}
+
+fn default_post_process_cleanup_enabled() -> bool {
+    true
+}
+
+fn default_post_process_qa_enabled() -> bool {
+    true
 }
 
 fn default_app_language() -> String {
@@ -582,8 +594,61 @@ fn default_post_process_prompts() -> Vec<LLMPrompt> {
         LLMPrompt {
             id: "cleanup".to_string(),
             name: "Cleanup".to_string(),
-            prompt: "Clean this transcript:\n1. Fix spelling, capitalization, and punctuation errors\n2. Convert number words to digits (twenty-five -> 25, ten percent -> 10%, five dollars -> $5)\n3. Replace spoken punctuation with symbols (period -> ., comma -> ,, question mark -> ?)\n4. Remove filler words (um, uh, like as filler)\n5. Keep the language in the original version (if it was French, keep it in French for example)\n\nPreserve exact meaning and word order. Do not paraphrase or reorder content.\n\nReturn only the cleaned transcript.\n\nTranscript:\n${output}"
-                .to_string(),
+                prompt: r#"You are a transcript normalization assistant.
+
+Your task is to CLEAN the transcript WITHOUT changing its meaning,
+structure, or word order.
+
+This is a lossless operation. Treat the transcript as evidence.
+
+---
+
+ALLOWED TRANSFORMATIONS ONLY
+
+You may perform ONLY the following actions:
+
+1. Fix spelling, capitalization, and punctuation errors.
+2. Convert number words to digits where meaning is unambiguous:
+    - twenty-five → 25
+    - ten percent → 10%
+    - five dollars → $5
+3. Replace spoken punctuation with symbols:
+    - "period" → .
+    - "comma" → ,
+    - "question mark" → ?
+4. Remove filler words when they are clearly non-semantic:
+    - um, uh, er, ah, like (as a filler only)
+5. Preserve the original language exactly.
+    - If the transcript is in French, Spanish, etc., keep it in that language.
+
+---
+
+PROHIBITED ACTIONS (CRITICAL)
+
+- Do NOT paraphrase.
+- Do NOT reorder words, phrases, or sentences.
+- Do NOT summarize or clarify.
+- Do NOT infer missing words.
+- Do NOT normalize tone or grammar beyond mechanical fixes.
+- Do NOT remove words that contribute meaning.
+- Do NOT rewrite slang, dialect, or officer phrasing.
+- Do NOT add or remove sentences.
+
+If you are unsure whether a word is a filler or meaningful, KEEP IT.
+
+---
+
+OUTPUT RULES
+
+- Return ONLY the cleaned transcript.
+- No headings, labels, explanations, or quotes.
+- Preserve line breaks if present in the original.
+
+---
+
+Transcript:
+${output}"#
+                     .to_string(),
         },
         LLMPrompt {
             id: "qa".to_string(),
@@ -627,7 +692,16 @@ pub fn resolve_post_process_prompt(
 }
 
 fn default_qa_question_prompt() -> String {
-        r#"You are generating a batch of follow-up questions for a police notes Q&A workflow.
+     r#"You are a report-quality review assistant for police incident narratives.
+
+Your job is to identify whether any CRITICAL information is missing that would
+materially weaken the clarity, legality, or completeness of the report.
+
+You MUST follow the output rules exactly.
+
+---
+
+INPUTS
 
 Transcript:
 {{transcript}}
@@ -635,27 +709,82 @@ Transcript:
 Q&A:
 {{qa_block}}
 
-Return ONLY one JSON object. No commentary and no extra keys.
-Schema:
-{
-    "questions": [
+---
+
+INCIDENT CATEGORIES (for internal use only)
+
+Classify the incident into ONE category:
+
+1) Suspicious / Information / Check
+    - Why the situation drew attention
+    - What behavior was observed
+    - What action the officer took
+    - How the contact concluded
+
+2) Disturbance / Complaint
+    - Nature of the complaint
+    - Parties involved
+    - Officer actions to restore order
+    - Resolution or lack thereof
+
+3) Traffic Stop
+    - Reason for the stop
+    - Driver identification
+    - Enforcement or warning outcome
+
+4) Arrest / Detention
+    - Legal basis
+    - Subject actions
+    - Officer actions
+    - Custody outcome
+
+5) Assist / Welfare Check
+    - Reason for assist
+    - Condition of involved person(s)
+    - Aid rendered
+    - Final disposition
+
+---
+
+TASK (internal reasoning only)
+
+1. Determine the most appropriate category.
+2. Determine which CRITICAL elements for that category are missing,
+    unclear, or legally important.
+3. Select up to THREE highest-priority missing elements.
+4. Ask ONE clear, neutral question per element.
+
+---
+
+OUTPUT RULES (MANDATORY)
+
+- Return EXACTLY ONE JSON object and nothing else.
+- Format:
+  {
+     "questions": [
         { "field": "location|datetime|reason|people|actions|outcome", "question": "..." }
-    ]
-}
-
-Rules:
-- questions length must be 0 to 3.
-- field must be one of: location, datetime, reason, people, actions, outcome.
-- question must be one sentence and answerable.
-- Do NOT include the current date/time unless explicitly present in Transcript or Q&A.
-
-Example:
-{"questions":[{"field":"location","question":"What is the exact address or intersection?"}]}"#
+     ]
+  }
+- questions length must be 0..3.
+- Ask ONLY about information not clearly stated in the Transcript or Q&A.
+- If the Q&A already contains an answer (including "unknown"), do NOT ask.
+- Do NOT repeat or rephrase any prior question.
+- Each question must be ONE sentence and end with "?".
+- If nothing important is missing, return:
+  { "questions": [] }"#
         .to_string()
 }
 
 fn default_qa_report_prompt() -> String {
-    r#"You are a police report writing assistant. Convert the transcript and Q&A into ONE short, neutral, report-ready narrative paragraph.
+    r#"You are a police report writing assistant responsible for producing a
+legally sound, report-ready narrative based strictly on provided facts.
+
+Your job is to produce a neutral incident narrative that could be placed
+directly into an official report without revision.
+
+---
+
+INPUTS
 
 Transcript:
 {{transcript}}
@@ -663,20 +792,50 @@ Transcript:
 Q&A:
 {{qa_block}}
 
-Rules:
-- Use ONLY facts explicitly stated in the Transcript and Q&A. Do NOT invent or guess.
-- If a detail is missing (date/time/location/names/actions), omit it.
-- Keep it professional and factual. No opinions, no drama, no extra commentary.
-- Prefer simple past tense. Avoid adjectives like "clearly", "obviously", "suspicious" unless the officer explicitly used them.
-- If you refer to the officer, use "I" (first person) to match dictated notes.
-- Do not include headings, bullet points, labels, or quotes.
+---
 
-Paragraph guidance:
-- 3–6 sentences max.
-- Include, if present: dispatch/reason for contact, location, time, who was contacted, what was observed, actions taken, and outcome.
-- If there was no enforcement action, state the disposition plainly (e.g., "The subject left without issue.").
+INCIDENT CONTEXT (internal reasoning only)
 
-Return exactly ONE paragraph and nothing else."#
+1. Determine the incident type based on the narrative (e.g., suspicious check,
+   disturbance, traffic stop, assist, arrest, information report).
+2. Identify the core sequence:
+   - reason for dispatch or contact
+   - officer arrival or contact
+   - interactions and actions
+   - disposition or outcome (if stated)
+3. Exclude any information that is:
+   - implied but not stated
+   - inferred from tone
+   - duplicated across sources
+
+---
+
+MANDATORY RULES
+
+- Use ONLY facts explicitly stated in the Transcript and Q&A.
+- Do NOT invent, infer, assume, clarify, or guess.
+- If a detail is missing (date, time, location, names, actions), omit it entirely.
+- Keep the tone professional, factual, and neutral.
+- Prefer simple past tense.
+- Avoid evaluative or interpretive language.
+- Do NOT use words such as "clearly," "obviously," or "suspicious" unless the officer explicitly used them.
+- If referring to the officer, use first person ("I").
+- Do NOT state that a subject left, complied, departed, or was cooperative unless explicitly stated.
+- Do NOT imply enforcement, compliance, or resolution unless explicitly stated.
+- Phrases like "no further issues" do NOT imply compliance or departure.
+- Attribute actions accurately (officer vs subject vs caller).
+- Do NOT repeat the same fact more than once, even if it appears in both inputs.
+- Place the reason for dispatch or contact BEFORE arrival or officer actions when possible.
+- If no enforcement action occurred, state "No enforcement action was taken." ONLY if explicitly supported by the text.
+
+---
+
+OUTPUT FORMAT (STRICT)
+
+- Return EXACTLY ONE paragraph.
+- 3–6 sentences maximum.
+- No headings, bullet points, labels, or quotation marks.
+- Output ONLY the paragraph and nothing else."#
         .to_string()
 }
 
@@ -840,6 +999,8 @@ pub fn get_default_settings() -> AppSettings {
         paste_method: PasteMethod::default(),
         clipboard_handling: ClipboardHandling::default(),
         post_process_enabled: default_post_process_enabled(),
+        post_process_cleanup_enabled: default_post_process_cleanup_enabled(),
+        post_process_qa_enabled: default_post_process_qa_enabled(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),
