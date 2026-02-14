@@ -169,6 +169,7 @@ async fn run_cleanup_step(
     let processed_prompt = render_prompt_template(
         &prompt,
         transcript,
+        transcript,
         "",
         &settings.username,
         &settings.rank,
@@ -220,6 +221,7 @@ pub(crate) async fn run_question_step(
     let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(
         &prompt_template,
+        transcript,
         transcript,
         &qa_block,
         &settings.username,
@@ -293,6 +295,7 @@ pub(crate) async fn run_report_step(
     settings: &AppSettings,
     thread_id: &str,
     transcript: &str,
+    cleaned_transcript: &str,
     qa_entries: &[crate::managers::qa::QaEntry],
 ) -> Result<String, String> {
     let prompt_template = resolve_post_process_prompt(settings, "report", "Report")?;
@@ -300,6 +303,7 @@ pub(crate) async fn run_report_step(
     let prompt = render_prompt_template(
         &prompt_template,
         transcript,
+        cleaned_transcript,
         &qa_block,
         &settings.username,
         &settings.rank,
@@ -322,6 +326,7 @@ pub(crate) async fn run_report_step(
             thread_id,
             &prompt_template,
             transcript,
+            cleaned_transcript,
             qa_entries,
             &settings.username,
             &settings.rank,
@@ -721,83 +726,8 @@ impl ShortcutAction for TranscribeAction {
                                     }
 
                                     let settings = get_settings(&ah_for_qa);
-                                    let cleaned_transcript = transcript_text;
 
-                                    let cleanup_enabled = settings.post_process_cleanup_enabled;
-                                    let cleaned_answer = if cleanup_enabled {
-                                        let cleanup_result = run_cleanup_step(
-                                            &ah_for_qa,
-                                            &settings,
-                                            &thread_id,
-                                            &raw_answer,
-                                        )
-                                        .await;
-
-                                        match cleanup_result {
-                                            Ok(cleaned) => cleaned,
-                                            Err(err) => {
-                                                let _ = qa_clone.update_thread_question(
-                                                    &thread_id,
-                                                    thread_status.clone(),
-                                                    pending_question.order_index,
-                                                    current_question,
-                                                    Some(err),
-                                                );
-                                                return;
-                                            }
-                                        }
-                                    } else {
-                                        raw_answer.clone()
-                                    };
-
-                                    if cleaned_answer.trim() != raw_answer.trim() {
-                                        if let Err(e) = qa_clone.update_qa_entry_answer(
-                                            &thread_id,
-                                            pending_question.order_index,
-                                            &cleaned_answer,
-                                        ) {
-                                            error!("Failed to update QA answer: {}", e);
-                                        }
-
-                                        let raw_block = QAManager::format_qa_append_block(
-                                            &question,
-                                            &raw_answer,
-                                        );
-                                        let cleaned_block = QAManager::format_qa_append_block(
-                                            &question,
-                                            &cleaned_answer,
-                                        );
-                                        if let Err(e) = qa_clone.replace_transcript_block(
-                                            thread_record.transcript_id,
-                                            &raw_block,
-                                            &cleaned_block,
-                                        ) {
-                                            error!("Failed to update transcript QA block: {}", e);
-                                        }
-                                    } else if let Err(e) = qa_clone.mark_qa_entry_cleaned(
-                                        &thread_id,
-                                        pending_question.order_index,
-                                    ) {
-                                        error!("Failed to mark QA entry cleaned: {}", e);
-                                    }
-
-                                    let all_cleaned = match qa_clone
-                                        .all_answers_cleaned(&thread_id)
-                                    {
-                                        Ok(done) => done,
-                                        Err(err) => {
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                thread_status.clone(),
-                                                pending_question.order_index,
-                                                current_question,
-                                                Some(err.to_string()),
-                                            );
-                                            return;
-                                        }
-                                    };
-
-                                    if ready_for_final && all_cleaned {
+                                    if ready_for_final {
                                         let qa_entries = match qa_clone
                                             .list_entries_for_thread(&thread_id)
                                         {
@@ -814,11 +744,37 @@ impl ShortcutAction for TranscribeAction {
                                             }
                                         };
 
+                                        let report_transcript = if settings.post_process_cleanup_enabled {
+                                            match run_cleanup_step(
+                                                &ah_for_qa,
+                                                &settings,
+                                                &thread_id,
+                                                &transcript_text,
+                                            )
+                                            .await
+                                            {
+                                                Ok(cleaned) => cleaned,
+                                                Err(err) => {
+                                                    let _ = qa_clone.update_thread_question(
+                                                        &thread_id,
+                                                        QaThreadStatus::Error,
+                                                        pending_question.order_index,
+                                                        None,
+                                                        Some(err),
+                                                    );
+                                                    return;
+                                                }
+                                            }
+                                        } else {
+                                            transcript_text.clone()
+                                        };
+
                                         let final_result = run_report_step(
                                             &ah_for_qa,
                                             &settings,
                                             &thread_id,
-                                            &cleaned_transcript,
+                                            &transcript_text,
+                                            &report_transcript,
                                             &qa_entries,
                                         )
                                         .await;
@@ -1022,11 +978,39 @@ impl ShortcutAction for TranscribeAction {
                                         None,
                                     );
 
+                                    let report_transcript = if settings.post_process_cleanup_enabled {
+                                        match run_cleanup_step(
+                                            &ah_for_qa,
+                                            &settings,
+                                            &thread_id,
+                                            &cleaned_transcript,
+                                        )
+                                        .await
+                                        {
+                                            Ok(cleaned) => cleaned,
+                                            Err(err) => {
+                                                if let Err(e) = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    0,
+                                                    None,
+                                                    Some(err),
+                                                ) {
+                                                    error!("Failed to set QA thread error: {}", e);
+                                                }
+                                                return;
+                                            }
+                                        }
+                                    } else {
+                                        cleaned_transcript.clone()
+                                    };
+
                                     let final_result = run_report_step(
                                         &ah_for_qa,
                                         &settings,
                                         &thread_id,
                                         &cleaned_transcript,
+                                        &report_transcript,
                                         &[],
                                     )
                                     .await;
@@ -1072,11 +1056,39 @@ impl ShortcutAction for TranscribeAction {
                                             None,
                                         );
 
+                                        let report_transcript = if settings.post_process_cleanup_enabled {
+                                            match run_cleanup_step(
+                                                &ah_for_qa,
+                                                &settings,
+                                                &thread_id,
+                                                &cleaned_transcript,
+                                            )
+                                            .await
+                                            {
+                                                Ok(cleaned) => cleaned,
+                                                Err(err) => {
+                                                    if let Err(e) = qa_clone.update_thread_question(
+                                                        &thread_id,
+                                                        QaThreadStatus::Error,
+                                                        0,
+                                                        None,
+                                                        Some(err),
+                                                    ) {
+                                                        error!("Failed to set QA thread error: {}", e);
+                                                    }
+                                                    return;
+                                                }
+                                            }
+                                        } else {
+                                            cleaned_transcript.clone()
+                                        };
+
                                         let final_result = run_report_step(
                                             &ah_for_qa,
                                             &settings,
                                             &thread_id,
                                             &cleaned_transcript,
+                                            &report_transcript,
                                             &[],
                                         )
                                         .await;

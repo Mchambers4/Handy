@@ -43,7 +43,14 @@ pub fn run_question_prompt(
 )-> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        transcript,
+        &qa_block,
+        username,
+        rank,
+    );
 
     let mut question_settings = settings.clone();
     question_settings.temperature = 0.0;
@@ -97,7 +104,14 @@ pub async fn run_question_prompt_server(
 ) -> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        transcript,
+        &qa_block,
+        username,
+        rank,
+    );
 
     let mut question_settings = settings.clone();
     question_settings.temperature = 0.0;
@@ -148,7 +162,14 @@ pub fn run_final_prompt(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        transcript,
+        &qa_block,
+        username,
+        rank,
+    );
 
     let result = runner.run_hello(Some(prompt.clone()), &final_settings);
 
@@ -219,6 +240,7 @@ pub async fn run_final_prompt_server(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    cleaned_transcript: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -229,7 +251,14 @@ pub async fn run_final_prompt_server(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        cleaned_transcript,
+        &qa_block,
+        username,
+        rank,
+    );
 
     let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &final_settings)
@@ -299,7 +328,14 @@ pub async fn run_cleanup_prompt_server(
         cleanup_settings.max_tokens = 256;
     }
 
-    let prompt = render_prompt_template(prompt_template, transcript, "", username, rank);
+    let prompt = render_prompt_template(
+        prompt_template,
+        transcript,
+        transcript,
+        "",
+        username,
+        rank,
+    );
     let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(
         app,
@@ -349,6 +385,7 @@ pub fn render_qa_block(entries: &[QaEntry]) -> String {
 pub fn render_prompt_template(
     template: &str,
     transcript: &str,
+    cleaned_transcript: &str,
     qa_block: &str,
     username: &str,
     rank: &str,
@@ -357,6 +394,7 @@ pub fn render_prompt_template(
         .replace("{{transcript}}", transcript)
         .replace("{{output}}", transcript)
         .replace("${output}", transcript)
+        .replace("{{cleaned_transcript}}", cleaned_transcript)
         .replace("{{qa_block}}", qa_block)
         .replace("{{turn_index}}", "")
         .replace("{{username}}", username)

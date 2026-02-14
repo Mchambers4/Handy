@@ -1,4 +1,4 @@
-use super::qa::{parse_questions_batch, run_question_prompt};
+use super::qa::{parse_questions_batch, render_prompt_template, run_question_prompt};
 use super::{LocalLlmHelloSettings, LocalLlmRunner};
 use crate::managers::qa::QaEntry;
 use crate::settings::get_default_settings;
@@ -104,4 +104,21 @@ fn parse_questions_batch_coerces_constraint_field_to_reason() {
     let batch = parse_questions_batch(raw);
     assert_eq!(batch.questions.len(), 1);
     assert_eq!(batch.questions[0].field, "reason");
+}
+
+#[test]
+fn render_prompt_template_supports_cleaned_transcript_tag() {
+    let template = "Transcript: {{transcript}}\nCleaned: {{cleaned_transcript}}\nQ&A: {{qa_block}}";
+    let rendered = render_prompt_template(
+        template,
+        "raw transcript",
+        "cleaned transcript",
+        "(none)",
+        "",
+        "",
+    );
+
+    assert!(rendered.contains("Transcript: raw transcript"));
+    assert!(rendered.contains("Cleaned: cleaned transcript"));
+    assert!(rendered.contains("Q&A: (none)"));
 }
