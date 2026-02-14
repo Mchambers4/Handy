@@ -139,6 +139,8 @@ const settingUpdaters: {
     commands.changeLocalLlmHelloTemperatureSetting(value as number),
   local_llm_hello_top_p: (value) =>
     commands.changeLocalLlmHelloTopPSetting(value as number),
+  tts_enabled: (value) =>
+    commands.updateTtsSettings(value as boolean, null),
 };
 
 export const useSettingsStore = create<SettingsStore>()(

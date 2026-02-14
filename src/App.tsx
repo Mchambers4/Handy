@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
+import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { platform } from "@tauri-apps/plugin-os";
 import {
@@ -103,6 +104,21 @@ function App() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [settings?.debug_mode, updateSetting]);
+
+  useEffect(() => {
+    const unlistenPromise = listen<{ message?: string }>(
+      "tts-error",
+      (event) => {
+        const message = event.payload?.message ?? "Unknown TTS error";
+        toast.error(`TTS: ${message}`);
+        console.error("TTS error:", message);
+      },
+    );
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
 
   const checkOnboardingStatus = async () => {
     try {

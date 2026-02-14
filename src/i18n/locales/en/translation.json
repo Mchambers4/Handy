@@ -187,6 +187,10 @@
         "label": "Audio Feedback",
         "description": "Play sound when recording starts and stops"
       },
+      "ttsQuestions": {
+        "label": "TTS Questions",
+        "description": "Read Q&A questions aloud during hotkey-started sessions"
+      },
       "outputDevice": {
         "title": "Output Device",
         "description": "Select your preferred audio output device for feedback sounds",

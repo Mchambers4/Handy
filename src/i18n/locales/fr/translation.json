@@ -170,6 +170,10 @@
         "label": "Signal sonore",
         "description": "Jouer un son au début et à la fin de l'enregistrement"
       },
+      "ttsQuestions": {
+        "label": "Questions TTS",
+        "description": "Lire à voix haute les questions Q&R pendant les sessions lancées par raccourci"
+      },
       "outputDevice": {
         "title": "Périphérique de sortie",
         "description": "Sélectionnez votre périphérique de sortie audio pour le signal sonore",

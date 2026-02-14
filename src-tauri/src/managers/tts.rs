@@ -52,6 +52,48 @@ pub struct TtsManager {
 }
 
 impl TtsManager {
+    fn piper_command_candidates() -> Vec<String> {
+        let mut candidates: Vec<String> = Vec::new();
+
+        if let Ok(path) = std::env::var("HANDY_PIPER_PATH") {
+            let trimmed = path.trim();
+            if !trimmed.is_empty() {
+                candidates.push(trimmed.to_string());
+            }
+        }
+
+        if let Ok(path) = std::env::var("PIPER_PATH") {
+            let trimmed = path.trim();
+            if !trimmed.is_empty() {
+                candidates.push(trimmed.to_string());
+            }
+        }
+
+        if let Ok(current_exe) = std::env::current_exe() {
+            if let Some(parent) = current_exe.parent() {
+                candidates.push(parent.join("piper.exe").to_string_lossy().to_string());
+                candidates.push(parent.join("piper").to_string_lossy().to_string());
+            }
+        }
+
+        candidates.push("piper".to_string());
+        candidates.push("piper.exe".to_string());
+
+        let mut unique: Vec<String> = Vec::new();
+        for candidate in candidates {
+            if !unique.iter().any(|existing| existing == &candidate) {
+                unique.push(candidate);
+            }
+        }
+        unique
+    }
+
+    fn emit_tts_error(&self, message: &str) {
+        let _ = self
+            .app_handle
+            .emit("tts-error", serde_json::json!({ "message": message }));
+    }
+
     pub fn new(app_handle: &AppHandle) -> Result<Self> {
         let models_dir = app_handle
             .path()
@@ -274,19 +316,27 @@ impl TtsManager {
         let settings = get_settings(&self.app_handle);
 
         if !settings.tts_enabled {
+            debug!("TTS speak skipped: tts_enabled is false");
             return Ok(());
         }
 
-        let model_id = settings
-            .selected_tts_model
-            .ok_or_else(|| anyhow::anyhow!("No TTS model selected"))?;
+        let model_id = match settings.selected_tts_model {
+            Some(model_id) => model_id,
+            None => {
+                let message = "preflight: no TTS model selected";
+                self.emit_tts_error(message);
+                return Err(anyhow::anyhow!(message));
+            }
+        };
 
         let model_path = self.model_file_path(&model_id);
         if !model_path.exists() {
-            return Err(anyhow::anyhow!(
-                "Selected TTS model file not found: {}",
+            let message = format!(
+                "preflight: selected TTS model file not found at {}",
                 model_path.display()
-            ));
+            );
+            self.emit_tts_error(&message);
+            return Err(anyhow::anyhow!(message));
         }
 
         let temp_wav_path = std::env::temp_dir().join(format!(
@@ -300,22 +350,46 @@ impl TtsManager {
         );
 
         if let Err(err) = self.run_piper_to_wav(text, &model_path, &temp_wav_path) {
-            let _ = self.app_handle.emit(
-                "tts-error",
-                serde_json::json!({"message": err.to_string()}),
-            );
+            self.emit_tts_error(&err.to_string());
             let _ = fs::remove_file(&temp_wav_path);
             return Err(err);
         }
 
+        match fs::metadata(&temp_wav_path) {
+            Ok(metadata) if metadata.len() > 0 => {
+                debug!(
+                    "TTS synthesis succeeded: wav_path={} size_bytes={}",
+                    temp_wav_path.display(),
+                    metadata.len()
+                );
+            }
+            Ok(_) => {
+                let message = format!(
+                    "synthesis: generated WAV is empty at {}",
+                    temp_wav_path.display()
+                );
+                self.emit_tts_error(&message);
+                let _ = fs::remove_file(&temp_wav_path);
+                return Err(anyhow::anyhow!(message));
+            }
+            Err(err) => {
+                let message = format!(
+                    "synthesis: failed to inspect generated WAV at {} ({})",
+                    temp_wav_path.display(),
+                    err
+                );
+                self.emit_tts_error(&message);
+                let _ = fs::remove_file(&temp_wav_path);
+                return Err(anyhow::anyhow!(message));
+            }
+        }
+
         if let Err(err) = self.play_audio_file(&temp_wav_path, settings.selected_output_device.clone(), 1.0)
         {
-            let _ = self.app_handle.emit(
-                "tts-error",
-                serde_json::json!({"message": err.to_string()}),
-            );
+            let message = format!("playback: {}", err);
+            self.emit_tts_error(&message);
             let _ = fs::remove_file(&temp_wav_path);
-            return Err(anyhow::anyhow!(err.to_string()));
+            return Err(anyhow::anyhow!(message));
         }
 
         let _ = fs::remove_file(&temp_wav_path);
@@ -334,43 +408,69 @@ impl TtsManager {
         model_path: &PathBuf,
         wav_path: &PathBuf,
     ) -> Result<()> {
-        let mut command = Command::new("piper");
-        command
-            .arg("--model")
-            .arg(model_path)
-            .arg("--output_file")
-            .arg(wav_path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+        let candidates = Self::piper_command_candidates();
+        let mut spawn_errors: Vec<String> = Vec::new();
 
-        #[cfg(target_os = "windows")]
-        {
-            command.creation_flags(0x08000000);
+        for candidate in &candidates {
+            let mut command = Command::new(candidate);
+            command
+                .arg("--model")
+                .arg(model_path)
+                .arg("--output_file")
+                .arg(wav_path)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
+
+            #[cfg(target_os = "windows")]
+            {
+                command.creation_flags(0x08000000);
+            }
+
+            let mut child = match command.spawn() {
+                Ok(child) => child,
+                Err(err) => {
+                    spawn_errors.push(format!("{} ({})", candidate, err));
+                    continue;
+                }
+            };
+
+            if let Some(stdin) = child.stdin.as_mut() {
+                stdin.write_all(text.as_bytes())?;
+            }
+
+            let output = child.wait_with_output()?;
+
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                let stderr_message = if stderr.is_empty() {
+                    "no stderr output".to_string()
+                } else {
+                    stderr
+                };
+                return Err(anyhow::anyhow!(
+                    "synthesis: Piper command '{}' failed with status {:?} ({})",
+                    candidate,
+                    output.status.code(),
+                    stderr_message
+                ));
+            }
+
+            if !wav_path.exists() {
+                return Err(anyhow::anyhow!(
+                    "synthesis: Piper command '{}' succeeded but no WAV file was produced at {}",
+                    candidate,
+                    wav_path.display()
+                ));
+            }
+
+            return Ok(());
         }
 
-        let mut child = command.spawn()?;
-
-        if let Some(stdin) = child.stdin.as_mut() {
-            stdin.write_all(text.as_bytes())?;
-        }
-
-        let status = child.wait()?;
-        if !status.success() {
-            return Err(anyhow::anyhow!(
-                "Piper process failed with status: {:?}",
-                status.code()
-            ));
-        }
-
-        if !wav_path.exists() {
-            return Err(anyhow::anyhow!(
-                "Piper did not produce output WAV file: {}",
-                wav_path.display()
-            ));
-        }
-
-        Ok(())
+        Err(anyhow::anyhow!(
+            "synthesis: Piper executable not found. Tried [{}]. Set HANDY_PIPER_PATH (or PIPER_PATH) to your piper executable path.",
+            candidates.join(", ")
+        ))
     }
 
     fn play_audio_file(

@@ -170,6 +170,10 @@
         "label": "Phản hồi âm thanh",
         "description": "Phát âm thanh khi bắt đầu và kết thúc ghi âm"
       },
+      "ttsQuestions": {
+        "label": "Câu hỏi TTS",
+        "description": "Đọc to các câu hỏi Hỏi & Đáp trong phiên được bắt đầu bằng phím tắt"
+      },
       "outputDevice": {
         "title": "Thiết bị đầu ra",
         "description": "Chọn thiết bị đầu ra âm thanh ưa thích của bạn cho âm thanh phản hồi",

@@ -169,6 +169,10 @@
         "label": "Retroalimentación de Audio",
         "description": "Reproducir sonido cuando la grabación inicia y se detiene"
       },
+      "ttsQuestions": {
+        "label": "Preguntas por TTS",
+        "description": "Leer en voz alta las preguntas de Q&A durante sesiones iniciadas con atajo"
+      },
       "outputDevice": {
         "title": "Dispositivo de Salida",
         "description": "Selecciona tu dispositivo de salida de audio preferido para los sonidos de retroalimentación",

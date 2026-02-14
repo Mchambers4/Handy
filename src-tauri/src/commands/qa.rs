@@ -1,5 +1,5 @@
 use crate::actions::{
-    ensure_thread_audio_mode_initialized, maybe_speak_current_question_for_thread, run_question_step,
+    ensure_thread_audio_mode_initialized, run_question_step,
     run_report_step,
 };
 use crate::managers::audio::AudioRecordingManager;
@@ -104,7 +104,6 @@ pub async fn arm_qa_answer_thread(
 
     if let Some(active_thread) = qa_state.get_active() {
         ensure_thread_audio_mode_initialized(&app, &active_thread);
-        maybe_speak_current_question_for_thread(&app, &active_thread);
     }
 
     Ok(())
