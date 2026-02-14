@@ -29,9 +29,9 @@ pub fn default_provisioning_manifest() -> ProvisioningManifest {
             },
             ManifestCategoryEntry {
                 category: ModelCategory::Tts,
-                model_id: "piper-en-us-amy-low".to_string(),
-                version: "low".to_string(),
-                url: "https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/amy/low/en_US-amy-low.onnx".to_string(),
+                model_id: "piper-en-us-joe-medium".to_string(),
+                version: "medium".to_string(),
+                url: "https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/joe/medium/en_US-joe-medium.onnx".to_string(),
                 sha256: None,
                 bytes: None,
                 install_subdir: "tts_models".to_string(),

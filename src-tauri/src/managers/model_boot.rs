@@ -201,7 +201,7 @@ impl ModelBootManager {
             .iter()
             .find(|entry| entry.category == ModelCategory::Tts)
             .map(|entry| entry.model_id.clone())
-            .unwrap_or_else(|| "piper-en-us-amy-low".to_string());
+            .unwrap_or_else(|| "piper-en-us-joe-medium".to_string());
         (stt, llm, tts)
     }
 
