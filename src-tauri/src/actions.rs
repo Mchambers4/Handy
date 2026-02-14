@@ -134,7 +134,7 @@ pub(crate) fn maybe_speak_next_question_for_thread(
     });
 }
 
-async fn run_cleanup_step(
+pub(crate) async fn run_cleanup_step(
     app: &AppHandle,
     settings: &AppSettings,
     thread_id: &str,
@@ -214,6 +214,7 @@ pub(crate) async fn run_question_step(
     settings: &AppSettings,
     thread_id: &str,
     transcript: &str,
+    cleaned_transcript: &str,
     qa_entries: &[crate::managers::qa::QaEntry],
 ) -> Result<LlmQuestionsBatch, String> {
 
@@ -222,7 +223,7 @@ pub(crate) async fn run_question_step(
     let prompt = render_prompt_template(
         &prompt_template,
         transcript,
-        transcript,
+        cleaned_transcript,
         &qa_block,
         &settings.username,
         &settings.rank,
@@ -245,6 +246,7 @@ pub(crate) async fn run_question_step(
             thread_id,
             &prompt_template,
             transcript,
+            cleaned_transcript,
             qa_entries,
             &settings.username,
             &settings.rank,
@@ -829,29 +831,9 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     };
 
-                                    let settings = get_settings(&ah_for_qa);
-                                    let cleaned_text = if settings.post_process_cleanup_enabled {
-                                        match run_cleanup_step(
-                                            &ah_for_qa,
-                                            &settings,
-                                            &thread_id,
-                                            &final_text_for_qa,
-                                        )
-                                        .await
-                                        {
-                                            Ok(cleaned) => cleaned,
-                                            Err(err) => {
-                                                error!("Failed to clean continuation text: {}", err);
-                                                final_text_for_qa.clone()
-                                            }
-                                        }
-                                    } else {
-                                        final_text_for_qa.clone()
-                                    };
-
                                     let timestamped_text = HistoryManager::format_transcript_text(
                                         Utc::now().timestamp(),
-                                        &cleaned_text,
+                                        &final_text_for_qa,
                                     );
                                     if let Err(e) = qa_clone.append_to_transcript(
                                         thread_record.transcript_id,
@@ -946,25 +928,6 @@ impl ShortcutAction for TranscribeAction {
                                     final_text_for_qa.clone()
                                 };
 
-                                if cleaned_transcript.trim() != final_text_for_qa.trim() {
-                                    let timestamped_cleaned = match hm_clone
-                                        .get_entry_by_id(entry_id)
-                                        .await
-                                    {
-                                        Ok(Some(_entry)) => {
-                                            HistoryManager::format_initial_transcript_text(
-                                                &cleaned_transcript,
-                                            )
-                                        }
-                                        _ => cleaned_transcript.clone(),
-                                    };
-                                    if let Err(e) = qa_clone
-                                        .set_transcript_text(entry_id, &timestamped_cleaned)
-                                    {
-                                        error!("Failed to update cleaned transcript: {}", e);
-                                    }
-                                }
-
                                 if let Err(e) = qa_clone.clear_pending_questions(&thread_id) {
                                     error!("Failed to clear pending questions: {}", e);
                                 }
@@ -983,7 +946,7 @@ impl ShortcutAction for TranscribeAction {
                                             &ah_for_qa,
                                             &settings,
                                             &thread_id,
-                                            &cleaned_transcript,
+                                            &final_text_for_qa,
                                         )
                                         .await
                                         {
@@ -1002,14 +965,14 @@ impl ShortcutAction for TranscribeAction {
                                             }
                                         }
                                     } else {
-                                        cleaned_transcript.clone()
+                                        final_text_for_qa.clone()
                                     };
 
                                     let final_result = run_report_step(
                                         &ah_for_qa,
                                         &settings,
                                         &thread_id,
-                                        &cleaned_transcript,
+                                        &final_text_for_qa,
                                         &report_transcript,
                                         &[],
                                     )
@@ -1041,6 +1004,7 @@ impl ShortcutAction for TranscribeAction {
                                     &ah_for_qa,
                                     &settings,
                                     &thread_id,
+                                    &final_text_for_qa,
                                     &cleaned_transcript,
                                     &[],
                                 )
@@ -1061,7 +1025,7 @@ impl ShortcutAction for TranscribeAction {
                                                 &ah_for_qa,
                                                 &settings,
                                                 &thread_id,
-                                                &cleaned_transcript,
+                                                &final_text_for_qa,
                                             )
                                             .await
                                             {
@@ -1080,14 +1044,14 @@ impl ShortcutAction for TranscribeAction {
                                                 }
                                             }
                                         } else {
-                                            cleaned_transcript.clone()
+                                            final_text_for_qa.clone()
                                         };
 
                                         let final_result = run_report_step(
                                             &ah_for_qa,
                                             &settings,
                                             &thread_id,
-                                            &cleaned_transcript,
+                                            &final_text_for_qa,
                                             &report_transcript,
                                             &[],
                                         )

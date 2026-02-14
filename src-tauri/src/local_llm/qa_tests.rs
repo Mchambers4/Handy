@@ -31,6 +31,7 @@ fn question_prompt_errors_on_missing_model_path() {
         "thread-1",
         &question_prompt,
         transcript,
+        transcript,
         &qa_entries,
         "",
         "",

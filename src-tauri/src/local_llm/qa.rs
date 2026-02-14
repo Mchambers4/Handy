@@ -37,6 +37,7 @@ pub fn run_question_prompt(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    cleaned_transcript: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -46,7 +47,7 @@ pub fn run_question_prompt(
     let prompt = render_prompt_template(
         prompt_template,
         transcript,
-        transcript,
+        cleaned_transcript,
         &qa_block,
         username,
         rank,
@@ -98,6 +99,7 @@ pub async fn run_question_prompt_server(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    cleaned_transcript: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -107,7 +109,7 @@ pub async fn run_question_prompt_server(
     let prompt = render_prompt_template(
         prompt_template,
         transcript,
-        transcript,
+        cleaned_transcript,
         &qa_block,
         username,
         rank,

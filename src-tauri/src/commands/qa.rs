@@ -1,6 +1,6 @@
 use crate::actions::{
     ensure_thread_audio_mode_initialized, run_question_step,
-    run_report_step,
+    run_cleanup_step, run_report_step,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::qa::{
@@ -185,11 +185,20 @@ pub async fn rerun_qa_thread(
         return Err(e.to_string());
     }
 
+    let cleaned_transcript = if settings.post_process_cleanup_enabled {
+        run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
+            .await
+            .map_err(|err| err.to_string())?
+    } else {
+        transcript_text.clone()
+    };
+
     let question_result = run_question_step(
         &app,
         &settings,
         &thread_id,
         &transcript_text,
+        &cleaned_transcript,
         &qa_entries,
     )
     .await;
@@ -203,11 +212,21 @@ pub async fn rerun_qa_thread(
                 None,
                 None,
             );
+
+            let report_transcript = if settings.post_process_cleanup_enabled {
+                run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
+                    .await
+                    .map_err(|err| err.to_string())?
+            } else {
+                transcript_text.clone()
+            };
+
             let final_result = run_report_step(
                 &app,
                 &settings,
                 &thread_id,
                 &transcript_text,
+                &report_transcript,
                 &qa_entries,
             )
             .await;
@@ -285,6 +304,13 @@ pub async fn regenerate_qa_questions(
         .map_err(|e| e.to_string())?;
 
     let settings = get_settings(&app);
+    let cleaned_transcript = if settings.post_process_cleanup_enabled {
+        run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
+            .await
+            .map_err(|err| err.to_string())?
+    } else {
+        transcript_text.clone()
+    };
 
     qa_manager
         .clear_unanswered_questions(&thread_id)
@@ -295,6 +321,7 @@ pub async fn regenerate_qa_questions(
         &settings,
         &thread_id,
         &transcript_text,
+        &cleaned_transcript,
         &qa_entries,
     )
     .await;
@@ -397,11 +424,20 @@ pub async fn regenerate_qa_narrative(
         .map_err(|e| e.to_string())?;
 
     let settings = get_settings(&app);
+    let report_transcript = if settings.post_process_cleanup_enabled {
+        run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
+            .await
+            .map_err(|err| err.to_string())?
+    } else {
+        transcript_text.clone()
+    };
+
     let narrative = run_report_step(
         &app,
         &settings,
         &thread_id,
         &transcript_text,
+        &report_transcript,
         &qa_entries,
     )
     .await
