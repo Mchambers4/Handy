@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DebugSettings } from "./DebugSettings";
+import { REPLAY_ONBOARDING_EVENT } from "@/lib/constants/uiEvents";
 
 const mockGetTtsProviderSettings = vi.fn();
 const mockUpdateTtsProviderSettings = vi.fn();
@@ -146,5 +147,18 @@ describe("DebugSettings TTS provider selector", () => {
       expect(screen.getByTestId("external-tts-settings-form")).toBeInTheDocument();
       expect(screen.getByTestId("external-tts-voice-selector")).toBeInTheDocument();
     });
+  });
+
+  it("dispatches replay onboarding event from debug action", () => {
+    const dispatchSpy = vi.spyOn(window, "dispatchEvent");
+
+    render(<DebugSettings />);
+
+    fireEvent.click(screen.getByRole("button", { name: "settings.debug.replayOnboarding" }));
+
+    expect(dispatchSpy).toHaveBeenCalledWith(expect.any(Event));
+    const lastCall = dispatchSpy.mock.calls[dispatchSpy.mock.calls.length - 1];
+    const eventArg = lastCall?.[0];
+    expect(eventArg?.type).toBe(REPLAY_ONBOARDING_EVENT);
   });
 });

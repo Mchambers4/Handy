@@ -3,14 +3,28 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import BootGate from "@/components/onboarding/BootGate";
 
 const mockUseModelBootProvisioning = vi.fn();
+const mockUseSettings = vi.fn();
 
 vi.mock("@/hooks/useModelBootProvisioning", () => ({
   useModelBootProvisioning: () => mockUseModelBootProvisioning(),
 }));
 
+vi.mock("@/hooks/useSettings", () => ({
+  useSettings: () => mockUseSettings(),
+}));
+
 describe("BootGate selective repair", () => {
   beforeEach(() => {
     mockUseModelBootProvisioning.mockReset();
+    mockUseSettings.mockReset();
+    mockUseSettings.mockReturnValue({
+      settings: {
+        username: "Jane Doe",
+        rank: "Sergeant",
+        agency: "Metro PD",
+        jurisdiction: "Downtown",
+      },
+    });
   });
 
   it("renders selective repair state with ready and failed categories", () => {
@@ -55,8 +69,8 @@ describe("BootGate selective repair", () => {
 
     render(<BootGate onComplete={vi.fn()} />);
 
-    expect(screen.getByText("bootProvisioning.status.ready")).toBeInTheDocument();
-    expect(screen.getByText("bootProvisioning.status.failed")).toBeInTheDocument();
+    expect(screen.getByText("bootProvisioning.categories.tts 2/3")).toBeInTheDocument();
+    expect(screen.getByText("2/3")).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.retry")).toBeInTheDocument();
   });
 });

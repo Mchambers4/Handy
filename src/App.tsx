@@ -17,6 +17,7 @@ import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
+import { REPLAY_ONBOARDING_EVENT } from "@/lib/constants/uiEvents";
 
 type OnboardingStep = "accessibility" | "boot" | "done";
 
@@ -222,6 +223,35 @@ function App() {
     });
   };
 
+  const handleReplayOnboarding = () => {
+    hasCompletedPostOnboardingInit.current = false;
+    if (platform() === "macos") {
+      setOnboardingStep("accessibility");
+      return;
+    }
+
+    setOnboardingStep("boot");
+  };
+
+  const handleBootOnboardingComplete = () => {
+    setOnboardingStep("done");
+    setCurrentSection("history");
+  };
+
+  useEffect(() => {
+    const handleReplayOnboardingRequest = () => {
+      handleReplayOnboarding();
+    };
+
+    window.addEventListener(REPLAY_ONBOARDING_EVENT, handleReplayOnboardingRequest);
+    return () => {
+      window.removeEventListener(
+        REPLAY_ONBOARDING_EVENT,
+        handleReplayOnboardingRequest,
+      );
+    };
+  }, []);
+
   // Still checking onboarding status
   if (onboardingStep === null) {
     return null;
@@ -232,7 +262,7 @@ function App() {
   }
 
   if (onboardingStep === "boot") {
-    return <BootGate onComplete={() => setOnboardingStep("done")} />;
+    return <BootGate onComplete={handleBootOnboardingComplete} />;
   }
 
   return (

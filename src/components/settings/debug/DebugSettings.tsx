@@ -18,6 +18,7 @@ import { TtsProviderModeSelector } from "./TtsProviderModeSelector";
 import { ExternalTtsVoiceSelector } from "./ExternalTtsVoiceSelector";
 import { ExternalTtsSettingsForm } from "./ExternalTtsSettingsForm";
 import { commands } from "@/bindings";
+import { REPLAY_ONBOARDING_EVENT } from "@/lib/constants/uiEvents";
 
 export const DebugSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -36,6 +37,10 @@ export const DebugSettings: React.FC = () => {
     } catch (error) {
       console.error("Failed to open recordings folder:", error);
     }
+  };
+
+  const handleReplayOnboarding = () => {
+    window.dispatchEvent(new Event(REPLAY_ONBOARDING_EVENT));
   };
 
   return (
@@ -66,6 +71,13 @@ export const DebugSettings: React.FC = () => {
           onClick={handleOpenRecordingsFolder}
         >
           {t("settings.history.openFolder")}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={handleReplayOnboarding}
+        >
+          {t("settings.debug.replayOnboarding")}
         </Button>
         {/* Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration */}
         {!isLinux && (

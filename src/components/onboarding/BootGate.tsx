@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { useModelBootProvisioning } from "@/hooks/useModelBootProvisioning";
+import { useSettings } from "@/hooks/useSettings";
 import { commands } from "@/bindings";
+import { Button } from "@/components/ui/Button";
+import { SettingsGroup } from "@/components/ui/SettingsGroup";
+import { UserIdentitySettings } from "@/components/settings/UserIdentitySettings";
 import ProvisioningProgress from "./ProvisioningProgress";
-import ProvisioningStatusRow from "./ProvisioningStatusRow";
 
 interface BootGateProps {
   onComplete: () => void;
@@ -15,14 +18,9 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
   const [showDetails, setShowDetails] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [logPath, setLogPath] = useState<string | null>(null);
+  const { settings } = useSettings();
   const { loading, error, bootStatus, provisioningState, isReady, retry } =
     useModelBootProvisioning(true);
-
-  useEffect(() => {
-    if (isReady) {
-      onComplete();
-    }
-  }, [isReady, onComplete]);
 
   const categories = useMemo(
     () => provisioningState?.categories ?? bootStatus?.categories ?? [],
@@ -30,6 +28,17 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
   );
 
   const hasFailedCategory = categories.some((category) => category.status === "failed");
+  const hasDownloadingCategory = categories.some(
+    (category) => category.status === "downloading",
+  );
+  const hasRequiredIdentity = [
+    settings?.username,
+    settings?.rank,
+    settings?.agency,
+    settings?.jurisdiction,
+  ].every((value) => typeof value === "string" && value.trim().length > 0);
+  const canAdvance =
+    isReady && !loading && !retrying && !hasDownloadingCategory && hasRequiredIdentity;
   const detailText =
     categories.find((category) => category.errorMessage)?.errorMessage ?? error;
 
@@ -53,6 +62,7 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
             {t("bootProvisioning.title")}
           </h2>
           <p className="mt-2 text-text/70">{t("bootProvisioning.subtitle")}</p>
+          <p className="mt-1 text-text/70">{t("bootProvisioning.preparingTools")}</p>
         </div>
 
         {loading && categories.length === 0 ? (
@@ -60,19 +70,15 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
             <Loader2 className="w-6 h-6 animate-spin text-text/50" />
           </div>
         ) : (
-          <>
-            <ProvisioningProgress categories={categories} />
-
-            <div className="flex flex-col gap-3">
-              {categories.map((category) => (
-                <ProvisioningStatusRow
-                  key={category.category}
-                  categoryState={category}
-                />
-              ))}
-            </div>
-          </>
+          <ProvisioningProgress categories={categories} />
         )}
+
+        <SettingsGroup title={t("bootProvisioning.confirmIdentityTitle")}>
+          <p className="text-sm text-text/70 px-3 pt-1 pb-2">
+            {t("bootProvisioning.confirmIdentityDescription")}
+          </p>
+          <UserIdentitySettings />
+        </SettingsGroup>
 
         {hasFailedCategory && (
           <div className="flex items-center gap-3">
@@ -120,6 +126,17 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
             )}
           </div>
         )}
+
+        <div className="flex justify-end">
+          <Button
+            size="md"
+            variant="primary"
+            onClick={onComplete}
+            disabled={!canAdvance}
+          >
+            {t("bootProvisioning.continue")}
+          </Button>
+        </div>
       </div>
     </div>
   );

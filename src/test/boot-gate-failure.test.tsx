@@ -4,9 +4,14 @@ import BootGate from "@/components/onboarding/BootGate";
 
 const mockRetry = vi.fn();
 const mockUseModelBootProvisioning = vi.fn();
+const mockUseSettings = vi.fn();
 
 vi.mock("@/hooks/useModelBootProvisioning", () => ({
   useModelBootProvisioning: () => mockUseModelBootProvisioning(),
+}));
+
+vi.mock("@/hooks/useSettings", () => ({
+  useSettings: () => mockUseSettings(),
 }));
 
 vi.mock("@/bindings", () => ({
@@ -23,6 +28,15 @@ describe("BootGate failure handling", () => {
     mockRetry.mockReset();
     mockRetry.mockResolvedValue(undefined);
     mockUseModelBootProvisioning.mockReset();
+    mockUseSettings.mockReset();
+    mockUseSettings.mockReturnValue({
+      settings: {
+        username: "Jane Doe",
+        rank: "Sergeant",
+        agency: "Metro PD",
+        jurisdiction: "Downtown",
+      },
+    });
     mockUseModelBootProvisioning.mockReturnValue({
       loading: false,
       error: "LLM provisioning failed: network offline",
