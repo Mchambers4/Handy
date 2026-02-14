@@ -16,37 +16,119 @@ fn main() {
 fn copy_bundled_piper_binary() {
     use std::fs;
     use std::path::{Path, PathBuf};
+    use std::process::Command;
 
     println!("cargo:rerun-if-env-changed=HANDY_PIPER_PATH");
+    println!("cargo:rerun-if-env-changed=PIPER_PATH");
 
-    let Some(configured_path) = std::env::var("HANDY_PIPER_PATH")
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-    else {
-        return;
-    };
-
-    let configured = PathBuf::from(&configured_path);
     let binary_name = if cfg!(target_os = "windows") {
         "piper.exe"
     } else {
         "piper"
     };
 
-    let source_binary = if configured.is_dir() {
-        configured.join(binary_name)
-    } else {
-        configured.clone()
+    let env_configured = ["HANDY_PIPER_PATH", "PIPER_PATH"]
+        .into_iter()
+        .find_map(|key| {
+            std::env::var(key)
+                .ok()
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        });
+
+    let path_from_python = || -> Option<PathBuf> {
+        let candidates: [(&str, Vec<&str>); 3] = [
+            (
+                "python",
+                vec![
+                    "-c",
+                    "import os,sysconfig; print(os.path.join(sysconfig.get_path('scripts') or '', 'piper.exe' if os.name=='nt' else 'piper'))",
+                ],
+            ),
+            (
+                "python3",
+                vec![
+                    "-c",
+                    "import os,sysconfig; print(os.path.join(sysconfig.get_path('scripts') or '', 'piper.exe' if os.name=='nt' else 'piper'))",
+                ],
+            ),
+            (
+                "py",
+                vec![
+                    "-c",
+                    "import os,sysconfig; print(os.path.join(sysconfig.get_path('scripts') or '', 'piper.exe' if os.name=='nt' else 'piper'))",
+                ],
+            ),
+        ];
+
+        for (cmd, args) in candidates {
+            let output = Command::new(cmd).args(args).output();
+            let Ok(output) = output else {
+                continue;
+            };
+            if !output.status.success() {
+                continue;
+            }
+
+            let candidate = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if candidate.is_empty() {
+                continue;
+            }
+
+            let path = PathBuf::from(candidate);
+            if path.exists() {
+                return Some(path);
+            }
+        }
+
+        None
     };
 
-    if !source_binary.exists() {
+    let path_from_path_env = || -> Option<PathBuf> {
+        let path_env = std::env::var_os("PATH")?;
+        let paths = std::env::split_paths(&path_env);
+        for dir in paths {
+            let candidate = dir.join(binary_name);
+            if candidate.exists() {
+                return Some(candidate);
+            }
+        }
+        None
+    };
+
+    let path_from_workspace_venv = || -> Option<PathBuf> {
+        let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| Path::new(".").to_path_buf());
+        let repo_root = manifest_dir
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or(manifest_dir);
+
+        let candidates = if cfg!(target_os = "windows") {
+            vec![repo_root.join(".venv").join("Scripts").join("piper.exe")]
+        } else {
+            vec![repo_root.join(".venv").join("bin").join("piper")]
+        };
+
+        candidates.into_iter().find(|path| path.exists())
+    };
+
+    let configured = env_configured.or_else(path_from_workspace_venv);
+
+    let source_binary = configured
+        .map(|path| if path.is_dir() { path.join(binary_name) } else { path })
+        .filter(|path| path.exists())
+        .or_else(path_from_path_env)
+        .or_else(path_from_python);
+
+    let Some(source_binary) = source_binary else {
         println!(
-            "cargo:warning=HANDY_PIPER_PATH set but Piper binary was not found at {}",
-            source_binary.display()
+            "cargo:warning=Piper binary not found. Set HANDY_PIPER_PATH (or PIPER_PATH), install piper on PATH, or install in a local .venv."
         );
         return;
-    }
+    };
 
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
         .map(PathBuf::from)
@@ -61,7 +143,20 @@ fn copy_bundled_piper_binary() {
     }
 
     let output_binary = resources_dir.join(binary_name);
-    if let Err(err) = fs::copy(&source_binary, &output_binary) {
+    fn copy_if_different(source: &Path, destination: &Path) -> std::io::Result<bool> {
+        if destination.exists() {
+            let src_bytes = std::fs::read(source)?;
+            let dst_bytes = std::fs::read(destination)?;
+            if src_bytes == dst_bytes {
+                return Ok(false);
+            }
+        }
+
+        std::fs::copy(source, destination)?;
+        Ok(true)
+    }
+
+    if let Err(err) = copy_if_different(&source_binary, &output_binary) {
         println!(
             "cargo:warning=Failed to copy bundled Piper binary from {} to {}: {}",
             source_binary.display(),
@@ -70,6 +165,11 @@ fn copy_bundled_piper_binary() {
         );
         return;
     }
+
+    println!(
+        "cargo:warning=Bundled Piper binary from {}",
+        source_binary.display()
+    );
 
     #[cfg(target_os = "windows")]
     {
@@ -85,7 +185,7 @@ fn copy_bundled_piper_binary() {
                     {
                         if let Some(file_name) = path.file_name() {
                             let target = resources_dir.join(file_name);
-                            if let Err(err) = fs::copy(&path, &target) {
+                            if let Err(err) = copy_if_different(&path, &target) {
                                 println!(
                                     "cargo:warning=Failed to copy Piper dependency {}: {}",
                                     path.display(),

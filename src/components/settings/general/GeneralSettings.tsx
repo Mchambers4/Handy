@@ -17,6 +17,7 @@ import { CustomWords } from "../CustomWords";
 import { StartHidden } from "../StartHidden";
 import { AutostartToggle } from "../AutostartToggle";
 import { AppendTrailingSpace } from "../AppendTrailingSpace";
+import { UserIdentitySettings } from "../UserIdentitySettings";
 
 export const GeneralSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -28,6 +29,10 @@ export const GeneralSettings: React.FC = () => {
     currentModelInfo?.engine_type === "Whisper" && currentModel !== "turbo";
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
+      <SettingsGroup title={t("settings.general.identity.title")}>
+        <UserIdentitySettings />
+      </SettingsGroup>
+
       <SettingsGroup title={t("settings.general.title")}>
         <ShortcutInput shortcutId="transcribe" grouped={true} />
         {showLanguageSelector && (

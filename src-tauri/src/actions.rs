@@ -71,7 +71,7 @@ fn resolve_external_model(settings: &AppSettings, provider_id: &str) -> Result<S
 
 pub(crate) fn mark_thread_audio_mode_hotkey(app: &AppHandle, thread_id: &str) {
     let qa_state = app.state::<QaAnswerState>();
-    qa_state.initialize_audio_mode(thread_id, QaSessionAudioMode::HotkeyEnabled);
+    qa_state.set_audio_mode(thread_id, QaSessionAudioMode::HotkeyEnabled);
 }
 
 pub(crate) fn ensure_thread_audio_mode_initialized(app: &AppHandle, thread_id: &str) {
@@ -155,12 +155,20 @@ async fn run_cleanup_step(
             thread_id,
             &prompt,
             transcript,
+            &settings.username,
+            &settings.rank,
         )
         .await
         .map_err(|err| err.message);
     }
 
-    let processed_prompt = prompt.replace("${output}", transcript);
+    let processed_prompt = render_prompt_template(
+        &prompt,
+        transcript,
+        "",
+        &settings.username,
+        &settings.rank,
+    );
     let model = resolve_external_model(settings, &provider.id)?;
 
     if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
@@ -206,7 +214,13 @@ pub(crate) async fn run_question_step(
 
     let prompt_template = resolve_post_process_prompt(settings, "qa", "Q&A")?;
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(
+        &prompt_template,
+        transcript,
+        &qa_block,
+        &settings.username,
+        &settings.rank,
+    );
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -226,6 +240,8 @@ pub(crate) async fn run_question_step(
             &prompt_template,
             transcript,
             qa_entries,
+            &settings.username,
+            &settings.rank,
         )
         .await
         .map_err(|err| err.message);
@@ -277,7 +293,13 @@ pub(crate) async fn run_report_step(
 ) -> Result<String, String> {
     let prompt_template = resolve_post_process_prompt(settings, "report", "Report")?;
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(
+        &prompt_template,
+        transcript,
+        &qa_block,
+        &settings.username,
+        &settings.rank,
+    );
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -297,6 +319,8 @@ pub(crate) async fn run_report_step(
             &prompt_template,
             transcript,
             qa_entries,
+            &settings.username,
+            &settings.rank,
         )
         .await
         .map(|output| output.narrative)

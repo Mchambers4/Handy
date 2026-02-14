@@ -323,6 +323,10 @@ pub struct AppSettings {
     pub post_process_cleanup_enabled: bool,
     #[serde(default = "default_post_process_qa_enabled")]
     pub post_process_qa_enabled: bool,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub rank: String,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -1010,6 +1014,8 @@ pub fn get_default_settings() -> AppSettings {
         post_process_enabled: default_post_process_enabled(),
         post_process_cleanup_enabled: default_post_process_cleanup_enabled(),
         post_process_qa_enabled: default_post_process_qa_enabled(),
+        username: String::new(),
+        rank: String::new(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),

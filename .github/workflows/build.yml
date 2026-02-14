@@ -96,6 +96,11 @@ jobs:
           # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
           targets: ${{ contains(inputs.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
+      - name: Setup Python for Piper bundling
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
@@ -217,6 +222,52 @@ jobs:
         if: ${{ contains(inputs.platform, 'windows') && contains(inputs.target, 'aarch64') }}
         run: bun install --cpu=arm64
 
+      - name: Install and resolve Piper executable
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m pip install --upgrade pip
+          python -m pip install --user piper-tts
+
+          PIPER_PATH=$(python - <<'PY'
+          import os
+          import pathlib
+          import shutil
+          import site
+          import sysconfig
+
+          name = 'piper.exe' if os.name == 'nt' else 'piper'
+          candidates = []
+
+          which = shutil.which(name)
+          if which:
+              candidates.append(pathlib.Path(which))
+
+          scripts = sysconfig.get_path('scripts')
+          if scripts:
+              candidates.append(pathlib.Path(scripts) / name)
+
+          user_base = site.getuserbase()
+          if user_base:
+              candidates.append(pathlib.Path(user_base) / ('Scripts' if os.name == 'nt' else 'bin') / name)
+
+          venv = os.environ.get('VIRTUAL_ENV')
+          if venv:
+              candidates.append(pathlib.Path(venv) / ('Scripts' if os.name == 'nt' else 'bin') / name)
+
+          for candidate in candidates:
+              if candidate.exists():
+                  print(candidate)
+                  raise SystemExit(0)
+
+          raise SystemExit('Unable to locate piper executable after pip install')
+          PY
+          )
+
+          echo "Resolved Piper executable: ${PIPER_PATH}"
+          echo "HANDY_PIPER_PATH=${PIPER_PATH}" >> "$GITHUB_ENV"
+
       - name: rustup install target
         if: ${{ inputs.target != '' && !contains(inputs.target, 'x86_64-unknown-linux-gnu') && !contains(inputs.target, 'aarch64-unknown-linux-gnu') && !contains(inputs.target, 'x86_64-pc-windows-msvc') }}
         run: rustup target add ${{ inputs.target }}
@@ -289,6 +340,7 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HANDY_PIPER_PATH: ${{ env.HANDY_PIPER_PATH }}
           APPLE_ID: ${{ inputs.sign-binaries && secrets.APPLE_ID || '' }}
           APPLE_ID_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_ID_PASSWORD || '' }}
           APPLE_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_PASSWORD || '' }}

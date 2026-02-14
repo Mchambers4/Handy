@@ -162,6 +162,19 @@
   "settings": {
     "general": {
       "title": "Settings",
+      "identity": {
+        "title": "Identity",
+        "name": {
+          "title": "Name",
+          "description": "Your name for report prompts.",
+          "placeholder": "Enter your name"
+        },
+        "rank": {
+          "title": "Rank",
+          "description": "Your rank for report prompts.",
+          "placeholder": "Enter your rank"
+        }
+      },
       "shortcut": {
         "title": "Handy Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
@@ -359,7 +372,7 @@
         },
         "counter": "{{count}} / {{max}} chars",
         "save": "Save",
-        "promptTip": "Tip: Use <code>${output}</code> to insert the transcribed text in your prompt.",
+        "promptTip": "Tip: You can use placeholders like <code>{{transcript}}</code>, <code>{{output}}</code>, <code>{{username}}</code>, and <code>{{rank}}</code> in your prompts.",
         "errors": {
           "empty": "Prompt cannot be empty",
           "tooLong": "Prompt exceeds {{max}} characters",
