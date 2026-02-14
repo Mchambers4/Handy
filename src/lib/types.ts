@@ -63,8 +63,8 @@ export interface ProvisioningState {
 export type TtsProviderMode = "internal" | "external";
 
 export interface ExternalTtsSettings {
-  tokenEndpoint: string;
-  ttsEndpoint: string;
+  endpoint: string;
+  voiceName: string | null;
   tokenApiKeyMasked: string | null;
 }
 

@@ -31,8 +31,8 @@ describe("TTS provider mode persistence", () => {
     mockGetTtsProviderSettings.mockResolvedValue({
       mode: "external",
       external: {
-        tokenEndpoint: "https://example.test/token",
-        ttsEndpoint: "https://example.test/tts",
+        endpoint: "https://example.test/v1/speech/synthesize",
+        voiceName: "en-US-Ava:DragonHDLatestNeural",
         tokenApiKeyMasked: "••••1234",
       },
     });

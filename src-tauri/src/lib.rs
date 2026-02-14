@@ -490,6 +490,7 @@ pub fn run() {
         commands::tts::select_tts_model,
         commands::tts::update_tts_settings,
         commands::tts::get_tts_provider_settings,
+        commands::tts::set_tts_provider_api_key,
         commands::tts::update_tts_provider_settings,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,

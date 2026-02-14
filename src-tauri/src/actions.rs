@@ -104,8 +104,11 @@ pub(crate) fn maybe_speak_current_question_for_thread(app: &AppHandle, thread_id
     let question = thread_detail.current_question.unwrap_or_default();
 
     let tts_manager = app.state::<Arc<TtsManager>>().inner().clone();
+    let thread_id_owned = thread_id.to_string();
+    let question_owned = question.clone();
     std::thread::spawn(move || {
-        if let Err(err) = tts_manager.speak(&question) {
+        if let Err(err) = tts_manager.speak_cached_or_fetch_question(&thread_id_owned, &question_owned)
+        {
             debug!("Current-question TTS playback skipped/failed: {}", err);
         }
     });
@@ -123,8 +126,9 @@ pub(crate) fn maybe_speak_next_question_for_thread(
 
     let question = next_question.unwrap_or_default().to_string();
     let tts_manager = app.state::<Arc<TtsManager>>().inner().clone();
+    let thread_id_owned = thread_id.to_string();
     std::thread::spawn(move || {
-        if let Err(err) = tts_manager.speak(&question) {
+        if let Err(err) = tts_manager.speak_cached_or_fetch_question(&thread_id_owned, &question) {
             debug!("Next-question TTS playback skipped/failed: {}", err);
         }
     });
@@ -650,6 +654,11 @@ impl ShortcutAction for TranscribeAction {
                                         return;
                                     }
 
+                                    let tts_manager_for_cleanup =
+                                        ah_for_qa.state::<Arc<TtsManager>>().inner().clone();
+                                    tts_manager_for_cleanup
+                                        .delete_question_audio_cache(&thread_id, &question);
+
                                     let transcript_text = match qa_clone
                                         .get_transcript_text(thread_record.transcript_id)
                                     {
@@ -1114,6 +1123,15 @@ impl ShortcutAction for TranscribeAction {
                                         let next_question = inserted.first().cloned().or_else(|| {
                                             qa_clone.next_unanswered_question(&thread_id).ok().flatten()
                                         });
+
+                                        let tts_prefetch_manager =
+                                            ah_for_qa.state::<Arc<TtsManager>>().inner().clone();
+                                        for pending in &inserted {
+                                            tts_prefetch_manager.enqueue_question_audio_prefetch(
+                                                &thread_id,
+                                                &pending.question,
+                                            );
+                                        }
 
                                         if let Some(next_question) = next_question {
                                             if let Err(e) = qa_clone.update_thread_question(

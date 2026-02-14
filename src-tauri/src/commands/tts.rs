@@ -1,20 +1,17 @@
 use crate::managers::tts::{TtsModelInfo, TtsSettingsState};
 use crate::managers::tts::TtsManager;
 use crate::settings::{get_settings, write_settings, AppSettings, TtsProviderMode};
-use keyring::Entry;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use specta::Type;
 use tauri::{AppHandle, State};
 
-const EXTERNAL_TTS_TOKEN_KEY_SERVICE: &str = "handy.external_tts";
-const EXTERNAL_TTS_TOKEN_KEY_ACCOUNT: &str = "token_api_key";
-
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ExternalTtsProviderSettings {
     pub token_endpoint: Option<String>,
     pub tts_endpoint: Option<String>,
+    pub voice_name: Option<String>,
     pub token_api_key_masked: Option<String>,
 }
 
@@ -22,11 +19,6 @@ pub struct ExternalTtsProviderSettings {
 pub struct TtsProviderSettingsState {
     pub mode: TtsProviderMode,
     pub external: ExternalTtsProviderSettings,
-}
-
-fn provider_keyring_entry() -> Result<Entry, String> {
-    Entry::new(EXTERNAL_TTS_TOKEN_KEY_SERVICE, EXTERNAL_TTS_TOKEN_KEY_ACCOUNT)
-        .map_err(|err| format!("Failed to open secure token storage: {err}"))
 }
 
 fn mask_secret(value: &str) -> String {
@@ -51,35 +43,13 @@ fn mask_secret(value: &str) -> String {
     format!("••••{}", suffix)
 }
 
-fn read_masked_provider_secret() -> Result<Option<String>, String> {
-    let entry = provider_keyring_entry()?;
-    match entry.get_password() {
-        Ok(secret) => {
-            if secret.trim().is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some(mask_secret(&secret)))
-            }
-        }
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(err) => Err(format!("Failed to read secure token API key: {err}")),
-    }
-}
-
-fn write_provider_secret(secret: &str) -> Result<(), String> {
-    let entry = provider_keyring_entry()?;
-    entry
-        .set_password(secret)
-        .map_err(|err| format!("Failed to save secure token API key: {err}"))
-}
-
-fn clear_provider_secret() -> Result<(), String> {
-    let entry = provider_keyring_entry()?;
-    match entry.delete_credential() {
-        Ok(_) => Ok(()),
-        Err(keyring::Error::NoEntry) => Ok(()),
-        Err(err) => Err(format!("Failed to clear secure token API key: {err}")),
-    }
+fn read_masked_provider_secret(settings: &AppSettings) -> Option<String> {
+    settings
+        .tts_external_token_api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(mask_secret)
 }
 
 fn validate_optional_url(url: Option<&str>, field_name: &str) -> Result<(), String> {
@@ -116,6 +86,7 @@ pub(crate) fn build_tts_provider_settings_state(
         external: ExternalTtsProviderSettings {
             token_endpoint: settings.tts_external_token_endpoint.clone(),
             tts_endpoint: settings.tts_external_endpoint.clone(),
+            voice_name: settings.tts_external_voice_name.clone(),
             token_api_key_masked,
         },
     }
@@ -204,8 +175,24 @@ pub fn update_tts_settings(
 #[specta::specta]
 pub fn get_tts_provider_settings(app_handle: AppHandle) -> Result<TtsProviderSettingsState, String> {
     let settings = get_settings(&app_handle);
-    let masked_key = read_masked_provider_secret()?;
+    let masked_key = read_masked_provider_secret(&settings);
     Ok(build_tts_provider_settings_state(&settings, masked_key))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_tts_provider_api_key(app_handle: AppHandle, api_key: String) -> Result<String, String> {
+    let normalized = api_key.trim().to_string();
+    if normalized.is_empty() {
+        return Err("Token API key is required".to_string());
+    }
+
+    let mut settings = get_settings(&app_handle);
+    settings.tts_external_token_api_key = Some(normalized);
+    write_settings(&app_handle, settings.clone());
+
+    read_masked_provider_secret(&settings)
+        .ok_or_else(|| "Token API key could not be verified in storage".to_string())
 }
 
 #[tauri::command]
@@ -216,6 +203,7 @@ pub fn update_tts_provider_settings(
     mode: Option<TtsProviderMode>,
     token_endpoint: Option<String>,
     tts_endpoint: Option<String>,
+    voice_name: Option<String>,
     token_api_key: Option<String>,
 ) -> Result<TtsProviderSettingsState, String> {
     validate_optional_url(token_endpoint.as_deref(), "token endpoint")?;
@@ -239,17 +227,21 @@ pub fn update_tts_provider_settings(
         settings.tts_external_endpoint = normalize_optional_string(tts_endpoint);
     }
 
+    if voice_name.is_some() {
+        settings.tts_external_voice_name = normalize_optional_string(voice_name);
+    }
+
     if let Some(secret) = token_api_key {
         let normalized = secret.trim().to_string();
         if normalized.is_empty() {
-            clear_provider_secret()?;
+            settings.tts_external_token_api_key = None;
         } else {
-            write_provider_secret(&normalized)?;
+            settings.tts_external_token_api_key = Some(normalized);
         }
     }
 
     write_settings(&app_handle, settings.clone());
-    let masked_key = read_masked_provider_secret()?;
+    let masked_key = read_masked_provider_secret(&settings);
     Ok(build_tts_provider_settings_state(&settings, masked_key))
 }
 

@@ -49,10 +49,11 @@ interface UseSettingsReturn {
 
   // External TTS provider helpers
   getTtsProviderSettings: () => Promise<TtsProviderSettings>;
+  setTtsProviderApiKey: (apiKey: string) => Promise<string>;
   updateTtsProviderSettings: (payload: {
     mode?: TtsProviderMode;
-    tokenEndpoint?: string;
-    ttsEndpoint?: string;
+    endpoint?: string;
+    voiceName?: string | null;
     tokenApiKey?: string;
   }) => Promise<TtsProviderSettings>;
 }
@@ -98,19 +99,31 @@ export const useSettings = (): UseSettingsReturn => {
         mode: response.data.mode as TtsProviderMode,
         external: response.data.external
           ? {
-              tokenEndpoint: response.data.external.token_endpoint ?? "",
-              ttsEndpoint: response.data.external.tts_endpoint ?? "",
+              endpoint:
+                response.data.external.tts_endpoint
+                ?? response.data.external.token_endpoint
+                ?? "",
+              voiceName: response.data.external.voice_name ?? null,
               tokenApiKeyMasked:
                 response.data.external.token_api_key_masked ?? null,
             }
           : null,
       };
     },
+    setTtsProviderApiKey: async (apiKey: string) => {
+      const response = await commands.setTtsProviderApiKey(apiKey);
+      if (response.status === "error") {
+        throw new Error(response.error);
+      }
+
+      return response.data;
+    },
     updateTtsProviderSettings: async (payload) => {
       const response = await commands.updateTtsProviderSettings(
         payload.mode ?? null,
-        payload.tokenEndpoint ?? null,
-        payload.ttsEndpoint ?? null,
+        null,
+        payload.endpoint ?? null,
+        payload.voiceName ?? null,
         payload.tokenApiKey ?? null,
       );
       if (response.status === "error") {
@@ -121,8 +134,11 @@ export const useSettings = (): UseSettingsReturn => {
         mode: response.data.mode as TtsProviderMode,
         external: response.data.external
           ? {
-              tokenEndpoint: response.data.external.token_endpoint ?? "",
-              ttsEndpoint: response.data.external.tts_endpoint ?? "",
+              endpoint:
+                response.data.external.tts_endpoint
+                ?? response.data.external.token_endpoint
+                ?? "",
+              voiceName: response.data.external.voice_name ?? null,
               tokenApiKeyMasked:
                 response.data.external.token_api_key_masked ?? null,
             }

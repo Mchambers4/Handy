@@ -721,9 +721,17 @@ async getTtsProviderSettings() : Promise<Result<TtsProviderSettingsState, string
     else return { status: "error", error: e  as any };
 }
 },
-async updateTtsProviderSettings(mode: TtsProviderMode | null, tokenEndpoint: string | null, ttsEndpoint: string | null, tokenApiKey: string | null) : Promise<Result<TtsProviderSettingsState, string>> {
+async setTtsProviderApiKey(apiKey: string) : Promise<Result<string, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("update_tts_provider_settings", { mode, tokenEndpoint, ttsEndpoint, tokenApiKey }) };
+    return { status: "ok", data: await TAURI_INVOKE("set_tts_provider_api_key", { apiKey, api_key: apiKey }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateTtsProviderSettings(mode: TtsProviderMode | null, tokenEndpoint: string | null, ttsEndpoint: string | null, voiceName: string | null, tokenApiKey: string | null) : Promise<Result<TtsProviderSettingsState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_tts_provider_settings", { mode, tokenEndpoint, ttsEndpoint, voiceName, tokenApiKey, token_endpoint: tokenEndpoint, tts_endpoint: ttsEndpoint, voice_name: voiceName, token_api_key: tokenApiKey }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1091,7 +1099,7 @@ export type StartQaAnswerRecordingResponse = { thread_id: string; recording: boo
 export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }
 export type TtsModelInfo = { id: string; display_name: string; language: string; installed: boolean; downloading: boolean; partial_size: number; download_url: string | null }
 export type TtsProviderMode = "internal" | "external"
-export type ExternalTtsProviderSettings = { token_endpoint: string | null; tts_endpoint: string | null; token_api_key_masked: string | null }
+export type ExternalTtsProviderSettings = { token_endpoint: string | null; tts_endpoint: string | null; voice_name: string | null; token_api_key_masked: string | null }
 export type TtsProviderSettingsState = { mode: TtsProviderMode; external: ExternalTtsProviderSettings }
 export type TtsSettingsState = { tts_enabled: boolean; selected_model_id: string | null; model_unload_timeout_seconds: number | null }
 

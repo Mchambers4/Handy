@@ -6,22 +6,19 @@ use log::{debug, warn};
 use rodio::OutputStreamBuilder;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
+use std::hash::{Hash, Hasher};
 use std::io::{BufReader, Write};
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 
 const TRUSTED_TTS_DOWNLOAD_HOSTS: [&str; 2] = ["blob.handy.computer", "huggingface.co"];
-const EXTERNAL_TTS_TOKEN_KEY_SERVICE: &str = "handy.external_tts";
-const EXTERNAL_TTS_TOKEN_KEY_ACCOUNT: &str = "token_api_key";
-const EXTERNAL_TOKEN_REFRESH_SAFETY_WINDOW_MS: i64 = 30_000;
-const EXTERNAL_TOKEN_DEFAULT_LIFETIME_MS: i64 = 10 * 60 * 1000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct TtsModelInfo {
@@ -69,15 +66,15 @@ pub struct TtsPlaybackRequest {
 }
 
 #[derive(Debug, Clone)]
-pub struct ExternalTokenCacheEntry {
-    pub access_token: String,
-    pub expires_at_epoch_ms: i64,
-}
-
-#[derive(Debug, Clone)]
 pub(crate) enum ExternalSynthesisResponse {
     StreamWav(Vec<u8>),
     FileUrl(String),
+}
+
+#[derive(Debug, Clone)]
+struct QaQuestionAudioPrefetchJob {
+    cache_key: String,
+    question: String,
 }
 
 pub struct TtsManager {
@@ -86,34 +83,27 @@ pub struct TtsManager {
     available_models: Mutex<HashMap<String, TtsModelInfo>>,
     speaking_lock: Mutex<()>,
     active_playback_request_id: Mutex<Option<String>>,
-    external_token_cache: Mutex<Option<ExternalTokenCacheEntry>>,
     playback_request_counter: AtomicU64,
+    qa_audio_cache_dir: PathBuf,
+    qa_prefetch_queue: Mutex<VecDeque<QaQuestionAudioPrefetchJob>>,
+    qa_prefetch_in_progress: Mutex<HashSet<String>>,
+    qa_prefetch_delete_after_complete: Mutex<HashSet<String>>,
+    qa_prefetch_worker_active: AtomicBool,
 }
 
 impl TtsManager {
-    fn now_epoch_ms() -> i64 {
-        chrono::Utc::now().timestamp_millis()
-    }
-
-    pub(crate) fn is_token_reusable(entry: &ExternalTokenCacheEntry, now_epoch_ms: i64) -> bool {
-        now_epoch_ms + EXTERNAL_TOKEN_REFRESH_SAFETY_WINDOW_MS < entry.expires_at_epoch_ms
-    }
-
     pub(crate) fn is_request_canceled(active_request_id: Option<&str>, request_id: &str) -> bool {
         active_request_id != Some(request_id)
     }
 
-    fn read_external_token_api_key(&self) -> Result<String> {
-        let entry = keyring::Entry::new(EXTERNAL_TTS_TOKEN_KEY_SERVICE, EXTERNAL_TTS_TOKEN_KEY_ACCOUNT)
-            .map_err(|err| anyhow::anyhow!("token: cannot access secure token storage ({})", err))?;
+    fn read_external_api_key(&self, api_key: Option<&str>) -> Result<String> {
+        let trimmed = api_key
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("preflight: external API key is missing"))?;
 
-        let key = entry
-            .get_password()
-            .map_err(|err| anyhow::anyhow!("token: external token API key is missing ({})", err))?;
-
-        let trimmed = key.trim();
         if trimmed.is_empty() {
-            return Err(anyhow::anyhow!("token: external token API key is missing"));
+            return Err(anyhow::anyhow!("preflight: external API key is missing"));
         }
 
         Ok(trimmed.to_string())
@@ -156,127 +146,86 @@ impl TtsManager {
         }
     }
 
-    async fn fetch_external_access_token(
-        &self,
-        client: &reqwest::Client,
-        token_endpoint: &str,
-        token_api_key: &str,
-    ) -> Result<ExternalTokenCacheEntry> {
-        let response = client
-            .post(token_endpoint)
-            .header("x-api-key", token_api_key)
-            .send()
-            .await
-            .map_err(|err| anyhow::anyhow!("token: request failed ({})", err))?;
-
-        let status = response.status();
-        if !status.is_success() {
-            return Err(anyhow::anyhow!(
-                "token: upstream returned HTTP {}",
-                status
-            ));
-        }
-
-        let content_type = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("")
-            .to_string();
-
-        let body = response
-            .bytes()
-            .await
-            .map_err(|err| anyhow::anyhow!("token: failed reading response body ({})", err))?;
-
-        let now = Self::now_epoch_ms();
-        if content_type.contains("application/json") {
-            let value: serde_json::Value = serde_json::from_slice(&body)
-                .map_err(|err| anyhow::anyhow!("token: invalid JSON response ({})", err))?;
-
-            let token = value
-                .get("access_token")
-                .or_else(|| value.get("token"))
-                .and_then(|field| field.as_str())
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| anyhow::anyhow!("token: missing access_token in response"))?
-                .to_string();
-
-            let expires_at_epoch_ms = value
-                .get("expires_at")
-                .and_then(|field| field.as_i64())
-                .unwrap_or_else(|| {
-                    let expires_in_seconds = value
-                        .get("expires_in")
-                        .and_then(|field| field.as_i64())
-                        .unwrap_or(EXTERNAL_TOKEN_DEFAULT_LIFETIME_MS / 1000);
-                    now + (expires_in_seconds.max(1) * 1000)
-                });
-
-            return Ok(ExternalTokenCacheEntry {
-                access_token: token,
-                expires_at_epoch_ms,
-            });
-        }
-
-        let token = String::from_utf8(body.to_vec())
-            .map_err(|err| anyhow::anyhow!("token: non-UTF8 token response ({})", err))?
-            .trim()
-            .to_string();
-
-        if token.is_empty() {
-            return Err(anyhow::anyhow!("token: empty token response"));
-        }
-
-        Ok(ExternalTokenCacheEntry {
-            access_token: token,
-            expires_at_epoch_ms: now + EXTERNAL_TOKEN_DEFAULT_LIFETIME_MS,
-        })
-    }
-
-    async fn get_external_access_token(
-        &self,
-        client: &reqwest::Client,
-        token_endpoint: &str,
-        token_api_key: &str,
-    ) -> Result<String> {
-        let now = Self::now_epoch_ms();
-        if let Some(cached) = self.external_token_cache.lock().unwrap().as_ref().cloned() {
-            if Self::is_token_reusable(&cached, now) {
-                return Ok(cached.access_token);
-            }
-        }
-
-        let fresh = self
-            .fetch_external_access_token(client, token_endpoint, token_api_key)
-            .await?;
-
-        let token = fresh.access_token.clone();
-        *self.external_token_cache.lock().unwrap() = Some(fresh);
-        Ok(token)
-    }
-
     pub(crate) fn normalize_external_synthesis_payload(
         content_type: Option<&str>,
         body: &[u8],
     ) -> Result<ExternalSynthesisResponse> {
         let content_type = content_type.unwrap_or("").to_ascii_lowercase();
-        if content_type.starts_with("audio/") || content_type.contains("wav") {
+        let is_audio_content_type = content_type.starts_with("audio/")
+            || content_type.contains("wav")
+            || content_type.contains("octet-stream");
+
+        if is_audio_content_type {
             if body.is_empty() {
                 return Err(anyhow::anyhow!("synthesis: empty audio payload"));
             }
             return Ok(ExternalSynthesisResponse::StreamWav(body.to_vec()));
         }
 
+        if body.is_empty() {
+            return Err(anyhow::anyhow!(
+                "synthesis: empty response payload (content-type: {})",
+                if content_type.is_empty() {
+                    "<missing>"
+                } else {
+                    content_type.as_str()
+                }
+            ));
+        }
+
+        if body.len() >= 4 && &body[..4] == b"RIFF" {
+            return Ok(ExternalSynthesisResponse::StreamWav(body.to_vec()));
+        }
+
+        if let Ok(text_body) = std::str::from_utf8(body) {
+            let trimmed = text_body.trim();
+            if trimmed.is_empty() {
+                return Err(anyhow::anyhow!("synthesis: empty response payload"));
+            }
+
+            if let Ok(url) = reqwest::Url::parse(trimmed) {
+                if matches!(url.scheme(), "http" | "https") {
+                    return Ok(ExternalSynthesisResponse::FileUrl(trimmed.to_string()));
+                }
+            }
+
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
+                let file_url = value
+                    .as_str()
+                    .or_else(|| {
+                        value
+                            .get("file_url")
+                            .or_else(|| value.get("audio_url"))
+                            .or_else(|| value.get("url"))
+                            .or_else(|| value.get("data").and_then(|data| data.get("file_url")))
+                            .or_else(|| value.get("data").and_then(|data| data.get("audio_url")))
+                            .or_else(|| value.get("data").and_then(|data| data.get("url")))
+                            .and_then(|field| field.as_str())
+                    })
+                    .map(str::trim)
+                    .filter(|candidate| !candidate.is_empty())
+                    .ok_or_else(|| anyhow::anyhow!("synthesis: missing audio URL in response payload"))?
+                    .to_string();
+
+                return Ok(ExternalSynthesisResponse::FileUrl(file_url));
+            }
+        }
+
         let value: serde_json::Value = serde_json::from_slice(body)
             .map_err(|err| anyhow::anyhow!("synthesis: unsupported response payload ({})", err))?;
 
         let file_url = value
-            .get("file_url")
-            .or_else(|| value.get("audio_url"))
-            .or_else(|| value.get("url"))
-            .and_then(|field| field.as_str())
+            .as_str()
+            .or_else(|| {
+                value
+                    .get("file_url")
+                    .or_else(|| value.get("audio_url"))
+                    .or_else(|| value.get("url"))
+                    .or_else(|| value.get("data").and_then(|data| data.get("file_url")))
+                    .or_else(|| value.get("data").and_then(|data| data.get("audio_url")))
+                    .or_else(|| value.get("data").and_then(|data| data.get("url")))
+                    .and_then(|field| field.as_str())
+            })
             .map(str::trim)
             .filter(|candidate| !candidate.is_empty())
             .ok_or_else(|| anyhow::anyhow!("synthesis: missing audio URL in response payload"))?
@@ -285,17 +234,75 @@ impl TtsManager {
         Ok(ExternalSynthesisResponse::FileUrl(file_url))
     }
 
+    pub(crate) fn is_azure_speech_tts_endpoint(tts_endpoint: &str) -> bool {
+        let Ok(url) = reqwest::Url::parse(tts_endpoint) else {
+            return false;
+        };
+
+        let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+        if !host.contains("tts.speech.microsoft.com") {
+            return false;
+        }
+
+        let path = url.path().to_ascii_lowercase();
+        path.contains("/cognitiveservices/v1")
+    }
+
+    pub(crate) fn build_azure_tts_ssml(text: &str, voice_name: Option<&str>) -> String {
+        let escaped = text
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "&apos;");
+
+        let selected_voice = voice_name
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("en-US-Ava:DragonHDLatestNeural");
+
+        format!(
+            "<speak version='1.0' xml:lang='en-US'><voice xml:lang='en-US' xml:gender='Male' name='{}'>{}</voice></speak>",
+            selected_voice,
+            escaped,
+        )
+    }
+
     async fn synthesize_external_wav(
         &self,
         text: &str,
         tts_endpoint: &str,
-        bearer_token: &str,
+        api_key: &str,
+        voice_name: Option<&str>,
     ) -> Result<Vec<u8>> {
         let client = reqwest::Client::new();
-        let response = client
-            .post(tts_endpoint)
-            .bearer_auth(bearer_token)
-            .json(&serde_json::json!({ "text": text }))
+        let request = if Self::is_azure_speech_tts_endpoint(tts_endpoint) {
+            let ssml = Self::build_azure_tts_ssml(text, voice_name);
+            client
+                .post(tts_endpoint)
+                .header("Ocp-Apim-Subscription-Key", api_key)
+                .header(reqwest::header::CONTENT_TYPE, "application/ssml+xml")
+                .header("X-Microsoft-OutputFormat", "riff-24khz-16bit-mono-pcm")
+                .header(reqwest::header::USER_AGENT, "handy-tts")
+                .body(ssml)
+        } else {
+            let mut payload = serde_json::Map::new();
+            payload.insert("text".to_string(), serde_json::Value::String(text.to_string()));
+
+            if let Some(selected_voice) = voice_name.map(str::trim).filter(|value| !value.is_empty()) {
+                payload.insert(
+                    "voiceName".to_string(),
+                    serde_json::Value::String(selected_voice.to_string()),
+                );
+            }
+
+            client
+                .post(tts_endpoint)
+                .header("x-api-key", api_key)
+                .json(&serde_json::Value::Object(payload))
+        };
+
+        let response = request
             .send()
             .await
             .map_err(|err| anyhow::anyhow!("synthesis: request failed ({})", err))?;
@@ -324,7 +331,6 @@ impl TtsManager {
             ExternalSynthesisResponse::FileUrl(url) => {
                 let file_response = client
                     .get(url)
-                    .bearer_auth(bearer_token)
                     .send()
                     .await
                     .map_err(|err| anyhow::anyhow!("synthesis: file download failed ({})", err))?;
@@ -587,40 +593,270 @@ impl TtsManager {
             .emit("tts-error", serde_json::json!({ "message": message }));
     }
 
+    fn build_qa_audio_cache_key(thread_id: &str, question: &str) -> String {
+        let normalized = format!("{}::{}", thread_id.trim(), question.trim());
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        normalized.hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    }
+
+    fn qa_audio_cache_path_for_key(&self, cache_key: &str) -> PathBuf {
+        self.qa_audio_cache_dir.join(format!("{}.wav", cache_key))
+    }
+
+    fn mark_qa_audio_in_progress(&self, cache_key: &str) -> bool {
+        let mut state = self.qa_prefetch_in_progress.lock().unwrap();
+        state.insert(cache_key.to_string())
+    }
+
+    fn clear_qa_audio_in_progress(&self, cache_key: &str) {
+        let mut state = self.qa_prefetch_in_progress.lock().unwrap();
+        state.remove(cache_key);
+    }
+
+    fn is_qa_audio_in_progress_key(&self, cache_key: &str) -> bool {
+        self.qa_prefetch_in_progress
+            .lock()
+            .unwrap()
+            .contains(cache_key)
+    }
+
+    fn wait_for_qa_audio_ready(&self, cache_key: &str, timeout_ms: u64) -> bool {
+        let start = std::time::Instant::now();
+        let path = self.qa_audio_cache_path_for_key(cache_key);
+
+        while start.elapsed().as_millis() < timeout_ms as u128 {
+            if path.exists() {
+                return true;
+            }
+
+            if !self.is_qa_audio_in_progress_key(cache_key) {
+                return path.exists();
+            }
+
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+
+        path.exists()
+    }
+
+    async fn synthesize_external_question_audio_for_prefetch(
+        &self,
+        question: &str,
+    ) -> Result<Vec<u8>> {
+        let settings = get_settings(&self.app_handle);
+        if !matches!(settings.tts_provider_mode, TtsProviderMode::External) {
+            return Err(anyhow::anyhow!(
+                "prefetch: external provider mode is not active"
+            ));
+        }
+
+        self.validate_external_provider_preflight(
+            settings.tts_external_endpoint.as_deref(),
+            settings.tts_external_token_api_key.as_deref(),
+        )?;
+
+        let endpoint = settings
+            .tts_external_endpoint
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or_default();
+        let voice_name = settings.tts_external_voice_name.as_deref();
+        let api_key = self.read_external_api_key(settings.tts_external_token_api_key.as_deref())?;
+
+        self.synthesize_external_wav(question, endpoint, &api_key, voice_name)
+            .await
+    }
+
+    fn start_qa_prefetch_worker(self: &Arc<Self>) {
+        if self
+            .qa_prefetch_worker_active
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+
+        let manager = Arc::clone(self);
+        tauri::async_runtime::spawn(async move {
+            manager.run_qa_prefetch_worker().await;
+        });
+    }
+
+    async fn run_qa_prefetch_worker(self: Arc<Self>) {
+        loop {
+            let next_job = {
+                let mut queue = self.qa_prefetch_queue.lock().unwrap();
+                queue.pop_front()
+            };
+
+            let Some(job) = next_job else {
+                break;
+            };
+
+            let cache_path = self.qa_audio_cache_path_for_key(&job.cache_key);
+            if cache_path.exists() {
+                continue;
+            }
+
+            if !self.mark_qa_audio_in_progress(&job.cache_key) {
+                continue;
+            }
+
+            let synthesis_result = self
+                .synthesize_external_question_audio_for_prefetch(&job.question)
+                .await;
+
+            if let Ok(bytes) = synthesis_result {
+                if let Err(err) = fs::write(&cache_path, &bytes) {
+                    debug!(
+                        "QA prefetch cache write failed: key={} error={}",
+                        job.cache_key, err
+                    );
+                }
+            }
+
+            self.clear_qa_audio_in_progress(&job.cache_key);
+
+            let should_delete = self
+                .qa_prefetch_delete_after_complete
+                .lock()
+                .unwrap()
+                .remove(&job.cache_key);
+            if should_delete {
+                let _ = fs::remove_file(&cache_path);
+            }
+        }
+
+        self.qa_prefetch_worker_active.store(false, Ordering::SeqCst);
+
+        if !self.qa_prefetch_queue.lock().unwrap().is_empty() {
+            self.start_qa_prefetch_worker();
+        }
+    }
+
+    pub fn enqueue_question_audio_prefetch(self: &Arc<Self>, thread_id: &str, question: &str) {
+        let trimmed = question.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+
+        let cache_key = Self::build_qa_audio_cache_key(thread_id, trimmed);
+        let cache_path = self.qa_audio_cache_path_for_key(&cache_key);
+        if cache_path.exists() || self.is_qa_audio_in_progress_key(&cache_key) {
+            return;
+        }
+
+        {
+            let mut queue = self.qa_prefetch_queue.lock().unwrap();
+            if queue.iter().any(|job| job.cache_key == cache_key) {
+                return;
+            }
+
+            queue.push_back(QaQuestionAudioPrefetchJob {
+                cache_key,
+                question: trimmed.to_string(),
+            });
+        }
+
+        self.start_qa_prefetch_worker();
+    }
+
+    pub fn speak_cached_or_fetch_question(
+        self: &Arc<Self>,
+        thread_id: &str,
+        question: &str,
+    ) -> Result<()> {
+        let settings = get_settings(&self.app_handle);
+        if !matches!(settings.tts_provider_mode, TtsProviderMode::External) {
+            return self.speak(question);
+        }
+
+        let trimmed = question.trim();
+        if trimmed.is_empty() {
+            return Ok(());
+        }
+
+        let _guard = self.enter_playback_queue();
+        let cache_key = Self::build_qa_audio_cache_key(thread_id, trimmed);
+        let cache_path = self.qa_audio_cache_path_for_key(&cache_key);
+
+        if !cache_path.exists() {
+            if self.is_qa_audio_in_progress_key(&cache_key) {
+                let _ = self.wait_for_qa_audio_ready(&cache_key, 20_000);
+            }
+
+            if !cache_path.exists() {
+                if self.mark_qa_audio_in_progress(&cache_key) {
+                    let synthesis_result = tauri::async_runtime::block_on(async {
+                        self.synthesize_external_question_audio_for_prefetch(trimmed).await
+                    });
+                    self.clear_qa_audio_in_progress(&cache_key);
+
+                    let bytes = synthesis_result?;
+                    fs::write(&cache_path, &bytes).map_err(|err| {
+                        anyhow::anyhow!("synthesis: failed writing cached question WAV ({})", err)
+                    })?;
+                } else {
+                    let _ = self.wait_for_qa_audio_ready(&cache_key, 20_000);
+                }
+            }
+        }
+
+        if !cache_path.exists() {
+            return Err(anyhow::anyhow!(
+                "synthesis: question audio unavailable after prefetch"
+            ));
+        }
+
+        self.play_audio_file(&cache_path, settings.selected_output_device, 1.0)
+            .map_err(|err| anyhow::anyhow!("playback: {}", err))
+    }
+
+    pub fn delete_question_audio_cache(&self, thread_id: &str, question: &str) {
+        let trimmed = question.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+
+        let cache_key = Self::build_qa_audio_cache_key(thread_id, trimmed);
+        let cache_path = self.qa_audio_cache_path_for_key(&cache_key);
+
+        {
+            let mut queue = self.qa_prefetch_queue.lock().unwrap();
+            queue.retain(|job| job.cache_key != cache_key);
+        }
+
+        if self.is_qa_audio_in_progress_key(&cache_key) {
+            self.qa_prefetch_delete_after_complete
+                .lock()
+                .unwrap()
+                .insert(cache_key.clone());
+        }
+
+        let _ = fs::remove_file(cache_path);
+    }
+
     fn validate_external_provider_preflight(
         &self,
-        token_endpoint: Option<&str>,
         tts_endpoint: Option<&str>,
+        api_key: Option<&str>,
     ) -> Result<()> {
-        let token_endpoint = token_endpoint
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "preflight: external TTS token endpoint is missing"
-                )
-            })?;
-
         let tts_endpoint = tts_endpoint
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| anyhow::anyhow!("preflight: external TTS endpoint is missing"))?;
 
-        reqwest::Url::parse(token_endpoint)
-            .map_err(|err| anyhow::anyhow!("preflight: invalid external token endpoint ({})", err))?;
         reqwest::Url::parse(tts_endpoint)
             .map_err(|err| anyhow::anyhow!("preflight: invalid external TTS endpoint ({})", err))?;
 
-        let entry = keyring::Entry::new("handy.external_tts", "token_api_key")
-            .map_err(|err| anyhow::anyhow!("preflight: cannot access secure token storage ({})", err))?;
+        let key = api_key
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
 
-        let key = entry
-            .get_password()
-            .map_err(|err| anyhow::anyhow!("preflight: external token API key is missing ({})", err))?;
-
-        if key.trim().is_empty() {
+        if key.is_none() {
             return Err(anyhow::anyhow!(
-                "preflight: external token API key is missing"
+                "preflight: external API key is missing"
             ));
         }
 
@@ -628,14 +864,19 @@ impl TtsManager {
     }
 
     pub fn new(app_handle: &AppHandle) -> Result<Self> {
-        let models_dir = app_handle
+        let app_data_dir = app_handle
             .path()
             .app_data_dir()
-            .map_err(|e| anyhow::anyhow!("Failed to get app data dir: {}", e))?
-            .join("tts_models");
+            .map_err(|e| anyhow::anyhow!("Failed to get app data dir: {}", e))?;
+        let models_dir = app_data_dir.join("tts_models");
+        let qa_audio_cache_dir = app_data_dir.join("qa_question_audio_cache");
 
         if !models_dir.exists() {
             fs::create_dir_all(&models_dir)?;
+        }
+
+        if !qa_audio_cache_dir.exists() {
+            fs::create_dir_all(&qa_audio_cache_dir)?;
         }
 
         let mut available_models = HashMap::new();
@@ -674,8 +915,12 @@ impl TtsManager {
             available_models: Mutex::new(available_models),
             speaking_lock: Mutex::new(()),
             active_playback_request_id: Mutex::new(None),
-            external_token_cache: Mutex::new(None),
             playback_request_counter: AtomicU64::new(1),
+            qa_audio_cache_dir,
+            qa_prefetch_queue: Mutex::new(VecDeque::new()),
+            qa_prefetch_in_progress: Mutex::new(HashSet::new()),
+            qa_prefetch_delete_after_complete: Mutex::new(HashSet::new()),
+            qa_prefetch_worker_active: AtomicBool::new(false),
         };
 
         manager.update_download_status()?;
@@ -686,8 +931,12 @@ impl TtsManager {
             available_models: manager.available_models,
             speaking_lock: manager.speaking_lock,
             active_playback_request_id: manager.active_playback_request_id,
-            external_token_cache: manager.external_token_cache,
             playback_request_counter: manager.playback_request_counter,
+            qa_audio_cache_dir: manager.qa_audio_cache_dir,
+            qa_prefetch_queue: manager.qa_prefetch_queue,
+            qa_prefetch_in_progress: manager.qa_prefetch_in_progress,
+            qa_prefetch_delete_after_complete: manager.qa_prefetch_delete_after_complete,
+            qa_prefetch_worker_active: manager.qa_prefetch_worker_active,
         })
     }
 
@@ -959,29 +1208,22 @@ impl TtsManager {
 
         if matches!(settings.tts_provider_mode, TtsProviderMode::External) {
             self.validate_external_provider_preflight(
-                settings.tts_external_token_endpoint.as_deref(),
                 settings.tts_external_endpoint.as_deref(),
+                settings.tts_external_token_api_key.as_deref(),
             )
             .inspect_err(|err| self.emit_tts_error(&err.to_string()))?;
 
-            let token_endpoint = settings
-                .tts_external_token_endpoint
-                .as_deref()
-                .map(str::trim)
-                .unwrap_or_default();
             let tts_endpoint = settings
                 .tts_external_endpoint
                 .as_deref()
                 .map(str::trim)
                 .unwrap_or_default();
+            let voice_name = settings.tts_external_voice_name.as_deref();
 
-            let token_api_key = self.read_external_token_api_key()?;
+            let api_key = self.read_external_api_key(settings.tts_external_token_api_key.as_deref())?;
             let external_wav = tauri::async_runtime::block_on(async {
-                let client = reqwest::Client::new();
-                let token = self
-                    .get_external_access_token(&client, token_endpoint, &token_api_key)
-                    .await?;
-                self.synthesize_external_wav(text, tts_endpoint, &token).await
+                self.synthesize_external_wav(text, tts_endpoint, &api_key, voice_name)
+                    .await
             })
             .inspect_err(|err| self.emit_tts_error(&err.to_string()))?;
 

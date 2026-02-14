@@ -15,6 +15,7 @@ import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
 import { LocalLlmHello } from "./LocalLlmHello";
 import { TtsProviderModeSelector } from "./TtsProviderModeSelector";
+import { ExternalTtsVoiceSelector } from "./ExternalTtsVoiceSelector";
 import { ExternalTtsSettingsForm } from "./ExternalTtsSettingsForm";
 import { commands } from "@/bindings";
 
@@ -44,6 +45,9 @@ export const DebugSettings: React.FC = () => {
         <UpdateChecksToggle descriptionMode="tooltip" grouped={true} />
         <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
         <TtsProviderModeSelector descriptionMode="tooltip" grouped={true} />
+        {ttsProviderMode === "external" ? (
+          <ExternalTtsVoiceSelector descriptionMode="tooltip" grouped={true} />
+        ) : null}
         {ttsProviderMode === "external" ? (
           <ExternalTtsSettingsForm descriptionMode="tooltip" grouped={true} />
         ) : null}

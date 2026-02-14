@@ -230,6 +230,12 @@ pub async fn rerun_qa_thread(
             let inserted = qa_manager
                 .insert_pending_questions(&thread_id, &output.questions)
                 .map_err(|e| e.to_string())?;
+
+            let tts_manager = app.state::<Arc<crate::managers::tts::TtsManager>>().inner().clone();
+            for pending in &inserted {
+                tts_manager.enqueue_question_audio_prefetch(&thread_id, &pending.question);
+            }
+
             let next_question = inserted.first().cloned();
             qa_manager
                 .update_thread_question(
@@ -334,6 +340,11 @@ pub async fn regenerate_qa_questions(
             let _ = qa_manager
                 .insert_pending_questions(&thread_id, &filtered_questions)
                 .map_err(|e| e.to_string())?;
+
+            let tts_manager = app.state::<Arc<crate::managers::tts::TtsManager>>().inner().clone();
+            for question in &filtered_questions {
+                tts_manager.enqueue_question_audio_prefetch(&thread_id, &question.question);
+            }
 
             let next_question = qa_manager
                 .next_unanswered_question(&thread_id)

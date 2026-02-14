@@ -471,8 +471,17 @@
         },
         "ttsEndpoint": {
           "title": "TTS Endpoint",
-          "description": "Endpoint used to synthesize question audio.",
-          "placeholder": "https://example.com/v1/speech/tts"
+          "description": "Function endpoint used to synthesize question audio directly.",
+          "placeholder": "https://example.com/api/v1/speech/synthesize"
+        },
+        "voice": {
+          "title": "External Voice",
+          "description": "Choose the voice sent to the external synthesis endpoint.",
+          "label": "Voice",
+          "options": {
+            "ava": "Ava (en-US)",
+            "andrew": "Andrew (en-US)"
+          }
         },
         "errors": {
           "required": "This field is required",

@@ -309,7 +309,11 @@ pub struct AppSettings {
     #[serde(default)]
     pub tts_external_token_endpoint: Option<String>,
     #[serde(default)]
+    pub tts_external_token_api_key: Option<String>,
+    #[serde(default)]
     pub tts_external_endpoint: Option<String>,
+    #[serde(default)]
+    pub tts_external_voice_name: Option<String>,
     #[serde(default)]
     pub selected_tts_model: Option<String>,
     #[serde(default)]
@@ -1018,7 +1022,9 @@ pub fn get_default_settings() -> AppSettings {
         tts_enabled: default_tts_enabled(),
         tts_provider_mode: default_tts_provider_mode(),
         tts_external_token_endpoint: None,
+        tts_external_token_api_key: None,
         tts_external_endpoint: None,
+        tts_external_voice_name: None,
         selected_tts_model: None,
         tts_model_unload_timeout: None,
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
