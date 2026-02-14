@@ -161,6 +161,8 @@ pub(crate) async fn run_cleanup_step(
             transcript,
             &settings.username,
             &settings.rank,
+            &settings.agency,
+            &settings.jurisdiction,
         )
         .await
         .map_err(|err| err.message);
@@ -173,6 +175,8 @@ pub(crate) async fn run_cleanup_step(
         "",
         &settings.username,
         &settings.rank,
+        &settings.agency,
+        &settings.jurisdiction,
     );
     let model = resolve_external_model(settings, &provider.id)?;
 
@@ -227,6 +231,8 @@ pub(crate) async fn run_question_step(
         &qa_block,
         &settings.username,
         &settings.rank,
+        &settings.agency,
+        &settings.jurisdiction,
     );
     let provider = settings
         .active_post_process_provider()
@@ -250,6 +256,8 @@ pub(crate) async fn run_question_step(
             qa_entries,
             &settings.username,
             &settings.rank,
+            &settings.agency,
+            &settings.jurisdiction,
         )
         .await
         .map_err(|err| err.message);
@@ -309,6 +317,8 @@ pub(crate) async fn run_report_step(
         &qa_block,
         &settings.username,
         &settings.rank,
+        &settings.agency,
+        &settings.jurisdiction,
     );
     let provider = settings
         .active_post_process_provider()
@@ -332,6 +342,8 @@ pub(crate) async fn run_report_step(
             qa_entries,
             &settings.username,
             &settings.rank,
+            &settings.agency,
+            &settings.jurisdiction,
         )
         .await
         .map(|output| output.narrative)

@@ -423,6 +423,8 @@ pub fn run() {
         shortcut::change_post_process_qa_enabled_setting,
         shortcut::change_username_setting,
         shortcut::change_rank_setting,
+        shortcut::change_agency_setting,
+        shortcut::change_jurisdiction_setting,
         shortcut::change_experimental_enabled_setting,
         shortcut::change_post_process_base_url_setting,
         shortcut::change_post_process_api_key_setting,

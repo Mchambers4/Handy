@@ -123,6 +123,9 @@ const settingUpdaters: {
     commands.changePostProcessQaEnabledSetting(value as boolean),
   username: (value) => commands.changeUsernameSetting(value as string),
   rank: (value) => commands.changeRankSetting(value as string),
+  agency: (value) => commands.changeAgencySetting(value as string),
+  jurisdiction: (value) =>
+    commands.changeJurisdictionSetting(value as string),
   post_process_selected_prompt_id: (value) =>
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>

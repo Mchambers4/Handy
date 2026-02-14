@@ -9,8 +9,12 @@ export const UserIdentitySettings: React.FC = () => {
   const { getSetting, updateSetting, isUpdating } = useSettings();
   const username = getSetting("username") || "";
   const rank = getSetting("rank") || "";
+  const agency = getSetting("agency") || "";
+  const jurisdiction = getSetting("jurisdiction") || "";
   const [usernameDraft, setUsernameDraft] = useState("");
   const [rankDraft, setRankDraft] = useState("");
+  const [agencyDraft, setAgencyDraft] = useState("");
+  const [jurisdictionDraft, setJurisdictionDraft] = useState("");
 
   useEffect(() => {
     setUsernameDraft(username);
@@ -19,6 +23,14 @@ export const UserIdentitySettings: React.FC = () => {
   useEffect(() => {
     setRankDraft(rank);
   }, [rank]);
+
+  useEffect(() => {
+    setAgencyDraft(agency);
+  }, [agency]);
+
+  useEffect(() => {
+    setJurisdictionDraft(jurisdiction);
+  }, [jurisdiction]);
 
   return (
     <div className="space-y-4">
@@ -63,6 +75,52 @@ export const UserIdentitySettings: React.FC = () => {
           }}
           placeholder={t("settings.general.identity.rank.placeholder")}
           disabled={isUpdating("rank")}
+          variant="compact"
+          className="min-w-[320px]"
+        />
+      </SettingContainer>
+
+      <SettingContainer
+        title={t("settings.general.identity.agency.title")}
+        description={t("settings.general.identity.agency.description")}
+        descriptionMode="tooltip"
+        layout="horizontal"
+        grouped={true}
+      >
+        <Input
+          type="text"
+          value={agencyDraft}
+          onChange={(event) => setAgencyDraft(event.target.value)}
+          onBlur={() => {
+            if (agencyDraft !== agency) {
+              void updateSetting("agency", agencyDraft);
+            }
+          }}
+          placeholder={t("settings.general.identity.agency.placeholder")}
+          disabled={isUpdating("agency")}
+          variant="compact"
+          className="min-w-[320px]"
+        />
+      </SettingContainer>
+
+      <SettingContainer
+        title={t("settings.general.identity.jurisdiction.title")}
+        description={t("settings.general.identity.jurisdiction.description")}
+        descriptionMode="tooltip"
+        layout="horizontal"
+        grouped={true}
+      >
+        <Input
+          type="text"
+          value={jurisdictionDraft}
+          onChange={(event) => setJurisdictionDraft(event.target.value)}
+          onBlur={() => {
+            if (jurisdictionDraft !== jurisdiction) {
+              void updateSetting("jurisdiction", jurisdictionDraft);
+            }
+          }}
+          placeholder={t("settings.general.identity.jurisdiction.placeholder")}
+          disabled={isUpdating("jurisdiction")}
           variant="compact"
           className="min-w-[320px]"
         />

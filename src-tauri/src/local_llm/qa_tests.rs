@@ -35,6 +35,8 @@ fn question_prompt_errors_on_missing_model_path() {
         &qa_entries,
         "",
         "",
+        "",
+        "",
     );
     let err = result.expect_err("expected missing model path error");
     assert!(err.message.contains("model path"));
@@ -117,9 +119,29 @@ fn render_prompt_template_supports_cleaned_transcript_tag() {
         "(none)",
         "",
         "",
+        "",
+        "",
     );
 
     assert!(rendered.contains("Transcript: raw transcript"));
     assert!(rendered.contains("Cleaned: cleaned transcript"));
     assert!(rendered.contains("Q&A: (none)"));
+}
+
+#[test]
+fn render_prompt_template_supports_agency_and_jurisdiction_tags() {
+    let template = "Agency: {{agency}}\nJurisdiction: {{jurisdiction}}";
+    let rendered = render_prompt_template(
+        template,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Metro PD",
+        "District 12",
+    );
+
+    assert!(rendered.contains("Agency: Metro PD"));
+    assert!(rendered.contains("Jurisdiction: District 12"));
 }

@@ -348,6 +348,10 @@ pub struct AppSettings {
     pub username: String,
     #[serde(default)]
     pub rank: String,
+    #[serde(default)]
+    pub agency: String,
+    #[serde(default)]
+    pub jurisdiction: String,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -1042,6 +1046,8 @@ pub fn get_default_settings() -> AppSettings {
         post_process_qa_enabled: default_post_process_qa_enabled(),
         username: String::new(),
         rank: String::new(),
+        agency: String::new(),
+        jurisdiction: String::new(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),

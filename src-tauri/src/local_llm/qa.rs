@@ -41,6 +41,8 @@ pub fn run_question_prompt(
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
+    agency: &str,
+    jurisdiction: &str,
 )-> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
@@ -51,6 +53,8 @@ pub fn run_question_prompt(
         &qa_block,
         username,
         rank,
+        agency,
+        jurisdiction,
     );
 
     let mut question_settings = settings.clone();
@@ -103,6 +107,8 @@ pub async fn run_question_prompt_server(
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
+    agency: &str,
+    jurisdiction: &str,
 ) -> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
@@ -113,6 +119,8 @@ pub async fn run_question_prompt_server(
         &qa_block,
         username,
         rank,
+        agency,
+        jurisdiction,
     );
 
     let mut question_settings = settings.clone();
@@ -157,6 +165,8 @@ pub fn run_final_prompt(
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
+    agency: &str,
+    jurisdiction: &str,
 ) -> Result<FinalPromptOutput, LocalLlmError> {
     let mut final_settings = settings.clone();
     if final_settings.max_tokens < 256 {
@@ -171,6 +181,8 @@ pub fn run_final_prompt(
         &qa_block,
         username,
         rank,
+        agency,
+        jurisdiction,
     );
 
     let result = runner.run_hello(Some(prompt.clone()), &final_settings);
@@ -246,6 +258,8 @@ pub async fn run_final_prompt_server(
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
+    agency: &str,
+    jurisdiction: &str,
 ) -> Result<FinalPromptOutput, LocalLlmError> {
     let mut final_settings = settings.clone();
     if final_settings.max_tokens < 256 {
@@ -260,6 +274,8 @@ pub async fn run_final_prompt_server(
         &qa_block,
         username,
         rank,
+        agency,
+        jurisdiction,
     );
 
     let model_path = resolve_model_path(app, settings).await?;
@@ -324,6 +340,8 @@ pub async fn run_cleanup_prompt_server(
     transcript: &str,
     username: &str,
     rank: &str,
+    agency: &str,
+    jurisdiction: &str,
 ) -> Result<String, LocalLlmError> {
     let mut cleanup_settings = settings.clone();
     if cleanup_settings.max_tokens < 256 {
@@ -337,6 +355,8 @@ pub async fn run_cleanup_prompt_server(
         "",
         username,
         rank,
+        agency,
+        jurisdiction,
     );
     let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(
@@ -391,6 +411,8 @@ pub fn render_prompt_template(
     qa_block: &str,
     username: &str,
     rank: &str,
+    agency: &str,
+    jurisdiction: &str,
 ) -> String {
     template
         .replace("{{transcript}}", transcript)
@@ -401,6 +423,8 @@ pub fn render_prompt_template(
         .replace("{{turn_index}}", "")
         .replace("{{username}}", username)
         .replace("{{rank}}", rank)
+        .replace("{{agency}}", agency)
+        .replace("{{jurisdiction}}", jurisdiction)
 }
 
 pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {

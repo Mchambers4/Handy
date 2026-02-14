@@ -173,6 +173,16 @@
           "title": "Rank",
           "description": "Your rank for report prompts.",
           "placeholder": "Enter your rank"
+        },
+        "agency": {
+          "title": "Agency",
+          "description": "Your agency for report prompts.",
+          "placeholder": "Enter your agency"
+        },
+        "jurisdiction": {
+          "title": "Jurisdiction",
+          "description": "Your jurisdiction for report prompts.",
+          "placeholder": "Enter your jurisdiction"
         }
       },
       "shortcut": {
@@ -372,7 +382,7 @@
         },
         "counter": "{{count}} / {{max}} chars",
         "save": "Save",
-        "promptTip": "Tip: You can use placeholders like <code>{{transcript}}</code>, <code>{{output}}</code>, <code>{{username}}</code>, and <code>{{rank}}</code> in your prompts.",
+        "promptTip": "Tip: You can use placeholders like <code>{{transcript}}</code>, <code>{{output}}</code>, <code>{{username}}</code>, <code>{{rank}}</code>, <code>{{agency}}</code>, and <code>{{jurisdiction}}</code> in your prompts.",
         "errors": {
           "empty": "Prompt cannot be empty",
           "tooLong": "Prompt exceeds {{max}} characters",
