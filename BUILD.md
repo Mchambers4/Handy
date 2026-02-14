@@ -64,3 +64,19 @@ bun install
 ```bash
 bun tauri dev
 ```
+
+### Optional: Bundle Piper for Local TTS
+
+If you want local TTS question playback without installing `piper` globally, set
+`HANDY_PIPER_PATH` to a Piper executable (or its containing directory) before
+building/running. The build script will copy it to `src-tauri/resources/piper/`.
+
+```bash
+# macOS/Linux
+export HANDY_PIPER_PATH="/absolute/path/to/piper"
+bun run tauri dev
+
+# Windows PowerShell
+$env:HANDY_PIPER_PATH="C:\absolute\path\to\piper.exe"
+bun run tauri dev
+```

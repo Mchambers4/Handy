@@ -4,6 +4,10 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
 
+fn sidecar_config_path(model_path: &PathBuf) -> PathBuf {
+    PathBuf::from(format!("{}.json", model_path.to_string_lossy()))
+}
+
 #[test]
 fn normalize_huggingface_blob_url_to_resolve_url() {
     let blob_url = "https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/joe/medium/en_US-joe-medium.onnx";
@@ -70,12 +74,21 @@ fn piper_smoke_generates_and_cleans_wav_when_available() {
         return;
     }
 
+    let config_path = sidecar_config_path(&model_path);
+    if !config_path.exists() {
+        eprintln!(
+            "Skipping Piper smoke test: config file does not exist at {}",
+            config_path.display()
+        );
+        return;
+    }
+
     let wav_path = std::env::temp_dir().join(format!(
         "handy-tts-smoke-{}.wav",
         chrono::Utc::now().timestamp_millis()
     ));
 
-    TtsManager::run_piper_cli_to_wav("Smoke test sentence", &model_path, &wav_path)
+    TtsManager::run_piper_cli_to_wav("Smoke test sentence", &model_path, &config_path, &wav_path)
         .expect("piper smoke generation");
 
     assert!(wav_path.exists(), "Expected output WAV to exist");
@@ -98,6 +111,7 @@ fn piper_generation_failure_is_non_blocking_and_returns_error() {
     }
 
     let missing_model_path = PathBuf::from("this/path/does/not/exist/model.onnx");
+    let missing_config_path = PathBuf::from("this/path/does/not/exist/model.onnx.json");
     let wav_path = std::env::temp_dir().join(format!(
         "handy-tts-failure-{}.wav",
         chrono::Utc::now().timestamp_millis()
@@ -107,6 +121,7 @@ fn piper_generation_failure_is_non_blocking_and_returns_error() {
     let result = TtsManager::run_piper_cli_to_wav(
         "This should fail quickly",
         &missing_model_path,
+        &missing_config_path,
         &wav_path,
     );
     let elapsed = start.elapsed();
@@ -155,13 +170,22 @@ fn cold_start_latency_benchmark_meets_sc001_when_enabled() {
         return;
     }
 
+    let config_path = sidecar_config_path(&model_path);
+    if !config_path.exists() {
+        eprintln!(
+            "Skipping cold start latency benchmark: config file does not exist at {}",
+            config_path.display()
+        );
+        return;
+    }
+
     let wav_path = std::env::temp_dir().join(format!(
         "handy-tts-cold-{}.wav",
         chrono::Utc::now().timestamp_millis()
     ));
 
     let start = Instant::now();
-    TtsManager::run_piper_cli_to_wav("Cold start benchmark", &model_path, &wav_path)
+    TtsManager::run_piper_cli_to_wav("Cold start benchmark", &model_path, &config_path, &wav_path)
         .expect("cold start piper run");
     let elapsed = start.elapsed();
 
@@ -210,11 +234,20 @@ fn warm_start_latency_benchmark_meets_sc002_when_enabled() {
         return;
     }
 
+    let config_path = sidecar_config_path(&model_path);
+    if !config_path.exists() {
+        eprintln!(
+            "Skipping warm start latency benchmark: config file does not exist at {}",
+            config_path.display()
+        );
+        return;
+    }
+
     let warmup_path = std::env::temp_dir().join(format!(
         "handy-tts-warmup-{}.wav",
         chrono::Utc::now().timestamp_millis()
     ));
-    TtsManager::run_piper_cli_to_wav("Warmup", &model_path, &warmup_path)
+    TtsManager::run_piper_cli_to_wav("Warmup", &model_path, &config_path, &warmup_path)
         .expect("warmup piper run");
     fs::remove_file(&warmup_path).expect("cleanup warmup wav");
 
@@ -223,7 +256,7 @@ fn warm_start_latency_benchmark_meets_sc002_when_enabled() {
         chrono::Utc::now().timestamp_millis()
     ));
     let start = Instant::now();
-    TtsManager::run_piper_cli_to_wav("Warm benchmark", &model_path, &measured_path)
+    TtsManager::run_piper_cli_to_wav("Warm benchmark", &model_path, &config_path, &measured_path)
         .expect("warm benchmark piper run");
     let elapsed = start.elapsed();
 

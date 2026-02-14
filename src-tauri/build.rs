@@ -7,9 +7,97 @@ fn main() {
     } else {
         println!("cargo:warning=internal-llm feature disabled; skipping llama.cpp build");
     }
+    copy_bundled_piper_binary();
     generate_tray_translations();
 
     tauri_build::build()
+}
+
+fn copy_bundled_piper_binary() {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    println!("cargo:rerun-if-env-changed=HANDY_PIPER_PATH");
+
+    let Some(configured_path) = std::env::var("HANDY_PIPER_PATH")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    else {
+        return;
+    };
+
+    let configured = PathBuf::from(&configured_path);
+    let binary_name = if cfg!(target_os = "windows") {
+        "piper.exe"
+    } else {
+        "piper"
+    };
+
+    let source_binary = if configured.is_dir() {
+        configured.join(binary_name)
+    } else {
+        configured.clone()
+    };
+
+    if !source_binary.exists() {
+        println!(
+            "cargo:warning=HANDY_PIPER_PATH set but Piper binary was not found at {}",
+            source_binary.display()
+        );
+        return;
+    }
+
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| Path::new(".").to_path_buf());
+    let resources_dir = manifest_dir.join("resources").join("piper");
+    if let Err(err) = fs::create_dir_all(&resources_dir) {
+        println!(
+            "cargo:warning=Failed to create resources/piper directory: {}",
+            err
+        );
+        return;
+    }
+
+    let output_binary = resources_dir.join(binary_name);
+    if let Err(err) = fs::copy(&source_binary, &output_binary) {
+        println!(
+            "cargo:warning=Failed to copy bundled Piper binary from {} to {}: {}",
+            source_binary.display(),
+            output_binary.display(),
+            err
+        );
+        return;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(source_dir) = source_binary.parent() {
+            if let Ok(entries) = fs::read_dir(source_dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path
+                        .extension()
+                        .and_then(|ext| ext.to_str())
+                        .map(|ext| ext.eq_ignore_ascii_case("dll"))
+                        .unwrap_or(false)
+                    {
+                        if let Some(file_name) = path.file_name() {
+                            let target = resources_dir.join(file_name);
+                            if let Err(err) = fs::copy(&path, &target) {
+                                println!(
+                                    "cargo:warning=Failed to copy Piper dependency {}: {}",
+                                    path.display(),
+                                    err
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn build_llama_cpp() {

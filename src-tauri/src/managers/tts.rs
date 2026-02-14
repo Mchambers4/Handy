@@ -52,8 +52,179 @@ pub struct TtsManager {
 }
 
 impl TtsManager {
-    fn piper_command_candidates() -> Vec<String> {
+    fn model_config_path(&self, model_id: &str) -> PathBuf {
+        self.models_dir.join(model_id).join("model.onnx.json")
+    }
+
+    fn config_path_for_model_path(model_path: &std::path::Path) -> PathBuf {
+        PathBuf::from(format!("{}.json", model_path.to_string_lossy()))
+    }
+
+    fn find_model_dir_for_id(&self, model_id: &str) -> Option<(String, PathBuf)> {
+        let exact = self.models_dir.join(model_id);
+        if exact.is_dir() {
+            return Some((model_id.to_string(), exact));
+        }
+
+        let entries = fs::read_dir(&self.models_dir).ok()?;
+        for entry in entries.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+
+            if !file_type.is_dir() {
+                continue;
+            }
+
+            let dir_name = entry.file_name().to_string_lossy().to_string();
+            if dir_name.eq_ignore_ascii_case(model_id) {
+                return Some((dir_name, entry.path()));
+            }
+        }
+
+        None
+    }
+
+    fn find_any_onnx_in_dir(&self, model_dir: &std::path::Path) -> Option<PathBuf> {
+        let entries = fs::read_dir(model_dir).ok()?;
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("onnx"))
+            {
+                return Some(path);
+            }
+        }
+
+        None
+    }
+
+    fn find_any_json_in_dir(&self, model_dir: &std::path::Path) -> Option<PathBuf> {
+        let entries = fs::read_dir(model_dir).ok()?;
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            {
+                return Some(path);
+            }
+        }
+
+        None
+    }
+
+    fn resolve_model_config_file_path(&self, model_path: &std::path::Path) -> Option<PathBuf> {
+        let default_path = Self::config_path_for_model_path(model_path);
+        if default_path.exists() {
+            return Some(default_path);
+        }
+
+        let model_dir = model_path.parent()?;
+        self.find_any_json_in_dir(model_dir)
+    }
+
+    fn derive_model_config_download_url(model_url: &str) -> Result<String> {
+        let mut parsed = reqwest::Url::parse(model_url)
+            .map_err(|err| anyhow::anyhow!("Invalid TTS model URL '{}': {}", model_url, err))?;
+
+        let path = parsed.path().to_string();
+        let config_path = if path.ends_with(".onnx") {
+            format!("{}.json", path)
+        } else {
+            format!("{}.onnx.json", path)
+        };
+
+        parsed.set_path(&config_path);
+        Ok(parsed.to_string())
+    }
+
+    fn model_id_aliases(model_id: &str) -> &'static [&'static str] {
+        match model_id {
+            "piper-en-us-amy-low" => &["piper-en-us-joe-medium"],
+            "piper-en-us-joe-medium" => &["piper-en-us-amy-low"],
+            _ => &[],
+        }
+    }
+
+    fn resolve_installed_model_file_path(&self, model_id: &str) -> Option<(String, PathBuf)> {
+        if let Some((resolved_dir, model_dir)) = self.find_model_dir_for_id(model_id) {
+            let direct = model_dir.join("model.onnx");
+            if direct.exists() {
+                return Some((resolved_dir, direct));
+            }
+
+            if let Some(path) = self.find_any_onnx_in_dir(&model_dir) {
+                return Some((resolved_dir, path));
+            }
+        }
+
+        for alias in Self::model_id_aliases(model_id) {
+            if let Some((resolved_dir, model_dir)) = self.find_model_dir_for_id(alias) {
+                let alias_path = model_dir.join("model.onnx");
+                if alias_path.exists() {
+                    return Some((resolved_dir, alias_path));
+                }
+
+                if let Some(path) = self.find_any_onnx_in_dir(&model_dir) {
+                    return Some((resolved_dir, path));
+                }
+            }
+        }
+
+        None
+    }
+
+    fn describe_models_dir(&self) -> String {
+        let mut lines = vec![format!("models_dir={}", self.models_dir.display())];
+        let entries = match fs::read_dir(&self.models_dir) {
+            Ok(entries) => entries,
+            Err(err) => {
+                lines.push(format!("read_dir_error={}", err));
+                return lines.join("; ");
+            }
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if path.is_dir() {
+                let model_onnx = path.join("model.onnx");
+                lines.push(format!(
+                    "dir:{} model.onnx_exists={}",
+                    name,
+                    model_onnx.exists()
+                ));
+            } else {
+                lines.push(format!("file:{}", name));
+            }
+        }
+
+        lines.join("; ")
+    }
+
+    fn piper_command_candidates(&self) -> Vec<String> {
         let mut candidates: Vec<String> = Vec::new();
+
+        let bundled_binary_name = if cfg!(target_os = "windows") {
+            "piper.exe"
+        } else {
+            "piper"
+        };
+
+        if let Ok(path) = self.app_handle.path().resolve(
+            format!("resources/piper/{}", bundled_binary_name),
+            tauri::path::BaseDirectory::Resource,
+        ) {
+            if path.exists() {
+                candidates.push(path.to_string_lossy().to_string());
+            }
+        }
 
         if let Ok(path) = std::env::var("HANDY_PIPER_PATH") {
             let trimmed = path.trim();
@@ -161,9 +332,15 @@ impl TtsManager {
 
         for model in models.values_mut() {
             let model_path = self.models_dir.join(&model.id).join("model.onnx");
+            let config_path = self.model_config_path(&model.id);
             let partial_path = self.models_dir.join(format!("{}.partial", model.id));
 
-            model.installed = model_path.exists();
+            model.installed = (model_path.exists() && config_path.exists())
+                || Self::model_id_aliases(&model.id)
+                    .iter()
+                    .any(|alias| {
+                        self.model_file_path(alias).exists() && self.model_config_path(alias).exists()
+                    });
             model.downloading = false;
             model.partial_size = if partial_path.exists() {
                 partial_path.metadata().map(|m| m.len()).unwrap_or(0)
@@ -195,9 +372,19 @@ impl TtsManager {
         }
 
         let model_path = model_dir.join("model.onnx");
+        let config_path = model_dir.join("model.onnx.json");
         let partial_path = self.models_dir.join(format!("{}.partial", model_info.id));
+        let config_partial_path = self
+            .models_dir
+            .join(format!("{}.config.partial", model_info.id));
 
-        if model_path.exists() {
+        let model_exists = model_path.exists();
+        let config_exists = config_path.exists()
+            || self
+                .resolve_model_config_file_path(&model_path)
+                .is_some_and(|resolved| resolved.exists());
+
+        if model_exists && config_exists {
             self.update_download_status()?;
             return Ok(());
         }
@@ -215,30 +402,52 @@ impl TtsManager {
         );
 
         let client = reqwest::Client::new();
-        let response = client.get(&normalized_url).send().await?;
-        if !response.status().is_success() {
-            return Err(anyhow::anyhow!(
-                "Failed to download TTS model: HTTP {}",
-                response.status()
-            ));
+
+        if !model_exists {
+            let response = client.get(&normalized_url).send().await?;
+            if !response.status().is_success() {
+                return Err(anyhow::anyhow!(
+                    "Failed to download TTS model: HTTP {}",
+                    response.status()
+                ));
+            }
+
+            let total_size = response.content_length().unwrap_or(0);
+            let mut downloaded: u64 = 0;
+            let mut file = File::create(&partial_path)?;
+            let mut stream = response.bytes_stream();
+
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk?;
+                file.write_all(&chunk)?;
+                downloaded += chunk.len() as u64;
+
+                let progress = Self::build_download_progress(model_id, downloaded, total_size);
+
+                let _ = self.app_handle.emit("tts-download-progress", &progress);
+            }
+
+            fs::rename(&partial_path, &model_path)?;
         }
 
-        let total_size = response.content_length().unwrap_or(0);
-        let mut downloaded: u64 = 0;
-        let mut file = File::create(&partial_path)?;
-        let mut stream = response.bytes_stream();
+        if !config_exists {
+            let config_download_url = Self::derive_model_config_download_url(&normalized_url)?;
+            Self::validate_model_download_url(&config_download_url)?;
 
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk?;
-            file.write_all(&chunk)?;
-            downloaded += chunk.len() as u64;
+            let response = client.get(&config_download_url).send().await?;
+            if !response.status().is_success() {
+                return Err(anyhow::anyhow!(
+                    "Failed to download TTS model config: HTTP {} ({})",
+                    response.status(),
+                    config_download_url
+                ));
+            }
 
-            let progress = Self::build_download_progress(model_id, downloaded, total_size);
-
-            let _ = self.app_handle.emit("tts-download-progress", &progress);
+            let bytes = response.bytes().await?;
+            fs::write(&config_partial_path, &bytes)?;
+            fs::rename(&config_partial_path, &config_path)?;
         }
 
-        fs::rename(&partial_path, &model_path)?;
         self.update_download_status()?;
 
         let _ = self.app_handle.emit(
@@ -321,7 +530,7 @@ impl TtsManager {
         }
 
         let model_id = match settings.selected_tts_model {
-            Some(model_id) => model_id,
+            Some(model_id) => model_id.trim().to_string(),
             None => {
                 let message = "preflight: no TTS model selected";
                 self.emit_tts_error(message);
@@ -329,15 +538,41 @@ impl TtsManager {
             }
         };
 
-        let model_path = self.model_file_path(&model_id);
-        if !model_path.exists() {
+        if model_id.is_empty() {
+            let message = "preflight: selected TTS model is empty";
+            self.emit_tts_error(message);
+            return Err(anyhow::anyhow!(message));
+        }
+
+        let resolved_model = self.resolve_installed_model_file_path(&model_id);
+        let Some((resolved_model_id, model_path)) = resolved_model else {
             let message = format!(
-                "preflight: selected TTS model file not found at {}",
-                model_path.display()
+                "preflight: selected TTS model file not found at {} ({})",
+                self.model_file_path(&model_id).display(),
+                self.describe_models_dir()
             );
             self.emit_tts_error(&message);
             return Err(anyhow::anyhow!(message));
+        };
+
+        if resolved_model_id != model_id {
+            debug!(
+                "Resolved TTS model alias: selected={} resolved={} path={}",
+                model_id,
+                resolved_model_id,
+                model_path.display()
+            );
         }
+
+        let Some(model_config_path) = self.resolve_model_config_file_path(&model_path) else {
+            let message = format!(
+                "preflight: TTS model config file not found for {} (expected {})",
+                model_path.display(),
+                Self::config_path_for_model_path(&model_path).display()
+            );
+            self.emit_tts_error(&message);
+            return Err(anyhow::anyhow!(message));
+        };
 
         let temp_wav_path = std::env::temp_dir().join(format!(
             "handy-tts-{}.wav",
@@ -349,7 +584,8 @@ impl TtsManager {
             serde_json::json!({"playbackAttemptId": format!("tts-{}", chrono::Utc::now().timestamp_millis())}),
         );
 
-        if let Err(err) = self.run_piper_to_wav(text, &model_path, &temp_wav_path) {
+        if let Err(err) = self.run_piper_to_wav(text, &model_path, &model_config_path, &temp_wav_path)
+        {
             self.emit_tts_error(&err.to_string());
             let _ = fs::remove_file(&temp_wav_path);
             return Err(err);
@@ -399,23 +635,56 @@ impl TtsManager {
         Ok(())
     }
 
-    fn run_piper_to_wav(&self, text: &str, model_path: &PathBuf, wav_path: &PathBuf) -> Result<()> {
-        Self::run_piper_cli_to_wav(text, model_path, wav_path)
+    fn run_piper_to_wav(
+        &self,
+        text: &str,
+        model_path: &PathBuf,
+        model_config_path: &PathBuf,
+        wav_path: &PathBuf,
+    ) -> Result<()> {
+        let candidates = self.piper_command_candidates();
+        Self::run_piper_cli_to_wav_with_candidates(
+            text,
+            model_path,
+            model_config_path,
+            wav_path,
+            &candidates,
+        )
     }
 
+    #[cfg(test)]
     pub(crate) fn run_piper_cli_to_wav(
         text: &str,
         model_path: &PathBuf,
+        model_config_path: &PathBuf,
         wav_path: &PathBuf,
     ) -> Result<()> {
-        let candidates = Self::piper_command_candidates();
+        let candidates = vec!["piper".to_string(), "piper.exe".to_string()];
+        Self::run_piper_cli_to_wav_with_candidates(
+            text,
+            model_path,
+            model_config_path,
+            wav_path,
+            &candidates,
+        )
+    }
+
+    fn run_piper_cli_to_wav_with_candidates(
+        text: &str,
+        model_path: &PathBuf,
+        model_config_path: &PathBuf,
+        wav_path: &PathBuf,
+        candidates: &[String],
+    ) -> Result<()> {
         let mut spawn_errors: Vec<String> = Vec::new();
 
-        for candidate in &candidates {
+        for candidate in candidates {
             let mut command = Command::new(candidate);
             command
                 .arg("--model")
                 .arg(model_path)
+                .arg("--config")
+                .arg(model_config_path)
                 .arg("--output_file")
                 .arg(wav_path)
                 .stdin(Stdio::piped())
