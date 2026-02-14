@@ -191,11 +191,7 @@ impl Default for ModelUnloadTimeout {
 
 impl Default for PasteMethod {
     fn default() -> Self {
-        // Default to CtrlV for macOS and Windows, Direct for Linux
-        #[cfg(target_os = "linux")]
-        return PasteMethod::Direct;
-        #[cfg(not(target_os = "linux"))]
-        return PasteMethod::CtrlV;
+        PasteMethod::None
     }
 }
 
@@ -388,7 +384,7 @@ fn default_selected_language() -> String {
 }
 
 fn default_tts_enabled() -> bool {
-    false
+    true
 }
 
 fn default_overlay_position() -> OverlayPosition {

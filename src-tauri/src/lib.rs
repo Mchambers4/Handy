@@ -343,11 +343,11 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .show_menu_on_left_click(true)
         .icon_as_template(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "settings" => {
+            "open_notes" => {
                 show_main_window(app);
-            }
-            "copy_last_transcript" => {
-                tray::copy_last_transcript(app);
+                if let Err(e) = app.emit("tray-open-recording-history", ()) {
+                    log::error!("Failed to emit tray-open-recording-history event: {}", e);
+                }
             }
             "cancel" => {
                 use crate::utils::cancel_current_operation;

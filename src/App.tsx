@@ -175,6 +175,16 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const unlistenPromise = listen("tray-open-recording-history", () => {
+      setCurrentSection("history");
+    });
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
   const checkOnboardingStatus = async () => {
     try {
       if (platform() === "macos") {
