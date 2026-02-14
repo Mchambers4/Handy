@@ -14,14 +14,16 @@ import Onboarding, { AccessibilityOnboarding } from "./components/onboarding";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
-import {
-  commands,
-  type QuickHotkeyInterviewActivationPayload,
-} from "@/bindings";
+import { commands } from "@/bindings";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
 type OnboardingStep = "accessibility" | "model" | "done";
+
+type QuickHotkeyInterviewActivationPayload = {
+  recording_id: number;
+  qa_thread_id: string;
+};
 
 const isSectionEnabled = (section: SidebarSection, settings: any) =>
   SECTIONS_CONFIG[section]?.enabled(settings ?? {}) ?? false;
