@@ -189,6 +189,7 @@ impl QaAnswerState {
             .and_then(|state| state.get(thread_id).cloned())
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn clear_audio_mode(&self, thread_id: &str) {
         if let Ok(mut state) = self.thread_audio_modes.lock() {
             state.remove(thread_id);

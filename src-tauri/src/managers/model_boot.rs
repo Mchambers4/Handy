@@ -1,7 +1,7 @@
 use crate::managers::llm_models::LlmModelManager;
 use crate::managers::model::ModelManager;
 use crate::managers::model_boot_defaults::default_provisioning_manifest;
-use crate::managers::model_boot_registry::{InstallRegistry, ModelBootRegistry};
+use crate::managers::model_boot_registry::ModelBootRegistry;
 use crate::managers::model_boot_types::{
     BootPhase, BootStatus, CategoryInstallRecord, CategoryLifecycleStatus, CategoryState,
     ModelCategory, ProvisioningState, StartProvisioningResponse,
@@ -624,7 +624,4 @@ impl ModelBootManager {
         })
     }
 
-    pub fn load_registry(&self) -> Result<InstallRegistry> {
-        self.registry.load()
-    }
 }
