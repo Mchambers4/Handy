@@ -7,6 +7,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 - App data filesystem for models and temp WAV files; existing tauri-plugin-store-backed settings persistence (018-piper-tts-playback)
 - Rust (Tauri 2 backend, edition 2021), TypeScript + React (Vite frontend) + Tauri 2, tauri-specta, reqwest, tokio, futures-util, tauri-plugin-store, existing `ModelManager`/`LlmModelManager`/`TtsManager` (019-model-provisioning-gate)
 - App data filesystem (`models`, `llm_models`, `tts_models`) + persisted settings/store metadata (019-model-provisioning-gate)
+- Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, existing `TtsManager`, settings store (`tauri-plugin-store`), HTTP client (`reqwest`), existing QA playback hooks in `actions.rs` (020-azure-external-tts)
+- Existing app settings store for non-secret endpoint values; OS-backed secure secret storage for token API key; in-memory token cache per app session (020-azure-external-tts)
 
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
@@ -55,10 +57,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 020-azure-external-tts: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, existing `TtsManager`, settings store (`tauri-plugin-store`), HTTP client (`reqwest`), existing QA playback hooks in `actions.rs`
 - 019-model-provisioning-gate: Added Rust (Tauri 2 backend, edition 2021), TypeScript + React (Vite frontend) + Tauri 2, tauri-specta, reqwest, tokio, futures-util, tauri-plugin-store, existing `ModelManager`/`LlmModelManager`/`TtsManager`
 - 018-piper-tts-playback: Added Rust (stable, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri state + events, existing model managers (`model.rs`, `llm_models.rs`), existing Q&A manager (`qa.rs`), existing settings store (`settings.rs`), Piper CLI subprocess integration
 
-- 017-reenable-auto-updates: Added Rust (stable), TypeScript/React, YAML GitHub Actions workflows + Tauri v2, `tauri-plugin-updater`, GitHub Actions, `tauri-apps/tauri-action`
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

@@ -172,6 +172,17 @@ pub enum KeyboardImplementation {
     HandyKeys,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum TtsProviderMode {
+    Internal,
+    External,
+}
+
+fn default_tts_provider_mode() -> TtsProviderMode {
+    TtsProviderMode::Internal
+}
+
 impl Default for KeyboardImplementation {
     fn default() -> Self {
         // Default to HandyKeys only on macOS where it's well-tested.
@@ -293,6 +304,16 @@ pub struct AppSettings {
     pub selected_llm_model_id: Option<String>,
     #[serde(default = "default_tts_enabled")]
     pub tts_enabled: bool,
+    #[serde(default = "default_tts_provider_mode")]
+    pub tts_provider_mode: TtsProviderMode,
+    #[serde(default)]
+    pub tts_external_token_endpoint: Option<String>,
+    #[serde(default)]
+    pub tts_external_token_api_key: Option<String>,
+    #[serde(default)]
+    pub tts_external_endpoint: Option<String>,
+    #[serde(default)]
+    pub tts_external_voice_name: Option<String>,
     #[serde(default)]
     pub selected_tts_model: Option<String>,
     #[serde(default)]
@@ -999,6 +1020,11 @@ pub fn get_default_settings() -> AppSettings {
         local_llm_hello_model_path: None,
         selected_llm_model_id: None,
         tts_enabled: default_tts_enabled(),
+        tts_provider_mode: default_tts_provider_mode(),
+        tts_external_token_endpoint: None,
+        tts_external_token_api_key: None,
+        tts_external_endpoint: None,
+        tts_external_voice_name: None,
         selected_tts_model: None,
         tts_model_unload_timeout: None,
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),

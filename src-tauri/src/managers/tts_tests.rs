@@ -1,4 +1,4 @@
-use super::tts::TtsManager;
+use super::tts::{ExternalSynthesisResponse, TtsManager};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -267,4 +267,133 @@ fn warm_start_latency_benchmark_meets_sc002_when_enabled() {
     );
 
     fs::remove_file(&measured_path).expect("cleanup warm benchmark wav");
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_stream_audio() {
+    let bytes = vec![0x52, 0x49, 0x46, 0x46];
+    let normalized = TtsManager::normalize_external_synthesis_payload(Some("audio/wav"), &bytes)
+        .expect("stream payload should normalize");
+
+    match normalized {
+        ExternalSynthesisResponse::StreamWav(payload) => assert_eq!(payload, bytes),
+        ExternalSynthesisResponse::FileUrl(_) => panic!("expected stream payload"),
+    }
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_file_url_shape() {
+    let body = br#"{"file_url":"https://example.test/audio.wav"}"#;
+    let normalized = TtsManager::normalize_external_synthesis_payload(
+        Some("application/json"),
+        body,
+    )
+    .expect("file payload should normalize");
+
+    match normalized {
+        ExternalSynthesisResponse::FileUrl(url) => {
+            assert_eq!(url, "https://example.test/audio.wav")
+        }
+        ExternalSynthesisResponse::StreamWav(_) => panic!("expected file-url payload"),
+    }
+}
+
+#[test]
+fn normalize_external_synthesis_payload_rejects_non_audio_non_file_payloads() {
+    let body = br#"{"status":"ok"}"#;
+    let result = TtsManager::normalize_external_synthesis_payload(Some("application/json"), body);
+    assert!(result.is_err());
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_octet_stream_audio() {
+    let bytes = vec![0x52, 0x49, 0x46, 0x46, 0x00, 0x01];
+    let normalized =
+        TtsManager::normalize_external_synthesis_payload(Some("application/octet-stream"), &bytes)
+            .expect("octet-stream audio should normalize");
+
+    match normalized {
+        ExternalSynthesisResponse::StreamWav(payload) => assert_eq!(payload, bytes),
+        ExternalSynthesisResponse::FileUrl(_) => panic!("expected stream payload"),
+    }
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_riff_bytes_without_content_type() {
+    let bytes = vec![0x52, 0x49, 0x46, 0x46, 0x12, 0x34];
+    let normalized = TtsManager::normalize_external_synthesis_payload(None, &bytes)
+        .expect("riff bytes should normalize as audio");
+
+    match normalized {
+        ExternalSynthesisResponse::StreamWav(payload) => assert_eq!(payload, bytes),
+        ExternalSynthesisResponse::FileUrl(_) => panic!("expected stream payload"),
+    }
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_plain_text_url() {
+    let body = b"https://example.test/audio.wav\n";
+    let normalized = TtsManager::normalize_external_synthesis_payload(Some("text/plain"), body)
+        .expect("plain text url should normalize");
+
+    match normalized {
+        ExternalSynthesisResponse::FileUrl(url) => {
+            assert_eq!(url, "https://example.test/audio.wav")
+        }
+        ExternalSynthesisResponse::StreamWav(_) => panic!("expected file-url payload"),
+    }
+}
+
+#[test]
+fn provider_switch_marks_previous_request_as_canceled() {
+    let request_id = "tts-request-7";
+
+    assert!(!TtsManager::is_request_canceled(Some(request_id), request_id));
+    assert!(TtsManager::is_request_canceled(None, request_id));
+}
+
+#[test]
+fn replacing_active_request_cancels_stale_request() {
+    let stale_request_id = "tts-request-4";
+    let active_request_id = "tts-request-5";
+
+    assert!(TtsManager::is_request_canceled(
+        Some(active_request_id),
+        stale_request_id
+    ));
+    assert!(!TtsManager::is_request_canceled(
+        Some(active_request_id),
+        active_request_id
+    ));
+}
+
+#[test]
+fn azure_speech_endpoint_detection_matches_expected_shape() {
+    assert!(TtsManager::is_azure_speech_tts_endpoint(
+        "https://eastus.tts.speech.microsoft.com/cognitiveservices/v1"
+    ));
+    assert!(!TtsManager::is_azure_speech_tts_endpoint(
+        "https://example.com/cognitiveservices/v1"
+    ));
+    assert!(!TtsManager::is_azure_speech_tts_endpoint(
+        "https://eastus.tts.speech.microsoft.com/some/other/path"
+    ));
+}
+
+#[test]
+fn azure_ssml_builder_escapes_text_content() {
+    let ssml = TtsManager::build_azure_tts_ssml(
+        "A & B < C > D \"q\" 'x'",
+        Some("en-US-Andrew:DragonHDLatestNeural"),
+    );
+
+    assert!(ssml.contains("<speak version='1.0'"));
+    assert!(ssml.contains("en-US-Andrew:DragonHDLatestNeural"));
+    assert!(ssml.contains("A &amp; B &lt; C &gt; D &quot;q&quot; &apos;x&apos;"));
+}
+
+#[test]
+fn azure_ssml_builder_defaults_to_ava_voice() {
+    let ssml = TtsManager::build_azure_tts_ssml("hello", None);
+    assert!(ssml.contains("en-US-Ava:DragonHDLatestNeural"));
 }

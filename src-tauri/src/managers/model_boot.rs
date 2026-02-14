@@ -7,6 +7,7 @@ use crate::managers::model_boot_types::{
     ModelCategory, ProvisioningState, StartProvisioningResponse,
 };
 use crate::managers::tts::TtsManager;
+use crate::settings::{get_settings, write_settings, AppSettings};
 use anyhow::Result;
 use std::fs;
 use std::sync::{Arc, Mutex};
@@ -87,6 +88,42 @@ fn format_category_error(category: &ModelCategory, err: &str) -> String {
     };
 
     format!("{} provisioning failed: {}", category_label, err)
+}
+
+pub(crate) fn apply_default_model_selections_if_missing(
+    settings: &mut AppSettings,
+    default_stt_model_id: &str,
+    default_llm_model_id: &str,
+    default_tts_model_id: &str,
+) -> bool {
+    let mut changed = false;
+
+    if settings.selected_model.trim().is_empty() {
+        settings.selected_model = default_stt_model_id.to_string();
+        changed = true;
+    }
+
+    let llm_missing = settings
+        .selected_llm_model_id
+        .as_ref()
+        .map(|id| id.trim().is_empty())
+        .unwrap_or(true);
+    if llm_missing {
+        settings.selected_llm_model_id = Some(default_llm_model_id.to_string());
+        changed = true;
+    }
+
+    let tts_missing = settings
+        .selected_tts_model
+        .as_ref()
+        .map(|id| id.trim().is_empty())
+        .unwrap_or(true);
+    if tts_missing {
+        settings.selected_tts_model = Some(default_tts_model_id.to_string());
+        changed = true;
+    }
+
+    changed
 }
 
 impl ModelBootManager {
@@ -205,6 +242,23 @@ impl ModelBootManager {
         (stt, llm, tts)
     }
 
+    fn ensure_default_model_selections_if_missing(
+        app_handle: &AppHandle,
+        default_stt_model_id: &str,
+        default_llm_model_id: &str,
+        default_tts_model_id: &str,
+    ) {
+        let mut settings = get_settings(app_handle);
+        if apply_default_model_selections_if_missing(
+            &mut settings,
+            default_stt_model_id,
+            default_llm_model_id,
+            default_tts_model_id,
+        ) {
+            write_settings(app_handle, settings);
+        }
+    }
+
     fn build_category_states(&self) -> Vec<CategoryState> {
         let (stt_id, llm_id, tts_id) = self.category_default_ids();
         let registry = self.registry.load().unwrap_or_default();
@@ -271,6 +325,16 @@ impl ModelBootManager {
         let categories = self.build_category_states();
         self.emit_runtime_missing_if_needed(&categories);
         let requires_provisioning = requires_provisioning(&categories);
+
+        if !requires_provisioning {
+            let (stt_id, llm_id, tts_id) = self.category_default_ids();
+            Self::ensure_default_model_selections_if_missing(
+                &self.app_handle,
+                &stt_id,
+                &llm_id,
+                &tts_id,
+            );
+        }
 
         Ok(BootStatus {
             requires_provisioning,
@@ -433,6 +497,15 @@ impl ModelBootManager {
             };
             state.can_retry = !all_ready;
 
+            if all_ready {
+                Self::ensure_default_model_selections_if_missing(
+                    &app_handle,
+                    &stt_id,
+                    &llm_id,
+                    &tts_id,
+                );
+            }
+
             Self::persist_and_emit_state(&app_handle, &active_state, state);
         });
 
@@ -591,6 +664,15 @@ impl ModelBootManager {
                 BootPhase::Error
             };
             state.can_retry = !all_ready;
+
+            if all_ready {
+                Self::ensure_default_model_selections_if_missing(
+                    &app_handle,
+                    &stt_id,
+                    &llm_id,
+                    &tts_id,
+                );
+            }
 
             Self::persist_and_emit_state(&app_handle, &active_state, state);
         });

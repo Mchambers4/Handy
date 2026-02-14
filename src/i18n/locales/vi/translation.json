@@ -421,6 +421,34 @@
         "label": "Xử lý sau",
         "description": "Bật tinh chỉnh văn bản bằng AI sau khi chuyển đổi"
       },
+      "ttsProvider": {
+        "title": "Nhà cung cấp TTS",
+        "description": "Chọn cách tạo âm thanh câu hỏi trong chế độ gỡ lỗi.",
+        "modeLabel": "Nhà cung cấp",
+        "mode": {
+          "internal": "Nội bộ",
+          "external": "Bên ngoài"
+        },
+        "tokenEndpoint": {
+          "title": "Điểm cuối token",
+          "description": "Điểm cuối dùng để lấy token giọng nói có thời hạn ngắn.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "Token API Key",
+          "description": "Được lưu trữ an toàn và hiển thị dạng che trong cài đặt.",
+          "placeholder": "Nhập token API key"
+        },
+        "ttsEndpoint": {
+          "title": "Điểm cuối TTS",
+          "description": "Điểm cuối dùng để tổng hợp âm thanh câu hỏi.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "Trường này là bắt buộc",
+          "invalidUrl": "Nhập URL hợp lệ"
+        }
+      },
       "muteWhileRecording": {
         "label": "Tắt tiếng khi ghi âm",
         "description": "Tắt tiếng âm thanh hệ thống trong khi ghi âm"

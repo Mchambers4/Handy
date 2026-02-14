@@ -14,12 +14,16 @@ import { UpdateChecksToggle } from "../UpdateChecksToggle";
 import { PostProcessingToggle } from "../PostProcessingToggle";
 import { useSettings } from "../../../hooks/useSettings";
 import { LocalLlmHello } from "./LocalLlmHello";
+import { TtsProviderModeSelector } from "./TtsProviderModeSelector";
+import { ExternalTtsVoiceSelector } from "./ExternalTtsVoiceSelector";
+import { ExternalTtsSettingsForm } from "./ExternalTtsSettingsForm";
 import { commands } from "@/bindings";
 
 export const DebugSettings: React.FC = () => {
   const { t } = useTranslation();
   const { getSetting } = useSettings();
   const pushToTalk = getSetting("push_to_talk");
+  const ttsProviderMode = getSetting("tts_provider_mode") ?? "internal";
   const isLinux = type() === "linux";
   const internalProvider = (getSetting("post_process_providers") || []).find(
     (provider) => provider.id === "internal",
@@ -40,6 +44,13 @@ export const DebugSettings: React.FC = () => {
         <LogLevelSelector grouped={true} />
         <UpdateChecksToggle descriptionMode="tooltip" grouped={true} />
         <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
+        <TtsProviderModeSelector descriptionMode="tooltip" grouped={true} />
+        {ttsProviderMode === "external" ? (
+          <ExternalTtsVoiceSelector descriptionMode="tooltip" grouped={true} />
+        ) : null}
+        {ttsProviderMode === "external" ? (
+          <ExternalTtsSettingsForm descriptionMode="tooltip" grouped={true} />
+        ) : null}
         <SoundPicker
           label={t("settings.debug.soundTheme.label")}
           description={t("settings.debug.soundTheme.description")}
