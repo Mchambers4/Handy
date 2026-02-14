@@ -33,6 +33,8 @@ Thumbs.db
 
 /target/
 debug/
+!src/components/settings/debug/
+!src/components/settings/debug/**
 release/
 *.rs.bk
 *.rlib

@@ -47,6 +47,7 @@ pub struct TtsSettingsState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[allow(dead_code)]
 pub enum TtsPlaybackRequestStatus {
     Queued,
     Tokenizing,
@@ -58,6 +59,7 @@ pub enum TtsPlaybackRequestStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[allow(dead_code)]
 pub struct TtsPlaybackRequest {
     pub request_id: String,
     pub text: String,
