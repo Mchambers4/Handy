@@ -97,7 +97,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
-  const isCompact = activeSection === "history";
   const appName = t("sidebar.appName");
 
   const availableSections = Object.entries(SECTIONS_CONFIG)
@@ -105,31 +104,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     .map(([id, config]) => ({ id: id as SidebarSection, ...config }));
 
   return (
-    <div
-      className={`flex flex-col h-full border-e items-center text-text/70 ${
-        isCompact
-          ? "w-14 px-1 border-mid-gray/10"
-          : "w-[9.6rem] px-2 border-mid-gray/15"
-      }`}
-    >
-      <div
-        className={`mt-3 mb-2 flex items-center justify-center ${
-          isCompact ? "w-9 h-9" : "w-11 h-11"
-        }`}
-      >
+    <div className="flex flex-col h-full border-e items-center text-text/70 w-14 px-1 border-mid-gray/10">
+      <div className="mt-3 mb-2 flex items-center justify-center w-9 h-9">
         <img
           src={appIcon}
           alt={appName}
-          className={isCompact ? "w-7 h-7" : "w-9 h-9"}
+          className="w-7 h-7"
         />
       </div>
-      <div
-        className={`flex flex-col w-full items-center gap-1 pt-2 ${
-          isCompact
-            ? "border-t border-mid-gray/10"
-            : "border-t border-mid-gray/15"
-        }`}
-      >
+      <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-mid-gray/10">
         {availableSections.map((section) => {
           const Icon = section.icon;
           const isActive = activeSection === section.id;
@@ -141,31 +124,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               aria-label={label}
               onClick={() => onSectionChange(section.id)}
-              className={`group relative flex items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/40 ${
-                isCompact
-                  ? "w-10 h-10 justify-center"
-                  : "w-full gap-2 px-2 py-2"
-              } ${
+              className={`group relative flex items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/40 w-10 h-10 justify-center ${
                 isActive
-                  ? isCompact
-                    ? "bg-mid-gray/10 text-text"
-                    : "bg-logo-primary/40 text-text"
+                  ? "bg-mid-gray/10 text-text"
                   : "hover:bg-mid-gray/10 hover:text-text/90 text-text/70"
               }`}
             >
               <Icon width={24} height={24} className="shrink-0" />
-              {isCompact ? (
-                <>
-                  <span className="sr-only">{label}</span>
-                  <span className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-background/95 border border-mid-gray/30 px-2 py-1 text-xs font-medium text-text shadow-lg opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 z-50">
-                    {label}
-                  </span>
-                </>
-              ) : (
-                <p className="text-sm font-medium truncate" title={label}>
-                  {label}
-                </p>
-              )}
+              <span className="sr-only">{label}</span>
+              <span className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-background/95 border border-mid-gray/30 px-2 py-1 text-xs font-medium text-text shadow-lg opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 z-50">
+                {label}
+              </span>
             </button>
           );
         })}
