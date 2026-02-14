@@ -11,12 +11,6 @@ Add a startup provisioning gate that verifies and repairs required local model r
 
 ## Technical Context
 
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
-
 **Language/Version**: Rust (Tauri 2 backend, edition 2021), TypeScript + React (Vite frontend)  
 **Primary Dependencies**: Tauri 2, tauri-specta, reqwest, tokio, futures-util, tauri-plugin-store, existing `ModelManager`/`LlmModelManager`/`TtsManager`  
 **Storage**: App data filesystem (`models`, `llm_models`, `tts_models`) + persisted settings/store metadata  
@@ -56,13 +50,6 @@ specs/019-model-provisioning-gate/
 ```
 
 ### Source Code (repository root)
-
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
 
 ```text
 src/
@@ -125,9 +112,6 @@ Post-Phase-1 gate result: **PASS**
 
 ## Complexity Tracking
 
-> **Fill ONLY if Constitution Check has violations that must be justified**
-
 | Violation                  | Why Needed         | Simpler Alternative Rejected Because |
 | -------------------------- | ------------------ | ------------------------------------ |
-| [e.g., 4th project]        | [current need]     | [why 3 projects insufficient]        |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient]  |
+| None | No constitutional violations requiring complexity exemptions | N/A |

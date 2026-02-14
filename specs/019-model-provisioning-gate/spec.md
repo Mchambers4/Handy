@@ -91,16 +91,16 @@ As a user in poor network or low-disk conditions, I can see setup progress, unde
 - **FR-003**: The setup experience MUST present per-category status using this lifecycle: Queued, Downloading, Installing, Verifying, Ready, Failed.
 - **FR-004**: The setup experience MUST show per-category progress percentage when progress data is available.
 - **FR-005**: The system MUST install deterministic default models for each required category without requiring user model selection in production mode.
-- **FR-006**: The system MUST verify each category before marking it ready by confirming install artifact presence and basic usability validation.
+- **FR-006**: The system MUST verify each category before marking it Ready by validating required install artifacts and executing category-specific probe criteria: STT model metadata can be opened by the STT engine, LLM default artifact resolves to a readable local model path, and TTS model plus config can be loaded for synthesis initialization.
 - **FR-007**: The system MUST treat partial, missing, or invalid category artifacts as not ready.
 - **FR-008**: The system MUST not show the setup experience on startup when all required categories are ready.
 - **FR-009**: The system MUST re-run setup automatically on a future startup if any required category becomes not ready.
 - **FR-010**: The setup experience MUST provide a retry action whenever one or more categories are in failed state.
 - **FR-011**: The setup experience MUST provide an optional details view that surfaces failure reason and diagnostics location.
-- **FR-012**: The system MUST ensure no category is marked ready until that category’s install and verification steps both succeed.
+- **FR-012**: The system MUST transition a category to Ready only after install completion, integrity checks (when specified by manifest), and category probe success are all recorded for that category.
 - **FR-013**: The system MUST keep production users from selecting alternative models through bottom status bar dropdown controls.
 - **FR-014**: The system MUST preserve existing debug-only model dropdown behavior in debug mode.
-- **FR-015**: If a required category becomes unavailable during runtime, the system MUST avoid crashing and MUST inform the user that setup repair is needed on restart.
+- **FR-015**: If a required category becomes unavailable during runtime, the system MUST avoid crashing and MUST show a non-blocking in-app warning (banner or toast) that repair will run on next restart, including a restart action when available.
 - **FR-016**: On startup, the system MUST NOT re-provision a category solely because its installed model version is older than the current default manifest version, provided the installed model is valid and ready.
 
 ### Assumptions
