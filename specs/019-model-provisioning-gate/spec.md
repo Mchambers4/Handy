@@ -5,6 +5,12 @@
 **Status**: Draft  
 **Input**: User description: "First-run model provisioning + self-healing defaults across STT, local LLM, and TTS while keeping model dropdowns debug-only"
 
+## Clarifications
+
+### Session 2026-02-13
+
+- Q: Should startup provisioning enforce manifest version upgrades when an older but valid model is already installed? → A: Only provision when a category is missing/invalid; do not auto-upgrade already valid older versions.
+
 ## User Scenarios & Testing _(mandatory)_
 
 <!--
@@ -95,6 +101,7 @@ As a user in poor network or low-disk conditions, I can see setup progress, unde
 - **FR-013**: The system MUST keep production users from selecting alternative models through bottom status bar dropdown controls.
 - **FR-014**: The system MUST preserve existing debug-only model dropdown behavior in debug mode.
 - **FR-015**: If a required category becomes unavailable during runtime, the system MUST avoid crashing and MUST inform the user that setup repair is needed on restart.
+- **FR-016**: On startup, the system MUST NOT re-provision a category solely because its installed model version is older than the current default manifest version, provided the installed model is valid and ready.
 
 ### Assumptions
 
@@ -103,6 +110,7 @@ As a user in poor network or low-disk conditions, I can see setup progress, unde
 - Setup runs automatically in both production and debug builds, while debug-only dropdown controls remain available only in debug mode after readiness is achieved.
 - Failures are recoverable through retry when external conditions improve (for example network availability or disk space).
 - Existing app diagnostics mechanisms are available to expose detailed failure information.
+- Valid installed models remain acceptable across default-manifest version changes unless they become missing or fail readiness validation.
 
 ### Dependencies
 
