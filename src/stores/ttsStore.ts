@@ -51,7 +51,17 @@ listen<{ modelId?: string; state: string }>("tts-model-state-changed", (event) =
     useTtsStore.getState().setIsDownloading(true);
   }
   if (payload.state === "download_completed" || payload.state === "download_failed") {
-    useTtsStore.getState().setIsDownloading(false);
+    useTtsStore.setState((state) => {
+      const nextProgress = { ...state.downloadProgress };
+      if (payload.modelId) {
+        delete nextProgress[payload.modelId];
+      }
+
+      return {
+        isDownloading: Object.keys(nextProgress).length > 0,
+        downloadProgress: nextProgress,
+      };
+    });
   }
   if (payload.modelId) {
     useTtsStore.getState().setSelectedModel(payload.modelId);
@@ -78,7 +88,11 @@ listen("tts-speaking-finished", () => {
 });
 
 listen<{ message: string }>("tts-error", (event) => {
-  useTtsStore.getState().setIsSpeaking(false);
-  useTtsStore.getState().setIsDownloading(false);
-  useTtsStore.getState().setError(event.payload.message);
+  useTtsStore.setState((state) => ({
+    ...state,
+    isSpeaking: false,
+    isDownloading: false,
+    downloadProgress: {},
+    error: event.payload.message,
+  }));
 });

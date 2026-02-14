@@ -70,7 +70,8 @@ const TtsModelDropdown: React.FC<TtsModelDropdownProps> = ({
           </div>
           {downloadable.map((model) => {
             const progress = downloadProgress[model.id];
-            const isDownloading = Boolean(progress) || model.downloading;
+            const isDownloading =
+              (progress && progress.percentage < 100) || model.downloading;
 
             return (
               <button

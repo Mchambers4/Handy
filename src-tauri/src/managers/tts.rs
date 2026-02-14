@@ -56,6 +56,26 @@ impl TtsManager {
         self.models_dir.join(model_id).join("model.onnx.json")
     }
 
+    fn model_identity_marker_path(&self, model_id: &str) -> PathBuf {
+        self.models_dir.join(model_id).join(".handy_model_id")
+    }
+
+    fn has_valid_model_identity_marker(&self, model_id: &str) -> bool {
+        let marker_path = self.model_identity_marker_path(model_id);
+        let marker_contents = match fs::read_to_string(marker_path) {
+            Ok(contents) => contents,
+            Err(_) => return false,
+        };
+
+        marker_contents.trim() == model_id
+    }
+
+    fn write_model_identity_marker(&self, model_id: &str) -> Result<()> {
+        let marker_path = self.model_identity_marker_path(model_id);
+        fs::write(marker_path, model_id)?;
+        Ok(())
+    }
+
     fn config_path_for_model_path(model_path: &std::path::Path) -> PathBuf {
         PathBuf::from(format!("{}.json", model_path.to_string_lossy()))
     }
@@ -146,14 +166,16 @@ impl TtsManager {
 
     fn model_id_aliases(model_id: &str) -> &'static [&'static str] {
         match model_id {
-            "piper-en-us-amy-low" => &["piper-en-us-joe-medium"],
-            "piper-en-us-joe-medium" => &["piper-en-us-amy-low"],
             _ => &[],
         }
     }
 
     fn resolve_installed_model_file_path(&self, model_id: &str) -> Option<(String, PathBuf)> {
         if let Some((resolved_dir, model_dir)) = self.find_model_dir_for_id(model_id) {
+            if !self.has_valid_model_identity_marker(&resolved_dir) {
+                return None;
+            }
+
             let direct = model_dir.join("model.onnx");
             if direct.exists() {
                 return Some((resolved_dir, direct));
@@ -166,6 +188,10 @@ impl TtsManager {
 
         for alias in Self::model_id_aliases(model_id) {
             if let Some((resolved_dir, model_dir)) = self.find_model_dir_for_id(alias) {
+                if !self.has_valid_model_identity_marker(&resolved_dir) {
+                    continue;
+                }
+
                 let alias_path = model_dir.join("model.onnx");
                 if alias_path.exists() {
                     return Some((resolved_dir, alias_path));
@@ -195,10 +221,12 @@ impl TtsManager {
             let name = entry.file_name().to_string_lossy().to_string();
             if path.is_dir() {
                 let model_onnx = path.join("model.onnx");
+                let marker = path.join(".handy_model_id");
                 lines.push(format!(
-                    "dir:{} model.onnx_exists={}",
+                    "dir:{} model.onnx_exists={} marker_exists={}",
                     name,
-                    model_onnx.exists()
+                    model_onnx.exists(),
+                    marker.exists()
                 ));
             } else {
                 lines.push(format!("file:{}", name));
@@ -281,7 +309,21 @@ impl TtsManager {
             "piper-en-us-amy-low".to_string(),
             TtsModelInfo {
                 id: "piper-en-us-amy-low".to_string(),
-                display_name: "Piper English (US) Amy".to_string(),
+                display_name: "Piper English (US) Amy (Female)".to_string(),
+                language: "en-US".to_string(),
+                installed: false,
+                downloading: false,
+                partial_size: 0,
+                download_url: Some(
+                    "https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/amy/low/en_US-amy-low.onnx".to_string(),
+                ),
+            },
+        );
+        available_models.insert(
+            "piper-en-us-joe-medium".to_string(),
+            TtsModelInfo {
+                id: "piper-en-us-joe-medium".to_string(),
+                display_name: "Piper English (US) Joe (Male)".to_string(),
                 language: "en-US".to_string(),
                 installed: false,
                 downloading: false,
@@ -311,7 +353,9 @@ impl TtsManager {
 
     pub fn get_available_models(&self) -> Vec<TtsModelInfo> {
         let models = self.available_models.lock().unwrap();
-        models.values().cloned().collect()
+        let mut values: Vec<TtsModelInfo> = models.values().cloned().collect();
+        values.sort_by(|a, b| a.display_name.cmp(&b.display_name));
+        values
     }
 
     pub fn get_settings_state(&self) -> TtsSettingsState {
@@ -334,12 +378,15 @@ impl TtsManager {
             let model_path = self.models_dir.join(&model.id).join("model.onnx");
             let config_path = self.model_config_path(&model.id);
             let partial_path = self.models_dir.join(format!("{}.partial", model.id));
+            let marker_ok = self.has_valid_model_identity_marker(&model.id);
 
-            model.installed = (model_path.exists() && config_path.exists())
+            model.installed = (model_path.exists() && config_path.exists() && marker_ok)
                 || Self::model_id_aliases(&model.id)
                     .iter()
                     .any(|alias| {
-                        self.model_file_path(alias).exists() && self.model_config_path(alias).exists()
+                        self.model_file_path(alias).exists()
+                            && self.model_config_path(alias).exists()
+                            && self.has_valid_model_identity_marker(alias)
                     });
             model.downloading = false;
             model.partial_size = if partial_path.exists() {
@@ -383,8 +430,10 @@ impl TtsManager {
             || self
                 .resolve_model_config_file_path(&model_path)
                 .is_some_and(|resolved| resolved.exists());
+        let identity_ok = self.has_valid_model_identity_marker(&model_info.id);
+        let needs_repair = model_exists && config_exists && !identity_ok;
 
-        if model_exists && config_exists {
+        if model_exists && config_exists && !needs_repair {
             self.update_download_status()?;
             return Ok(());
         }
@@ -403,7 +452,7 @@ impl TtsManager {
 
         let client = reqwest::Client::new();
 
-        if !model_exists {
+        if !model_exists || needs_repair {
             let response = client.get(&normalized_url).send().await?;
             if !response.status().is_success() {
                 return Err(anyhow::anyhow!(
@@ -427,10 +476,13 @@ impl TtsManager {
                 let _ = self.app_handle.emit("tts-download-progress", &progress);
             }
 
+            if model_path.exists() {
+                fs::remove_file(&model_path)?;
+            }
             fs::rename(&partial_path, &model_path)?;
         }
 
-        if !config_exists {
+        if !config_exists || needs_repair {
             let config_download_url = Self::derive_model_config_download_url(&normalized_url)?;
             Self::validate_model_download_url(&config_download_url)?;
 
@@ -445,8 +497,13 @@ impl TtsManager {
 
             let bytes = response.bytes().await?;
             fs::write(&config_partial_path, &bytes)?;
+            if config_path.exists() {
+                fs::remove_file(&config_path)?;
+            }
             fs::rename(&config_partial_path, &config_path)?;
         }
+
+        self.write_model_identity_marker(&model_info.id)?;
 
         self.update_download_status()?;
 
@@ -547,7 +604,7 @@ impl TtsManager {
         let resolved_model = self.resolve_installed_model_file_path(&model_id);
         let Some((resolved_model_id, model_path)) = resolved_model else {
             let message = format!(
-                "preflight: selected TTS model file not found at {} ({})",
+                "preflight: selected TTS model is unavailable or stale at {} (re-download the selected voice) ({})",
                 self.model_file_path(&model_id).display(),
                 self.describe_models_dir()
             );

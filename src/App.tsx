@@ -14,7 +14,11 @@ import Onboarding, { AccessibilityOnboarding } from "./components/onboarding";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
-import { commands } from "@/bindings";
+import {
+  commands,
+  type QuickHotkeyInterviewActivationPayload,
+} from "@/bindings";
+import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
 type OnboardingStep = "accessibility" | "model" | "done";
@@ -112,6 +116,41 @@ function App() {
         const message = event.payload?.message ?? "Unknown TTS error";
         toast.error(`TTS: ${message}`);
         console.error("TTS error:", message);
+      },
+    );
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlistenPromise = listen<QuickHotkeyInterviewActivationPayload>(
+      "quick-hotkey-interview-activate",
+      (event) => {
+        const payload = event.payload;
+        if (!payload?.recording_id || !payload?.qa_thread_id) {
+          return;
+        }
+
+        const historyUi = useHistoryUiStore.getState();
+        const accepted = historyUi.markQuickHotkeyActivation(
+          payload.recording_id,
+          payload.qa_thread_id,
+        );
+
+        if (!accepted) {
+          return;
+        }
+
+        historyUi.armActiveIncident(payload.recording_id);
+        historyUi.setInterviewMode(true);
+        historyUi.refreshArmTtl();
+        setCurrentSection("history");
+
+        commands.armQaAnswerThread(payload.qa_thread_id).catch((error) => {
+          console.error("Failed to arm recording from quick hotkey:", error);
+        });
       },
     );
 

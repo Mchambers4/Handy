@@ -27,6 +27,15 @@ describe("ttsStore", () => {
   it("updates download state and model selection from backend events", async () => {
     const { useTtsStore } = await import("@/stores/ttsStore");
 
+    listenerMap["tts-download-progress"]({
+      payload: {
+        model_id: "piper-en-us-amy-low",
+        downloaded: 100,
+        total: 100,
+        percentage: 100,
+      },
+    });
+
     listenerMap["tts-model-state-changed"]({
       payload: { modelId: "piper-en-us-amy-low", state: "download_started" },
     });
@@ -39,6 +48,7 @@ describe("ttsStore", () => {
     });
 
     expect(useTtsStore.getState().isDownloading).toBe(false);
+    expect(useTtsStore.getState().downloadProgress["piper-en-us-amy-low"]).toBeUndefined();
   });
 
   it("records progress and errors from backend events", async () => {
