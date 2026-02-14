@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DebugSettings } from "./DebugSettings";
 
@@ -104,7 +110,9 @@ describe("DebugSettings TTS provider selector", () => {
     render(<DebugSettings />);
 
     const select = await screen.findByTestId("tts-provider-mode-select");
-    fireEvent.change(select, { target: { value: "external" } });
+    const trigger = within(select).getByRole("button");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /external/i }));
 
     await waitFor(() => {
       expect(mockUpdateTtsProviderSettings).toHaveBeenCalledWith({

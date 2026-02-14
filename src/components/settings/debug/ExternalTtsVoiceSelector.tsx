@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingContainer } from "../../ui/SettingContainer";
+import { Dropdown, type DropdownOption } from "../../ui/Dropdown";
 import { useSettings } from "../../../hooks/useSettings";
 
 interface ExternalTtsVoiceSelectorProps {
@@ -48,6 +49,17 @@ export const ExternalTtsVoiceSelector: React.FC<ExternalTtsVoiceSelectorProps> =
     }
   };
 
+  const voiceOptions: DropdownOption[] = [
+    {
+      value: "en-US-Ava:DragonHDLatestNeural",
+      label: t("settings.debug.ttsProvider.voice.options.ava"),
+    },
+    {
+      value: "en-US-Andrew:DragonHDLatestNeural",
+      label: t("settings.debug.ttsProvider.voice.options.andrew"),
+    },
+  ];
+
   return (
     <SettingContainer
       title={t("settings.debug.ttsProvider.voice.title")}
@@ -55,23 +67,13 @@ export const ExternalTtsVoiceSelector: React.FC<ExternalTtsVoiceSelectorProps> =
       descriptionMode={descriptionMode}
       grouped={grouped}
     >
-      <label className="text-sm text-gray-300" htmlFor="tts-external-voice-name">
-        {t("settings.debug.ttsProvider.voice.label")}
-      </label>
-      <select
-        id="tts-external-voice-name"
-        data-testid="tts-external-voice-select"
-        className="mt-2 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100"
-        value={voiceName}
-        onChange={(event) => handleChange(event.target.value)}
-      >
-        <option value="en-US-Ava:DragonHDLatestNeural">
-          {t("settings.debug.ttsProvider.voice.options.ava")}
-        </option>
-        <option value="en-US-Andrew:DragonHDLatestNeural">
-          {t("settings.debug.ttsProvider.voice.options.andrew")}
-        </option>
-      </select>
+      <div data-testid="tts-external-voice-select">
+        <Dropdown
+          options={voiceOptions}
+          selectedValue={voiceName}
+          onSelect={handleChange}
+        />
+      </div>
     </SettingContainer>
   );
 };

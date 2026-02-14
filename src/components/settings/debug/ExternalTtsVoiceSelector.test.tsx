@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExternalTtsVoiceSelector } from "./ExternalTtsVoiceSelector";
 
@@ -39,10 +45,10 @@ describe("ExternalTtsVoiceSelector", () => {
     render(<ExternalTtsVoiceSelector grouped={true} />);
 
     const select = await screen.findByTestId("tts-external-voice-select");
+    const trigger = within(select).getByRole("button");
+
     await waitFor(() => {
-      expect((select as HTMLSelectElement).value).toBe(
-        "en-US-Ava:DragonHDLatestNeural",
-      );
+      expect(trigger).toHaveTextContent(/ava/i);
     });
   });
 
@@ -50,9 +56,9 @@ describe("ExternalTtsVoiceSelector", () => {
     render(<ExternalTtsVoiceSelector grouped={true} />);
 
     const select = await screen.findByTestId("tts-external-voice-select");
-    fireEvent.change(select, {
-      target: { value: "en-US-Andrew:DragonHDLatestNeural" },
-    });
+    const trigger = within(select).getByRole("button");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /andrew/i }));
 
     await waitFor(() => {
       expect(mockUpdateTtsProviderSettings).toHaveBeenCalledWith({

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingContainer } from "../../ui/SettingContainer";
+import { Dropdown, type DropdownOption } from "../../ui/Dropdown";
 import { useSettings } from "../../../hooks/useSettings";
 import type { TtsProviderMode } from "@/lib/types";
 
@@ -48,6 +49,17 @@ export const TtsProviderModeSelector: React.FC<TtsProviderModeSelectorProps> = (
     }
   };
 
+  const modeOptions: DropdownOption[] = [
+    {
+      value: "internal",
+      label: t("settings.debug.ttsProvider.mode.internal"),
+    },
+    {
+      value: "external",
+      label: t("settings.debug.ttsProvider.mode.external"),
+    },
+  ];
+
   return (
     <SettingContainer
       title={t("settings.debug.ttsProvider.title")}
@@ -55,23 +67,13 @@ export const TtsProviderModeSelector: React.FC<TtsProviderModeSelectorProps> = (
       descriptionMode={descriptionMode}
       grouped={grouped}
     >
-      <label className="text-sm text-gray-300" htmlFor="tts-provider-mode">
-        {t("settings.debug.ttsProvider.modeLabel")}
-      </label>
-      <select
-        id="tts-provider-mode"
-        data-testid="tts-provider-mode-select"
-        className="mt-2 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100"
-        value={mode}
-        onChange={(event) => handleChange(event.target.value as TtsProviderMode)}
-      >
-        <option value="internal">
-          {t("settings.debug.ttsProvider.mode.internal")}
-        </option>
-        <option value="external">
-          {t("settings.debug.ttsProvider.mode.external")}
-        </option>
-      </select>
+      <div data-testid="tts-provider-mode-select">
+        <Dropdown
+          options={modeOptions}
+          selectedValue={mode}
+          onSelect={(value) => handleChange(value as TtsProviderMode)}
+        />
+      </div>
     </SettingContainer>
   );
 };

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingContainer } from "../../ui/SettingContainer";
 import { Button } from "../../ui/Button";
+import { Input } from "../../ui/Input";
 import { useSettings } from "../../../hooks/useSettings";
 
 interface ExternalTtsSettingsFormProps {
@@ -118,9 +119,10 @@ export const ExternalTtsSettingsForm: React.FC<ExternalTtsSettingsFormProps> = (
         descriptionMode={descriptionMode}
         grouped={grouped}
       >
-        <input
+        <Input
           data-testid="tts-endpoint-input"
-          className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm"
+          className="min-w-[320px]"
+          variant="compact"
           type="url"
           value={endpoint}
           placeholder={t("settings.debug.ttsProvider.ttsEndpoint.placeholder")}
@@ -137,9 +139,10 @@ export const ExternalTtsSettingsForm: React.FC<ExternalTtsSettingsFormProps> = (
         descriptionMode={descriptionMode}
         grouped={grouped}
       >
-        <input
+        <Input
           data-testid="tts-token-api-key-input"
-          className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm"
+          className="min-w-[320px]"
+          variant="compact"
           type="password"
           value={tokenApiKey}
           placeholder={
