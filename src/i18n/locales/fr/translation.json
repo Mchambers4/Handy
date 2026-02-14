@@ -88,6 +88,29 @@
       "allGranted": "Tout est prêt !"
     }
   },
+  "bootProvisioning": {
+    "title": "Configuration des outils vocaux…",
+    "subtitle": "Veuillez patienter pendant la préparation des modèles locaux requis.",
+    "categories": {
+      "stt": "Reconnaissance vocale",
+      "llm": "IA locale",
+      "tts": "Voix"
+    },
+    "status": {
+      "queued": "En attente",
+      "downloading": "Téléchargement",
+      "installing": "Installation",
+      "verifying": "Vérification",
+      "ready": "Prêt",
+      "failed": "Échec"
+    },
+    "retry": "Réessayer la configuration",
+    "viewDetails": "Voir les détails",
+    "hideDetails": "Masquer les détails",
+    "detailsLabel": "Détails de l'erreur",
+    "logPathLabel": "Chemin du journal",
+    "runtimeMissing": "Un modèle local requis est indisponible. Redémarrez pour réparer la configuration."
+  },
   "modelSelector": {
     "welcome": "Bienvenue sur Handy !",
     "downloadPrompt": "Téléchargez un modèle ci-dessous pour commencer la transcription.",

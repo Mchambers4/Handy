@@ -473,6 +473,38 @@ async initializeShortcuts() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async modelBootStatus() : Promise<Result<BootStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("model_boot_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async startModelProvisioning() : Promise<Result<StartProvisioningResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_model_provisioning") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getModelProvisioningState() : Promise<Result<ProvisioningState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_model_provisioning_state") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async retryFailedModelProvisioning() : Promise<Result<StartProvisioningResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("retry_failed_model_provisioning") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async runLocalLlmHello(prompt: string | null) : Promise<Result<LocalLlmHelloResponse, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("run_local_llm_hello", { prompt }) };
@@ -984,6 +1016,10 @@ async isLaptop() : Promise<Result<boolean, string>> {
 export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; local_llm_hello_model_path?: string | null; selected_llm_model_id?: string | null; tts_enabled?: boolean; selected_tts_model?: string | null; tts_model_unload_timeout?: number | null; local_llm_hello_max_tokens?: number; local_llm_hello_temperature?: number; local_llm_hello_top_p?: number; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_cleanup_enabled?: boolean; post_process_qa_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number; sync_enabled?: boolean; sync_endpoint?: string | null; use_mocked_sync?: boolean }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type BootPhase = "checking" | "provisioning" | "ready" | "error"
+export type BootStatus = { requiresProvisioning: boolean; bootPhase: BootPhase; categories: CategoryState[]; activeSessionId: string | null }
+export type CategoryLifecycleStatus = "queued" | "downloading" | "installing" | "verifying" | "ready" | "failed"
+export type CategoryState = { category: ModelCategory; status: CategoryLifecycleStatus; progressPercent: number | null; downloadedBytes: number | null; totalBytes: number | null; errorMessage: string | null }
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine"
@@ -1003,11 +1039,13 @@ export type LocalLlmHelloResponse = { text: string; tokens_generated: number; el
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
+export type ModelCategory = "stt" | "llm" | "tts"
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_5"
 export type Note = { id: string; title: string | null; body: string; created_at: string; updated_at: string; deleted_at: string | null; sync_status: string; sync_attempts: number; last_sync_at: string | null; last_sync_error: string | null }
 export type OverlayPosition = "none" | "top" | "bottom"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; available?: boolean; reason_unavailable?: string | null }
+export type ProvisioningState = { sessionId: string; bootPhase: BootPhase; categories: CategoryState[]; canRetry: boolean }
 export type QaEntry = { thread_id: string; step_index: number; question: string; answer: string; created_at: string }
 export type QaPendingQuestion = { id: number; thread_id: string; field: string; question: string; status: QaPendingQuestionStatus; order_index: number; created_at: string; answered_at: string | null }
 export type QaPendingQuestionStatus = "unanswered" | "answered"
@@ -1018,6 +1056,7 @@ export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
 export type StartQaAnswerRecordingResponse = { thread_id: string; recording: boolean }
+export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }
 export type TtsModelInfo = { id: string; display_name: string; language: string; installed: boolean; downloading: boolean; partial_size: number; download_url: string | null }
 export type TtsSettingsState = { tts_enabled: boolean; selected_model_id: string | null; model_unload_timeout_seconds: number | null }
 

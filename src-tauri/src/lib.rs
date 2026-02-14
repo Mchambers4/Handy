@@ -28,6 +28,7 @@ use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::model_boot::ModelBootManager;
 use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
 use managers::tts::TtsManager;
@@ -211,6 +212,15 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
     let tts_manager =
         Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
+    let model_boot_manager = Arc::new(
+        ModelBootManager::new(
+            app_handle,
+            model_manager.clone(),
+            llm_model_manager.clone(),
+            tts_manager.clone(),
+        )
+        .expect("Failed to initialize model boot manager"),
+    );
     let qa_answer_state = QaAnswerState::new();
     let active_thread_state = ActiveThreadState::new();
 
@@ -223,6 +233,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
     app_handle.manage(tts_manager.clone());
+    app_handle.manage(model_boot_manager.clone());
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
 
@@ -448,6 +459,10 @@ pub fn run() {
         commands::check_apple_intelligence_available,
         commands::initialize_enigo,
         commands::initialize_shortcuts,
+        commands::model_boot::model_boot_status,
+        commands::model_boot::start_model_provisioning,
+        commands::model_boot::get_model_provisioning_state,
+        commands::model_boot::retry_failed_model_provisioning,
         commands::local_llm::run_local_llm_hello,
         commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,

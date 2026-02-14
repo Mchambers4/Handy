@@ -109,6 +109,14 @@ impl LlmModelManager {
         models.get(model_id).cloned()
     }
 
+    pub fn is_model_ready(&self, model_id: &str) -> bool {
+        let Some(model) = self.get_model_info(model_id) else {
+            return false;
+        };
+
+        self.models_dir.join(&model.filename).is_file()
+    }
+
     fn update_download_status(&self) -> Result<()> {
         let mut models = self.available_models.lock().unwrap();
 

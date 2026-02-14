@@ -367,6 +367,24 @@ impl TtsManager {
         }
     }
 
+    pub fn is_model_ready(&self, model_id: &str) -> bool {
+        let model_path = self.model_file_path(model_id);
+        let config_path = self.model_config_path(model_id);
+
+        if model_path.exists()
+            && config_path.exists()
+            && self.has_valid_model_identity_marker(model_id)
+        {
+            return true;
+        }
+
+        Self::model_id_aliases(model_id).iter().any(|alias| {
+            self.model_file_path(alias).exists()
+                && self.model_config_path(alias).exists()
+                && self.has_valid_model_identity_marker(alias)
+        })
+    }
+
     pub fn model_file_path(&self, model_id: &str) -> PathBuf {
         self.models_dir.join(model_id).join("model.onnx")
     }

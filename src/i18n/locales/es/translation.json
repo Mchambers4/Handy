@@ -87,6 +87,29 @@
       "allGranted": "¡Todo listo!"
     }
   },
+  "bootProvisioning": {
+    "title": "Configurando herramientas de voz…",
+    "subtitle": "Espera mientras se preparan los modelos locales requeridos.",
+    "categories": {
+      "stt": "Voz a texto",
+      "llm": "IA local",
+      "tts": "Voz"
+    },
+    "status": {
+      "queued": "En cola",
+      "downloading": "Descargando",
+      "installing": "Instalando",
+      "verifying": "Verificando",
+      "ready": "Listo",
+      "failed": "Fallido"
+    },
+    "retry": "Reintentar configuración",
+    "viewDetails": "Ver detalles",
+    "hideDetails": "Ocultar detalles",
+    "detailsLabel": "Detalles del error",
+    "logPathLabel": "Ruta del registro",
+    "runtimeMissing": "Falta un modelo local requerido. Reinicia para reparar la configuración."
+  },
   "modelSelector": {
     "welcome": "¡Bienvenido a Handy!",
     "downloadPrompt": "Descarga un modelo a continuación para comenzar con la transcripción.",

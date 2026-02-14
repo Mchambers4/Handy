@@ -88,6 +88,29 @@
       "allGranted": "Hoàn tất!"
     }
   },
+  "bootProvisioning": {
+    "title": "Đang thiết lập công cụ giọng nói…",
+    "subtitle": "Vui lòng chờ trong khi chuẩn bị các mô hình cục bộ bắt buộc.",
+    "categories": {
+      "stt": "Giọng nói thành văn bản",
+      "llm": "AI cục bộ",
+      "tts": "Giọng đọc"
+    },
+    "status": {
+      "queued": "Đang chờ",
+      "downloading": "Đang tải xuống",
+      "installing": "Đang cài đặt",
+      "verifying": "Đang xác minh",
+      "ready": "Sẵn sàng",
+      "failed": "Thất bại"
+    },
+    "retry": "Thiết lập lại",
+    "viewDetails": "Xem chi tiết",
+    "hideDetails": "Ẩn chi tiết",
+    "detailsLabel": "Chi tiết lỗi",
+    "logPathLabel": "Đường dẫn nhật ký",
+    "runtimeMissing": "Thiếu mô hình cục bộ bắt buộc. Hãy khởi động lại để sửa cấu hình."
+  },
   "modelSelector": {
     "welcome": "Chào mừng đến với Handy!",
     "downloadPrompt": "Tải xuống mô hình bên dưới để bắt đầu chuyển đổi.",

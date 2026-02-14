@@ -105,6 +105,29 @@
       }
     }
   },
+  "bootProvisioning": {
+    "title": "Setting up voice tools…",
+    "subtitle": "Please wait while required local models are prepared.",
+    "categories": {
+      "stt": "Speech-to-Text",
+      "llm": "Local AI",
+      "tts": "Voice"
+    },
+    "status": {
+      "queued": "Queued",
+      "downloading": "Downloading",
+      "installing": "Installing",
+      "verifying": "Verifying",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "retry": "Retry setup",
+    "viewDetails": "View details",
+    "hideDetails": "Hide details",
+    "detailsLabel": "Error details",
+    "logPathLabel": "Log path",
+    "runtimeMissing": "A required local model became unavailable. Restart to repair setup."
+  },
   "modelSelector": {
     "welcome": "Welcome to Handy!",
     "downloadPrompt": "Download a model below to get started with transcription.",

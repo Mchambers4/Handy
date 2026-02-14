@@ -64,3 +64,25 @@
 - Rationale: Matches scoped requirement and avoids intrusive runtime transitions.
 - Alternatives considered:
   - Immediate runtime hot-repair with UI takeover (rejected: out of current scope).
+
+## Measured Outcomes (SC-001..SC-005)
+
+Measurement scope for this implementation pass:
+- Frontend regression run (2026-02-14): `bun run vitest run src/test src/components/footer/Footer.test.tsx src/components/llm-model-selector/__tests__/LlmModelSelector.test.tsx src/components/tts-model-selector/__tests__/TtsModelSelector.test.tsx`
+- Result: 6 files passed, 12 tests passed.
+- Backend command attempted: `cargo test --manifest-path src-tauri/Cargo.toml model_boot_tests`
+- Backend status: compile passed after borrow-fix update; runtime test binary exited with `STATUS_ENTRYPOINT_NOT_FOUND` on Windows environment.
+
+Outcome recording:
+
+| Scenario | Target | Observed (this run) | Status |
+|----------|--------|---------------------|--------|
+| SC-001 clean-install reaches ready | >=95% | Simulated path covered by `src/test/boot-gate.test.tsx` (1/1) | Baseline pass (simulated) |
+| SC-002 ready-path bypass startup | >=99% | Covered by ready-state regression in `src/test/boot-gate.test.tsx` (1/1) | Baseline pass (simulated) |
+| SC-003 missing-category recovery | 100% | Covered by `src/test/boot-gate-repair.test.tsx` (1/1) | Baseline pass (simulated) |
+| SC-004 transient failure then retry recovery | >=90% | Covered by failure + retry regression in `src/test/boot-gate-failure.test.tsx` (1/1) | Baseline pass (simulated) |
+| SC-005 failed sessions show retry + details | 100% | Covered by failure details and retry regressions in `src/test/boot-gate-failure.test.tsx` and `src/test/boot-gate-metrics.test.tsx` (3/3 assertions) | Pass |
+
+Follow-up for release-quality measurement:
+- Run manual 10+ sample batches per scenario using `scripts/ci/provisioning-metrics.ps1` to replace simulated baseline counts with empirical rates.
+- Resolve Windows backend runner entrypoint issue before final SC reporting that includes backend runtime coverage.

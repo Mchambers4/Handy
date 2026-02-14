@@ -1,48 +1,49 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import LlmModelSelector from "@/components/llm-model-selector/LlmModelSelector";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import Footer from "@/components/footer/Footer";
+
+const mockUseSettings = vi.fn();
 
 vi.mock("@/hooks/useSettings", () => ({
-  useSettings: () => ({
-    settings: { debug_mode: false },
-  }),
+  useSettings: () => mockUseSettings(),
 }));
 
-vi.mock("@/hooks/useLlmModels", () => ({
-  useLlmModels: () => ({
-    fetchModels: vi.fn().mockResolvedValue({ status: "ok", data: [] }),
-    fetchCurrentModel: vi.fn().mockResolvedValue({ status: "ok", data: "" }),
-    setActiveModel: vi.fn().mockResolvedValue({ status: "ok", data: null }),
-    downloadModel: vi.fn().mockResolvedValue({ status: "ok", data: null }),
-    deleteModel: vi.fn().mockResolvedValue({ status: "ok", data: null }),
-  }),
+vi.mock("@tauri-apps/api/app", () => ({
+  getVersion: vi.fn().mockResolvedValue("0.0.0-test"),
 }));
 
-vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn().mockResolvedValue("none"),
+vi.mock("@/components/model-selector", () => ({
+  default: () => <div data-testid="model-selector" />,
 }));
 
-vi.mock("@/components/model-selector/ModelStatusButton", () => ({
-  default: (props: { displayText: string }) => (
-    <button data-testid="llm-status-button">{props.displayText}</button>
-  ),
+vi.mock("@/components/llm-model-selector", () => ({
+  default: () => <div data-testid="llm-selector" />,
 }));
 
-vi.mock("@/components/model-selector/DownloadProgressDisplay", () => ({
-  default: () => <div data-testid="llm-progress" />,
+vi.mock("@/components/tts-model-selector", () => ({
+  default: () => <div data-testid="tts-selector" />,
 }));
 
-vi.mock("@/components/llm-model-selector/LlmModelDropdown", () => ({
-  default: () => <div data-testid="llm-dropdown" />,
+vi.mock("@/components/update-checker/UpdateChecker", () => ({
+  default: () => <div data-testid="update-checker" />,
 }));
 
-describe("LlmModelSelector regression", () => {
-  it("renders status and progress controls with debug mode disabled", async () => {
-    render(<LlmModelSelector />);
+describe("LlmModelSelector visibility regression", () => {
+  beforeEach(() => {
+    mockUseSettings.mockReset();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByTestId("llm-status-button")).toBeInTheDocument();
-    });
-    expect(screen.getByTestId("llm-progress")).toBeInTheDocument();
+  it("is hidden when debug mode is disabled", () => {
+    mockUseSettings.mockReturnValue({ settings: { debug_mode: false } });
+    render(<Footer />);
+
+    expect(screen.queryByTestId("llm-selector")).not.toBeInTheDocument();
+  });
+
+  it("is visible when debug mode is enabled", () => {
+    mockUseSettings.mockReturnValue({ settings: { debug_mode: true } });
+    render(<Footer />);
+
+    expect(screen.getByTestId("llm-selector")).toBeInTheDocument();
   });
 });
