@@ -33,7 +33,7 @@ export const UserIdentitySettings: React.FC = () => {
   }, [jurisdiction]);
 
   return (
-    <div className="space-y-4">
+    <>
       <SettingContainer
         title={t("settings.general.identity.name.title")}
         description={t("settings.general.identity.name.description")}
@@ -125,6 +125,6 @@ export const UserIdentitySettings: React.FC = () => {
           className="min-w-[320px]"
         />
       </SettingContainer>
-    </div>
+    </>
   );
 };

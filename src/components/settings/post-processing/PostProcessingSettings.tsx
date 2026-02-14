@@ -213,19 +213,14 @@ const PostProcessingSettingsPromptsComponent: React.FC = () => {
   }, [prompts]);
 
   useEffect(() => {
-    setDrafts((prev) => {
-      const next = { ...prev };
-      PROMPT_DEFS.forEach((def) => {
-        const prompt =
-          promptLookup.byId.get(def.id) ||
-          promptLookup.byName.get(def.name.toLowerCase());
-        const nextValue = prompt?.prompt ?? "";
-        if (!prev[def.id] || prev[def.id].trim() === nextValue.trim()) {
-          next[def.id] = nextValue;
-        }
-      });
-      return next;
+    const next: Record<string, string> = {};
+    PROMPT_DEFS.forEach((def) => {
+      const prompt =
+        promptLookup.byId.get(def.id) ||
+        promptLookup.byName.get(def.name.toLowerCase());
+      next[def.id] = prompt?.prompt ?? "";
     });
+    setDrafts(next);
   }, [promptLookup]);
 
   const validatePrompt = (value: string): string | null => {

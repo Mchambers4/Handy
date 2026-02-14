@@ -916,6 +916,13 @@ pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<
     let mut settings = settings::get_settings(&app);
     validate_provider_exists(&settings, &provider_id)?;
     settings.post_process_provider_id = provider_id;
+    let selected_provider_id = settings.post_process_provider_id.clone();
+    if let Some(pipeline) = settings
+        .post_process_prompt_pipeline(&selected_provider_id)
+        .cloned()
+    {
+        settings.post_process_prompts = pipeline;
+    }
     settings::write_settings(&app, settings);
     Ok(())
 }
@@ -944,28 +951,39 @@ pub fn update_post_process_prompt(
     settings::validate_qa_prompt(&prompt)?;
 
     let mut settings = settings::get_settings(&app);
+    let selected_provider_id = settings.post_process_provider_id.clone();
     let allowed_names = ["Cleanup", "Q&A", "Report"];
 
-    if let Some(existing_prompt) = settings
-        .post_process_prompts
-        .iter_mut()
-        .find(|p| p.id == id)
-    {
-        if !allowed_names
-            .iter()
-            .any(|allowed| allowed.eq_ignore_ascii_case(&existing_prompt.name))
-            && !["cleanup", "qa", "report"].contains(&existing_prompt.id.as_str())
-        {
-            return Err("Only Cleanup, Q&A, and Report prompts can be updated".to_string());
-        }
+    let updated_pipeline = {
+        let pipeline = settings
+            .post_process_prompt_pipeline_mut(&selected_provider_id)
+            .ok_or_else(|| {
+                format!(
+                    "Prompt pipeline for provider '{}' not found",
+                    selected_provider_id
+                )
+            })?;
 
-        let _ = name;
-        existing_prompt.prompt = prompt.trim().to_string();
-        settings::write_settings(&app, settings);
-        Ok(())
-    } else {
-        Err(format!("Prompt with id '{}' not found", id))
-    }
+        if let Some(existing_prompt) = pipeline.iter_mut().find(|p| p.id == id) {
+            if !allowed_names
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(&existing_prompt.name))
+                && !["cleanup", "qa", "report"].contains(&existing_prompt.id.as_str())
+            {
+                return Err("Only Cleanup, Q&A, and Report prompts can be updated".to_string());
+            }
+
+            let _ = name;
+            existing_prompt.prompt = prompt.trim().to_string();
+            pipeline.clone()
+        } else {
+            return Err(format!("Prompt with id '{}' not found", id));
+        }
+    };
+
+    settings.post_process_prompts = updated_pipeline;
+    settings::write_settings(&app, settings);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1025,12 +1043,24 @@ pub async fn fetch_post_process_models(
 #[specta::specta]
 pub fn set_post_process_selected_prompt(app: AppHandle, id: String) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
+    let selected_provider_id = settings.post_process_provider_id.clone();
 
     // Verify the prompt exists
-    if !settings.post_process_prompts.iter().any(|p| p.id == id) {
+    let pipeline = settings
+        .post_process_prompt_pipeline(&selected_provider_id)
+        .ok_or_else(|| {
+            format!(
+                "Prompt pipeline for provider '{}' not found",
+                selected_provider_id
+            )
+        })?
+        .clone();
+
+    if !pipeline.iter().any(|p| p.id == id) {
         return Err(format!("Prompt with id '{}' not found", id));
     }
 
+    settings.post_process_prompts = pipeline.clone();
     settings.post_process_selected_prompt_id = Some(id);
     settings::write_settings(&app, settings);
     Ok(())

@@ -91,7 +91,7 @@ pub struct ShortcutBinding {
     pub current_binding: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Type)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Type)]
 pub struct LLMPrompt {
     pub id: String,
     pub name: String,
@@ -360,6 +360,8 @@ pub struct AppSettings {
     pub post_process_api_keys: HashMap<String, String>,
     #[serde(default = "default_post_process_models")]
     pub post_process_models: HashMap<String, String>,
+    #[serde(default = "default_post_process_prompts_by_provider")]
+    pub post_process_prompts_by_provider: HashMap<String, Vec<LLMPrompt>>,
     #[serde(default = "default_post_process_prompts")]
     pub post_process_prompts: Vec<LLMPrompt>,
     #[serde(default)]
@@ -698,18 +700,92 @@ ${output}"#
     ]
 }
 
-fn ensure_post_process_prompt_defaults(settings: &mut AppSettings) -> bool {
+fn default_post_process_prompts_by_provider() -> HashMap<String, Vec<LLMPrompt>> {
+    let mut map = HashMap::new();
+    let defaults = default_post_process_prompts();
+    for provider in default_post_process_providers() {
+        map.insert(provider.id, defaults.clone());
+    }
+    map
+}
+
+fn ensure_required_prompts(prompts: &mut Vec<LLMPrompt>) -> bool {
     let mut changed = false;
     for prompt in default_post_process_prompts() {
-        if settings
-            .post_process_prompts
-            .iter()
-            .all(|existing| existing.id != prompt.id)
-        {
-            settings.post_process_prompts.push(prompt);
+        if prompts.iter().all(|existing| existing.id != prompt.id) {
+            prompts.push(prompt);
             changed = true;
         }
     }
+    changed
+}
+
+fn sync_legacy_post_process_prompts(settings: &mut AppSettings) -> bool {
+    let selected_provider_id = settings.post_process_provider_id.clone();
+    let selected_pipeline = settings
+        .post_process_prompts_by_provider
+        .get(&selected_provider_id)
+        .cloned()
+        .or_else(|| {
+            settings
+                .post_process_prompts_by_provider
+                .values()
+                .next()
+                .cloned()
+        });
+
+    if let Some(pipeline) = selected_pipeline {
+        if settings.post_process_prompts != pipeline {
+            settings.post_process_prompts = pipeline;
+            return true;
+        }
+    }
+
+    false
+}
+
+fn ensure_post_process_prompt_defaults(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+
+    if settings.post_process_prompts_by_provider.is_empty() {
+        let mut migrated_pipeline = settings.post_process_prompts.clone();
+        if migrated_pipeline.is_empty() {
+            migrated_pipeline = default_post_process_prompts();
+        }
+        ensure_required_prompts(&mut migrated_pipeline);
+
+        for provider in &settings.post_process_providers {
+            settings
+                .post_process_prompts_by_provider
+                .insert(provider.id.clone(), migrated_pipeline.clone());
+        }
+
+        changed = true;
+    }
+
+    for provider in &settings.post_process_providers {
+        match settings
+            .post_process_prompts_by_provider
+            .get_mut(&provider.id)
+        {
+            Some(prompts) => {
+                if ensure_required_prompts(prompts) {
+                    changed = true;
+                }
+            }
+            None => {
+                settings
+                    .post_process_prompts_by_provider
+                    .insert(provider.id.clone(), default_post_process_prompts());
+                changed = true;
+            }
+        }
+    }
+
+    if sync_legacy_post_process_prompts(settings) {
+        changed = true;
+    }
+
     changed
 }
 
@@ -719,7 +795,15 @@ pub fn resolve_post_process_prompt(
     name: &str,
 ) -> Result<String, String> {
     settings
-        .post_process_prompts
+        .post_process_prompts_by_provider
+        .get(&settings.post_process_provider_id)
+        .or_else(|| settings.post_process_prompts_by_provider.values().next())
+        .ok_or_else(|| {
+            format!(
+                "Prompt pipeline for provider '{}' was not found",
+                settings.post_process_provider_id
+            )
+        })?
         .iter()
         .find(|prompt| prompt.id == id || prompt.name.eq_ignore_ascii_case(name))
         .map(|prompt| prompt.prompt.clone())
@@ -1052,6 +1136,7 @@ pub fn get_default_settings() -> AppSettings {
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),
         post_process_models: default_post_process_models(),
+        post_process_prompts_by_provider: default_post_process_prompts_by_provider(),
         post_process_prompts: default_post_process_prompts(),
         post_process_selected_prompt_id: None,
         mute_while_recording: false,
@@ -1086,6 +1171,17 @@ impl AppSettings {
         self.post_process_providers
             .iter_mut()
             .find(|provider| provider.id == provider_id)
+    }
+
+    pub fn post_process_prompt_pipeline(&self, provider_id: &str) -> Option<&Vec<LLMPrompt>> {
+        self.post_process_prompts_by_provider.get(provider_id)
+    }
+
+    pub fn post_process_prompt_pipeline_mut(
+        &mut self,
+        provider_id: &str,
+    ) -> Option<&mut Vec<LLMPrompt>> {
+        self.post_process_prompts_by_provider.get_mut(provider_id)
     }
 }
 
