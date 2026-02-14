@@ -2,7 +2,7 @@
 
 **Feature Branch**: `[018-piper-tts-playback]`  
 **Created**: 2026-02-13  
-**Status**: Draft  
+**Status**: In Progress  
 **Input**: User description: "Local TTS via Piper (Audio Question Playback)"
 
 ## Clarifications
@@ -126,3 +126,16 @@ As an officer, after answering one question in a hotkey-started Q&A session, eac
 - **SC-003**: In regression testing, 100% of mouse/UI-click Q&A entries produce no automatic question playback.
 - **SC-004**: In persistence testing, selected voice model and TTS enabled state are retained after restart in 100% of tested restart cycles.
 - **SC-005**: In reliability testing, playback failures do not block Q&A continuation in 100% of simulated error cases.
+
+## Feature Notes (Implementation)
+
+- Added local Piper-backed TTS model catalog/download/select flow with persisted TTS settings and default `tts_enabled=false`.
+- Added hotkey-only current-question playback trigger and immutable per-session audio mode lock (`hotkey_enabled` vs `ui_disabled`).
+- Added post-answer next-question autoplay gating only for hotkey-started sessions, with queue-first playback ordering.
+- Added speaking lifecycle/error event emissions and non-blocking failure behavior for TTS playback attempts.
+
+## Release Checklist Notes
+
+- Verified frontend non-regression coverage for STT/LLM selectors and inbox non-visual behavior during TTS lifecycle events.
+- Added backend smoke/failure/latency-oriented TTS tests, including gated latency benchmarks for SC-001 and SC-002.
+- Quickstart now includes validation command results and environment caveat for current Windows build lock condition.

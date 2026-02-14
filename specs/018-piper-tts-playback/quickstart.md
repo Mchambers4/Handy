@@ -1,5 +1,14 @@
 # Quickstart: Local TTS Question Playback
 
+## Validation Results (2026-02-14)
+
+- Frontend Phase 6 regression tests passed:
+  - `bun run test src/components/model-selector/__tests__/ModelSelector.test.tsx src/components/llm-model-selector/__tests__/LlmModelSelector.test.tsx src/components/inbox/__tests__/InboxView.tts-nonvisual.test.tsx --run`
+- Backend targeted TTS tests are implemented, but full `cargo test tts_tests -- --nocapture` execution is currently blocked in this environment by a transient file lock during build (`os error 32` on `resources/llama/ggml-base.dll`).
+- Latency benchmarks (`SC-001`, `SC-002`) are gated and can be run locally when Piper/model prerequisites are available:
+  - Set `HANDY_PIPER_LATENCY_BENCH=1`
+  - Set `HANDY_PIPER_SMOKE_MODEL` to a valid local `.onnx` path
+
 ## 1) Preconditions
 
 - Branch: `018-piper-tts-playback`

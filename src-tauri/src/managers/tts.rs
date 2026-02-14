@@ -13,7 +13,7 @@ use std::io::{BufReader, Write};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 
 const TRUSTED_TTS_DOWNLOAD_HOSTS: [&str; 2] = ["blob.handy.computer", "huggingface.co"];
@@ -265,8 +265,12 @@ impl TtsManager {
         }
     }
 
+    fn enter_playback_queue(&self) -> MutexGuard<'_, ()> {
+        self.speaking_lock.lock().unwrap()
+    }
+
     pub fn speak(&self, text: &str) -> Result<()> {
-        let _guard = self.speaking_lock.lock().unwrap();
+        let _guard = self.enter_playback_queue();
         let settings = get_settings(&self.app_handle);
 
         if !settings.tts_enabled {
@@ -322,6 +326,14 @@ impl TtsManager {
     }
 
     fn run_piper_to_wav(&self, text: &str, model_path: &PathBuf, wav_path: &PathBuf) -> Result<()> {
+        Self::run_piper_cli_to_wav(text, model_path, wav_path)
+    }
+
+    pub(crate) fn run_piper_cli_to_wav(
+        text: &str,
+        model_path: &PathBuf,
+        wav_path: &PathBuf,
+    ) -> Result<()> {
         let mut command = Command::new("piper");
         command
             .arg("--model")

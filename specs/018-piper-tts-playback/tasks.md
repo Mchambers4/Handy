@@ -75,15 +75,15 @@
 
 ### Tests for User Story 2
 
-- [ ] T027 [P] [US2] Add integration test for hotkey session current-question speak trigger in src-tauri/src/managers/qa_tests.rs
-- [ ] T028 [P] [US2] Add automated Piper smoke test for WAV generation and cleanup in src-tauri/src/managers/tts_tests.rs
+- [x] T027 [P] [US2] Add integration test for hotkey session current-question speak trigger in src-tauri/src/managers/qa_tests.rs
+- [x] T028 [P] [US2] Add automated Piper smoke test for WAV generation and cleanup in src-tauri/src/managers/tts_tests.rs
 
 ### Implementation for User Story 2
 
-- [ ] T029 [US2] Add session audio mode state model (`hotkey_enabled` vs `ui_disabled`) in src-tauri/src/managers/qa.rs
-- [ ] T030 [US2] Set session audio mode on quick-hotkey activation path in src-tauri/src/shortcut/handler.rs and src-tauri/src/actions.rs
-- [ ] T031 [US2] Trigger `TtsManager.speak` for active question on hotkey Q&A entry with eligibility gating in src-tauri/src/actions.rs
-- [ ] T032 [US2] Emit speaking lifecycle and error events (`tts-speaking-started`, `tts-speaking-finished`, `tts-error`) in src-tauri/src/managers/tts.rs
+- [x] T029 [US2] Add session audio mode state model (`hotkey_enabled` vs `ui_disabled`) in src-tauri/src/managers/qa.rs
+- [x] T030 [US2] Set session audio mode on quick-hotkey activation path in src-tauri/src/shortcut/handler.rs and src-tauri/src/actions.rs
+- [x] T031 [US2] Trigger `TtsManager.speak` for active question on hotkey Q&A entry with eligibility gating in src-tauri/src/actions.rs
+- [x] T032 [US2] Emit speaking lifecycle and error events (`tts-speaking-started`, `tts-speaking-finished`, `tts-error`) in src-tauri/src/managers/tts.rs
 
 **Checkpoint**: User Story 2 is independently functional and testable
 
@@ -97,15 +97,15 @@
 
 ### Tests for User Story 3
 
-- [ ] T033 [P] [US3] Add integration test for post-answer next-question playback sequencing in src-tauri/src/managers/qa_tests.rs
-- [ ] T034 [P] [US3] Add integration test for UI-click isolation and immutable session mode in src-tauri/src/managers/qa_tests.rs
+- [x] T033 [P] [US3] Add integration test for post-answer next-question playback sequencing in src-tauri/src/managers/qa_tests.rs
+- [x] T034 [P] [US3] Add integration test for UI-click isolation and immutable session mode in src-tauri/src/managers/qa_tests.rs
 
 ### Implementation for User Story 3
 
-- [ ] T035 [US3] Enforce immutable session audio mode for lifetime of Q&A thread in src-tauri/src/managers/qa.rs and src-tauri/src/actions.rs
-- [ ] T036 [US3] Implement queued playback policy (finish current audio before next-question playback) in src-tauri/src/managers/tts.rs
-- [ ] T037 [US3] Trigger next-question playback only after answer submission transition in src-tauri/src/actions.rs
-- [ ] T038 [US3] Ensure UI-click Q&A entry path sets audio mode disabled and blocks autoplay in src-tauri/src/commands/qa.rs and src-tauri/src/actions.rs
+- [x] T035 [US3] Enforce immutable session audio mode for lifetime of Q&A thread in src-tauri/src/managers/qa.rs and src-tauri/src/actions.rs
+- [x] T036 [US3] Implement queued playback policy (finish current audio before next-question playback) in src-tauri/src/managers/tts.rs
+- [x] T037 [US3] Trigger next-question playback only after answer submission transition in src-tauri/src/actions.rs
+- [x] T038 [US3] Ensure UI-click Q&A entry path sets audio mode disabled and blocks autoplay in src-tauri/src/commands/qa.rs and src-tauri/src/actions.rs
 
 **Checkpoint**: User Story 3 is independently functional and testable
 
@@ -115,13 +115,13 @@
 
 **Purpose**: Final validation, regression checks, and documentation alignment
 
-- [ ] T039 [P] Run and document quickstart validation results in specs/018-piper-tts-playback/quickstart.md
-- [ ] T040 [P] Add regression tests for STT/LLM selector non-regression in src/components/model-selector/__tests__/ModelSelector.test.tsx and src/components/llm-model-selector/__tests__/LlmModelSelector.test.tsx
-- [ ] T041 Verify offline-first and non-blocking failure behavior across stories in src-tauri/src/managers/tts_tests.rs
-- [ ] T042 Update feature notes and release checklist entries in specs/018-piper-tts-playback/spec.md
-- [ ] T043 [P] Add UI non-regression test proving no Q&A visual flow/state changes during playback in src/components/inbox/__tests__/InboxView.tts-nonvisual.test.tsx
-- [ ] T044 Add cold-start latency benchmark task for SC-001 (<1.5s) in src-tauri/src/managers/tts_tests.rs
-- [ ] T045 Add warm-start latency benchmark task for SC-002 (<500ms) in src-tauri/src/managers/tts_tests.rs
+- [x] T039 [P] Run and document quickstart validation results in specs/018-piper-tts-playback/quickstart.md
+- [x] T040 [P] Add regression tests for STT/LLM selector non-regression in src/components/model-selector/__tests__/ModelSelector.test.tsx and src/components/llm-model-selector/__tests__/LlmModelSelector.test.tsx
+- [x] T041 Verify offline-first and non-blocking failure behavior across stories in src-tauri/src/managers/tts_tests.rs
+- [x] T042 Update feature notes and release checklist entries in specs/018-piper-tts-playback/spec.md
+- [x] T043 [P] Add UI non-regression test proving no Q&A visual flow/state changes during playback in src/components/inbox/__tests__/InboxView.tts-nonvisual.test.tsx
+- [x] T044 Add cold-start latency benchmark task for SC-001 (<1.5s) in src-tauri/src/managers/tts_tests.rs
+- [x] T045 Add warm-start latency benchmark task for SC-002 (<500ms) in src-tauri/src/managers/tts_tests.rs
 
 ---
 
