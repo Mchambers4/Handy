@@ -3,6 +3,7 @@ use chrono::{TimeZone, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -135,6 +136,7 @@ pub struct QAManager {
 
 pub struct QaAnswerState {
     active_thread_id: Mutex<Option<String>>,
+    thread_audio_modes: Mutex<HashMap<String, QaSessionAudioMode>>,
 }
 
 pub struct ActiveThreadState {
@@ -145,6 +147,7 @@ impl QaAnswerState {
     pub fn new() -> Self {
         Self {
             active_thread_id: Mutex::new(None),
+            thread_audio_modes: Mutex::new(HashMap::new()),
         }
     }
 
@@ -166,6 +169,56 @@ impl QaAnswerState {
             *state = None;
         }
     }
+
+    pub fn set_audio_mode(&self, thread_id: &str, mode: QaSessionAudioMode) {
+        if let Ok(mut state) = self.thread_audio_modes.lock() {
+            state.insert(thread_id.to_string(), mode);
+        }
+    }
+
+    pub fn initialize_audio_mode(&self, thread_id: &str, mode: QaSessionAudioMode) {
+        if let Ok(mut state) = self.thread_audio_modes.lock() {
+            state.entry(thread_id.to_string()).or_insert(mode);
+        }
+    }
+
+    pub fn get_audio_mode(&self, thread_id: &str) -> Option<QaSessionAudioMode> {
+        self.thread_audio_modes
+            .lock()
+            .ok()
+            .and_then(|state| state.get(thread_id).cloned())
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn clear_audio_mode(&self, thread_id: &str) {
+        if let Ok(mut state) = self.thread_audio_modes.lock() {
+            state.remove(thread_id);
+        }
+    }
+
+    pub fn should_autoplay_current_question(
+        &self,
+        thread_id: &str,
+        current_question: Option<&str>,
+    ) -> bool {
+        self.get_audio_mode(thread_id) == Some(QaSessionAudioMode::HotkeyEnabled)
+            && current_question.is_some_and(|question| !question.trim().is_empty())
+    }
+
+    pub fn should_autoplay_next_question(
+        &self,
+        thread_id: &str,
+        next_question: Option<&str>,
+    ) -> bool {
+        self.should_autoplay_current_question(thread_id, next_question)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum QaSessionAudioMode {
+    HotkeyEnabled,
+    UiDisabled,
 }
 
 impl ActiveThreadState {

@@ -88,6 +88,29 @@
       "allGranted": "Tout est prêt !"
     }
   },
+  "bootProvisioning": {
+    "title": "Configuration des outils vocaux…",
+    "subtitle": "Veuillez patienter pendant la préparation des modèles locaux requis.",
+    "categories": {
+      "stt": "Reconnaissance vocale",
+      "llm": "IA locale",
+      "tts": "Voix"
+    },
+    "status": {
+      "queued": "En attente",
+      "downloading": "Téléchargement",
+      "installing": "Installation",
+      "verifying": "Vérification",
+      "ready": "Prêt",
+      "failed": "Échec"
+    },
+    "retry": "Réessayer la configuration",
+    "viewDetails": "Voir les détails",
+    "hideDetails": "Masquer les détails",
+    "detailsLabel": "Détails de l'erreur",
+    "logPathLabel": "Chemin du journal",
+    "runtimeMissing": "Un modèle local requis est indisponible. Redémarrez pour réparer la configuration."
+  },
   "modelSelector": {
     "welcome": "Bienvenue sur Handy !",
     "downloadPrompt": "Téléchargez un modèle ci-dessous pour commencer la transcription.",
@@ -110,6 +133,14 @@
     "modelUnloaded": "Modèle Déchargé",
     "noModelDownloadRequired": "Aucun Modèle - Téléchargement Requis",
     "deleteModel": "Supprimer {{modelName}}"
+  },
+  "ttsSelector": {
+    "notSelected": "Aucune voix sélectionnée",
+    "downloading": "Téléchargement...",
+    "installed": "Voix Installées",
+    "available": "Voix Disponibles",
+    "active": "Actif",
+    "download": "Télécharger"
   },
   "settings": {
     "general": {
@@ -161,6 +192,10 @@
       "audioFeedback": {
         "label": "Signal sonore",
         "description": "Jouer un son au début et à la fin de l'enregistrement"
+      },
+      "ttsQuestions": {
+        "label": "Questions TTS",
+        "description": "Lire à voix haute les questions Q&R pendant les sessions lancées par raccourci"
       },
       "outputDevice": {
         "title": "Périphérique de sortie",

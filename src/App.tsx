@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
+import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { platform } from "@tauri-apps/plugin-os";
 import {
@@ -9,14 +10,20 @@ import {
 import "./App.css";
 import AccessibilityPermissions from "./components/AccessibilityPermissions";
 import Footer from "./components/footer";
-import Onboarding, { AccessibilityOnboarding } from "./components/onboarding";
+import { AccessibilityOnboarding, BootGate } from "./components/onboarding";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
+import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
-type OnboardingStep = "accessibility" | "model" | "done";
+type OnboardingStep = "accessibility" | "boot" | "done";
+
+type QuickHotkeyInterviewActivationPayload = {
+  recording_id: number;
+  qa_thread_id: string;
+};
 
 const isSectionEnabled = (section: SidebarSection, settings: any) =>
   SECTIONS_CONFIG[section]?.enabled(settings ?? {}) ?? false;
@@ -33,9 +40,6 @@ function App() {
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(
     null,
   );
-  // Track if this is a returning user who just needs to grant permissions
-  // (vs a new user who needs full onboarding including model selection)
-  const [isReturningUser, setIsReturningUser] = useState(false);
   const [currentSection, setCurrentSection] =
     useState<SidebarSection>("general");
   const { settings, updateSetting } = useSettings();
@@ -104,37 +108,107 @@ function App() {
     };
   }, [settings?.debug_mode, updateSetting]);
 
+  useEffect(() => {
+    const unlistenPromise = listen<{ message?: string }>(
+      "tts-error",
+      (event) => {
+        const message = event.payload?.message ?? "Unknown TTS error";
+        toast.error(`TTS: ${message}`);
+        console.error("TTS error:", message);
+      },
+    );
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlistenPromise = listen<{ message?: string }>(
+      "model-provisioning-runtime-missing",
+      (event) => {
+        const message =
+          event.payload?.message ??
+          i18n.t("bootProvisioning.runtimeMissing");
+        toast.error(message);
+        setOnboardingStep("boot");
+      },
+    );
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, [i18n]);
+
+  useEffect(() => {
+    const unlistenPromise = listen<QuickHotkeyInterviewActivationPayload>(
+      "quick-hotkey-interview-activate",
+      (event) => {
+        const payload = event.payload;
+        if (!payload?.recording_id || !payload?.qa_thread_id) {
+          return;
+        }
+
+        const historyUi = useHistoryUiStore.getState();
+        const accepted = historyUi.markQuickHotkeyActivation(
+          payload.recording_id,
+          payload.qa_thread_id,
+        );
+
+        if (!accepted) {
+          return;
+        }
+
+        historyUi.armActiveIncident(payload.recording_id);
+        historyUi.setInterviewMode(true);
+        historyUi.refreshArmTtl();
+        setCurrentSection("history");
+
+        commands.armQaAnswerThread(payload.qa_thread_id).catch((error) => {
+          console.error("Failed to arm recording from quick hotkey:", error);
+        });
+      },
+    );
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlistenPromise = listen("tray-open-recording-history", () => {
+      setCurrentSection("history");
+    });
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
   const checkOnboardingStatus = async () => {
     try {
-      // Check if they have any models available
-      const result = await commands.hasAnyModelsAvailable();
-      const hasModels = result.status === "ok" && result.data;
-
-      if (hasModels) {
-        // Returning user - but check if they need to grant permissions on macOS
-        setIsReturningUser(true);
-        if (platform() === "macos") {
-          try {
-            const [hasAccessibility, hasMicrophone] = await Promise.all([
-              checkAccessibilityPermission(),
-              checkMicrophonePermission(),
-            ]);
-            if (!hasAccessibility || !hasMicrophone) {
-              // Missing permissions - show accessibility onboarding
-              setOnboardingStep("accessibility");
-              return;
-            }
-          } catch (e) {
-            console.warn("Failed to check permissions:", e);
-            // If we can't check, proceed to main app and let them fix it there
+      if (platform() === "macos") {
+        try {
+          const [hasAccessibility, hasMicrophone] = await Promise.all([
+            checkAccessibilityPermission(),
+            checkMicrophonePermission(),
+          ]);
+          if (!hasAccessibility || !hasMicrophone) {
+            setOnboardingStep("accessibility");
+            return;
           }
+        } catch (e) {
+          console.warn("Failed to check permissions:", e);
         }
-        setOnboardingStep("done");
-      } else {
-        // New user - start full onboarding
-        setIsReturningUser(false);
-        setOnboardingStep("accessibility");
       }
+
+      const bootStatus = await commands.modelBootStatus();
+      if (bootStatus.status === "ok" && bootStatus.data.requiresProvisioning) {
+        setOnboardingStep("boot");
+        return;
+      }
+
+      setOnboardingStep("done");
     } catch (error) {
       console.error("Failed to check onboarding status:", error);
       setOnboardingStep("accessibility");
@@ -142,14 +216,10 @@ function App() {
   };
 
   const handleAccessibilityComplete = () => {
-    // Returning users already have models, skip to main app
-    // New users need to select a model
-    setOnboardingStep(isReturningUser ? "done" : "model");
-  };
-
-  const handleModelSelected = () => {
-    // Transition to main app - user has started a download
-    setOnboardingStep("done");
+    checkOnboardingStatus().catch((error) => {
+      console.error("Failed to refresh onboarding status:", error);
+      setOnboardingStep("accessibility");
+    });
   };
 
   // Still checking onboarding status
@@ -161,8 +231,8 @@ function App() {
     return <AccessibilityOnboarding onComplete={handleAccessibilityComplete} />;
   }
 
-  if (onboardingStep === "model") {
-    return <Onboarding onModelSelected={handleModelSelected} />;
+  if (onboardingStep === "boot") {
+    return <BootGate onComplete={() => setOnboardingStep("done")} />;
   }
 
   return (

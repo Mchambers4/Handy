@@ -28,8 +28,10 @@ use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::model_boot::ModelBootManager;
 use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
+use managers::tts::TtsManager;
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
@@ -208,6 +210,17 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let tts_manager =
+        Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
+    let model_boot_manager = Arc::new(
+        ModelBootManager::new(
+            app_handle,
+            model_manager.clone(),
+            llm_model_manager.clone(),
+            tts_manager.clone(),
+        )
+        .expect("Failed to initialize model boot manager"),
+    );
     let qa_answer_state = QaAnswerState::new();
     let active_thread_state = ActiveThreadState::new();
 
@@ -219,6 +232,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
+    app_handle.manage(tts_manager.clone());
+    app_handle.manage(model_boot_manager.clone());
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
 
@@ -328,11 +343,11 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .show_menu_on_left_click(true)
         .icon_as_template(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "settings" => {
+            "open_notes" => {
                 show_main_window(app);
-            }
-            "copy_last_transcript" => {
-                tray::copy_last_transcript(app);
+                if let Err(e) = app.emit("tray-open-recording-history", ()) {
+                    log::error!("Failed to emit tray-open-recording-history event: {}", e);
+                }
             }
             "cancel" => {
                 use crate::utils::cancel_current_operation;
@@ -406,6 +421,8 @@ pub fn run() {
         shortcut::change_post_process_enabled_setting,
         shortcut::change_post_process_cleanup_enabled_setting,
         shortcut::change_post_process_qa_enabled_setting,
+        shortcut::change_username_setting,
+        shortcut::change_rank_setting,
         shortcut::change_experimental_enabled_setting,
         shortcut::change_post_process_base_url_setting,
         shortcut::change_post_process_api_key_setting,
@@ -444,6 +461,10 @@ pub fn run() {
         commands::check_apple_intelligence_available,
         commands::initialize_enigo,
         commands::initialize_shortcuts,
+        commands::model_boot::model_boot_status,
+        commands::model_boot::start_model_provisioning,
+        commands::model_boot::get_model_provisioning_state,
+        commands::model_boot::retry_failed_model_provisioning,
         commands::local_llm::run_local_llm_hello,
         commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,
@@ -463,6 +484,11 @@ pub fn run() {
         commands::llm_models::set_active_llm_model,
         commands::llm_models::download_llm_model,
         commands::llm_models::delete_llm_model,
+        commands::tts::list_tts_models,
+        commands::tts::get_tts_settings,
+        commands::tts::download_tts_model,
+        commands::tts::select_tts_model,
+        commands::tts::update_tts_settings,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,
         commands::audio::get_available_microphones,

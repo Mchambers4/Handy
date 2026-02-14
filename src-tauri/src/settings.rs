@@ -191,11 +191,7 @@ impl Default for ModelUnloadTimeout {
 
 impl Default for PasteMethod {
     fn default() -> Self {
-        // Default to CtrlV for macOS and Windows, Direct for Linux
-        #[cfg(target_os = "linux")]
-        return PasteMethod::Direct;
-        #[cfg(not(target_os = "linux"))]
-        return PasteMethod::CtrlV;
+        PasteMethod::None
     }
 }
 
@@ -295,6 +291,12 @@ pub struct AppSettings {
     pub local_llm_hello_model_path: Option<String>,
     #[serde(default)]
     pub selected_llm_model_id: Option<String>,
+    #[serde(default = "default_tts_enabled")]
+    pub tts_enabled: bool,
+    #[serde(default)]
+    pub selected_tts_model: Option<String>,
+    #[serde(default)]
+    pub tts_model_unload_timeout: Option<u64>,
     #[serde(default = "default_local_llm_hello_max_tokens")]
     pub local_llm_hello_max_tokens: u32,
     #[serde(default = "default_local_llm_hello_temperature")]
@@ -321,6 +323,10 @@ pub struct AppSettings {
     pub post_process_cleanup_enabled: bool,
     #[serde(default = "default_post_process_qa_enabled")]
     pub post_process_qa_enabled: bool,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub rank: String,
     #[serde(default = "default_post_process_provider_id")]
     pub post_process_provider_id: String,
     #[serde(default = "default_post_process_providers")]
@@ -379,6 +385,10 @@ fn default_update_checks_enabled() -> bool {
 
 fn default_selected_language() -> String {
     "auto".to_string()
+}
+
+fn default_tts_enabled() -> bool {
+    true
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -441,7 +451,7 @@ fn default_sound_theme() -> SoundTheme {
 }
 
 fn default_post_process_enabled() -> bool {
-    false
+    true
 }
 
 fn default_post_process_cleanup_enabled() -> bool {
@@ -988,6 +998,9 @@ pub fn get_default_settings() -> AppSettings {
         log_level: default_log_level(),
         local_llm_hello_model_path: None,
         selected_llm_model_id: None,
+        tts_enabled: default_tts_enabled(),
+        selected_tts_model: None,
+        tts_model_unload_timeout: None,
         local_llm_hello_max_tokens: default_local_llm_hello_max_tokens(),
         local_llm_hello_temperature: default_local_llm_hello_temperature(),
         local_llm_hello_top_p: default_local_llm_hello_top_p(),
@@ -1001,6 +1014,8 @@ pub fn get_default_settings() -> AppSettings {
         post_process_enabled: default_post_process_enabled(),
         post_process_cleanup_enabled: default_post_process_cleanup_enabled(),
         post_process_qa_enabled: default_post_process_qa_enabled(),
+        username: String::new(),
+        rank: String::new(),
         post_process_provider_id: default_post_process_provider_id(),
         post_process_providers: default_post_process_providers(),
         post_process_api_keys: default_post_process_api_keys(),

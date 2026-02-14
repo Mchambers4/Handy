@@ -789,6 +789,24 @@ pub fn change_post_process_qa_enabled_setting(app: AppHandle, enabled: bool) -> 
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_username_setting(app: AppHandle, username: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.username = username.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_rank_setting(app: AppHandle, rank: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.rank = rank.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_experimental_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.experimental_enabled = enabled;

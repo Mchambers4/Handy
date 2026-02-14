@@ -1,0 +1,251 @@
+openapi: 3.1.0
+info:
+  title: Handy TTS Playback Contracts
+  version: 0.1.0
+  description: |
+    Contract model for Local TTS via Piper feature. These endpoints model command-oriented
+    interactions in REST form for specification and testing purposes.
+servers:
+  - url: http://localhost/internal
+paths:
+  /tts/models:
+    get:
+      summary: List available TTS models
+      operationId: listTtsModels
+      responses:
+        '200':
+          description: Model catalog returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  models:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TtsModelInfo'
+                required: [models]
+  /tts/models/{modelId}/download:
+    post:
+      summary: Start TTS model download
+      operationId: downloadTtsModel
+      parameters:
+        - $ref: '#/components/parameters/ModelId'
+      responses:
+        '202':
+          description: Download accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncAccepted'
+        '404':
+          $ref: '#/components/responses/ModelNotFound'
+  /tts/models/{modelId}/select:
+    post:
+      summary: Set selected TTS model
+      operationId: selectTtsModel
+      parameters:
+        - $ref: '#/components/parameters/ModelId'
+      responses:
+        '200':
+          description: Model selection updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TtsSelectionState'
+        '404':
+          $ref: '#/components/responses/ModelNotFound'
+  /tts/settings:
+    get:
+      summary: Get TTS settings
+      operationId: getTtsSettings
+      responses:
+        '200':
+          description: Current settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TtsSelectionState'
+    patch:
+      summary: Update TTS settings
+      operationId: patchTtsSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ttsEnabled:
+                  type: boolean
+                modelUnloadTimeoutSeconds:
+                  type: integer
+                  minimum: 0
+                  nullable: true
+      responses:
+        '200':
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TtsSelectionState'
+  /qa/sessions/{threadId}/tts/speak-current:
+    post:
+      summary: Trigger speak for current active question (hotkey session entry)
+      operationId: speakCurrentQuestion
+      parameters:
+        - $ref: '#/components/parameters/ThreadId'
+      responses:
+        '202':
+          description: Speak request accepted or safely ignored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeakResult'
+  /qa/sessions/{threadId}/tts/speak-next:
+    post:
+      summary: Trigger speak for next question after answer submission
+      operationId: speakNextQuestionAfterAnswer
+      parameters:
+        - $ref: '#/components/parameters/ThreadId'
+      responses:
+        '202':
+          description: Speak request accepted or safely ignored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeakResult'
+
+components:
+  parameters:
+    ModelId:
+      name: modelId
+      in: path
+      required: true
+      schema:
+        type: string
+    ThreadId:
+      name: threadId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    ModelNotFound:
+      description: Requested model does not exist in catalog
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    TtsModelInfo:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        language:
+          type: string
+        installed:
+          type: boolean
+        downloading:
+          type: boolean
+        downloadUrl:
+          type: string
+          nullable: true
+      required: [id, displayName, language, installed, downloading]
+
+    TtsSelectionState:
+      type: object
+      properties:
+        ttsEnabled:
+          type: boolean
+        selectedModelId:
+          type: string
+          nullable: true
+        modelUnloadTimeoutSeconds:
+          type: integer
+          minimum: 0
+          nullable: true
+      required: [ttsEnabled]
+
+    SpeakResult:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+        reason:
+          type: string
+          description: reason for ignore/skip (e.g., ui_session_mode, tts_disabled, no_model)
+        playbackAttemptId:
+          type: string
+          nullable: true
+      required: [accepted]
+
+    AsyncAccepted:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+      required: [accepted]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+x-events:
+  - name: tts-model-state-changed
+    payload:
+      type: object
+      properties:
+        modelId:
+          type: string
+        state:
+          type: string
+      required: [state]
+  - name: tts-download-progress
+    payload:
+      type: object
+      properties:
+        modelId:
+          type: string
+        downloaded:
+          type: integer
+        total:
+          type: integer
+        percentage:
+          type: number
+      required: [modelId, downloaded, total, percentage]
+  - name: tts-speaking-started
+    payload:
+      type: object
+      properties:
+        threadId:
+          type: string
+        playbackAttemptId:
+          type: string
+      required: [threadId, playbackAttemptId]
+  - name: tts-speaking-finished
+    payload:
+      type: object
+      properties:
+        threadId:
+          type: string
+        playbackAttemptId:
+          type: string
+      required: [threadId, playbackAttemptId]
+  - name: tts-error
+    payload:
+      type: object
+      properties:
+        threadId:
+          type: string
+        message:
+          type: string
+      required: [message]

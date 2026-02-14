@@ -32,6 +32,8 @@ fn question_prompt_errors_on_missing_model_path() {
         &question_prompt,
         transcript,
         &qa_entries,
+        "",
+        "",
     );
     let err = result.expect_err("expected missing model path error");
     assert!(err.message.contains("model path"));

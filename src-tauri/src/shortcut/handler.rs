@@ -8,6 +8,8 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
 use crate::actions::ACTION_MAP;
+use crate::actions::maybe_speak_current_question_for_thread;
+use crate::actions::mark_thread_audio_mode_hotkey;
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::settings::get_settings;
@@ -119,6 +121,9 @@ fn handle_quick_tap_interview_activation(app: &AppHandle) {
         debug!("Quick-tap no-op: target missing qa_thread_id");
         return;
     };
+
+    mark_thread_audio_mode_hotkey(app, &qa_thread_id);
+    maybe_speak_current_question_for_thread(app, &qa_thread_id);
 
     focus_main_window(app);
 

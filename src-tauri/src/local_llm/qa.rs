@@ -38,10 +38,12 @@ pub fn run_question_prompt(
     prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
+    username: &str,
+    rank: &str,
 )-> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
 
     let mut question_settings = settings.clone();
     question_settings.temperature = 0.0;
@@ -90,10 +92,12 @@ pub async fn run_question_prompt_server(
     prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
+    username: &str,
+    rank: &str,
 ) -> Result<LlmQuestionsBatch, LocalLlmError> {
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
 
     let mut question_settings = settings.clone();
     question_settings.temperature = 0.0;
@@ -135,6 +139,8 @@ pub fn run_final_prompt(
     prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
+    username: &str,
+    rank: &str,
 ) -> Result<FinalPromptOutput, LocalLlmError> {
     let mut final_settings = settings.clone();
     if final_settings.max_tokens < 256 {
@@ -142,7 +148,7 @@ pub fn run_final_prompt(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
 
     let result = runner.run_hello(Some(prompt.clone()), &final_settings);
 
@@ -214,6 +220,8 @@ pub async fn run_final_prompt_server(
     prompt_template: &str,
     transcript: &str,
     qa_entries: &[QaEntry],
+    username: &str,
+    rank: &str,
 ) -> Result<FinalPromptOutput, LocalLlmError> {
     let mut final_settings = settings.clone();
     if final_settings.max_tokens < 256 {
@@ -221,7 +229,7 @@ pub async fn run_final_prompt_server(
     }
 
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(prompt_template, transcript, &qa_block, username, rank);
 
     let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(app, Path::new(&model_path), &prompt, &final_settings)
@@ -283,13 +291,15 @@ pub async fn run_cleanup_prompt_server(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    username: &str,
+    rank: &str,
 ) -> Result<String, LocalLlmError> {
     let mut cleanup_settings = settings.clone();
     if cleanup_settings.max_tokens < 256 {
         cleanup_settings.max_tokens = 256;
     }
 
-    let prompt = prompt_template.replace("${output}", transcript);
+    let prompt = render_prompt_template(prompt_template, transcript, "", username, rank);
     let model_path = resolve_model_path(app, settings).await?;
     let result = run_llama_server_completion(
         app,
@@ -340,11 +350,17 @@ pub fn render_prompt_template(
     template: &str,
     transcript: &str,
     qa_block: &str,
+    username: &str,
+    rank: &str,
 ) -> String {
     template
         .replace("{{transcript}}", transcript)
+        .replace("{{output}}", transcript)
+        .replace("${output}", transcript)
         .replace("{{qa_block}}", qa_block)
         .replace("{{turn_index}}", "")
+        .replace("{{username}}", username)
+        .replace("{{rank}}", rank)
 }
 
 pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {

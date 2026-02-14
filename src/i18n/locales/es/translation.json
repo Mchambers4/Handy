@@ -87,6 +87,29 @@
       "allGranted": "¡Todo listo!"
     }
   },
+  "bootProvisioning": {
+    "title": "Configurando herramientas de voz…",
+    "subtitle": "Espera mientras se preparan los modelos locales requeridos.",
+    "categories": {
+      "stt": "Voz a texto",
+      "llm": "IA local",
+      "tts": "Voz"
+    },
+    "status": {
+      "queued": "En cola",
+      "downloading": "Descargando",
+      "installing": "Instalando",
+      "verifying": "Verificando",
+      "ready": "Listo",
+      "failed": "Fallido"
+    },
+    "retry": "Reintentar configuración",
+    "viewDetails": "Ver detalles",
+    "hideDetails": "Ocultar detalles",
+    "detailsLabel": "Detalles del error",
+    "logPathLabel": "Ruta del registro",
+    "runtimeMissing": "Falta un modelo local requerido. Reinicia para reparar la configuración."
+  },
   "modelSelector": {
     "welcome": "¡Bienvenido a Handy!",
     "downloadPrompt": "Descarga un modelo a continuación para comenzar con la transcripción.",
@@ -109,6 +132,14 @@
     "modelUnloaded": "Modelo Descargado",
     "noModelDownloadRequired": "Sin Modelo - Descarga Requerida",
     "deleteModel": "Eliminar {{modelName}}"
+  },
+  "ttsSelector": {
+    "notSelected": "Ninguna voz seleccionada",
+    "downloading": "Descargando...",
+    "installed": "Voces Instaladas",
+    "available": "Voces Disponibles",
+    "active": "Activo",
+    "download": "Descargar"
   },
   "settings": {
     "general": {
@@ -160,6 +191,10 @@
       "audioFeedback": {
         "label": "Retroalimentación de Audio",
         "description": "Reproducir sonido cuando la grabación inicia y se detiene"
+      },
+      "ttsQuestions": {
+        "label": "Preguntas por TTS",
+        "description": "Leer en voz alta las preguntas de Q&A durante sesiones iniciadas con atajo"
       },
       "outputDevice": {
         "title": "Dispositivo de Salida",

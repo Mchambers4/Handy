@@ -24,3 +24,38 @@ export interface SaveState {
   lastSavedAt: string | null;
   lastError: string | null;
 }
+
+export type BootPhase = "checking" | "provisioning" | "ready" | "error";
+
+export type ModelCategory = "stt" | "llm" | "tts";
+
+export type CategoryLifecycleStatus =
+  | "queued"
+  | "downloading"
+  | "installing"
+  | "verifying"
+  | "ready"
+  | "failed";
+
+export interface ProvisioningCategoryState {
+  category: ModelCategory;
+  status: CategoryLifecycleStatus;
+  progressPercent: number | null;
+  downloadedBytes: number | null;
+  totalBytes: number | null;
+  errorMessage: string | null;
+}
+
+export interface BootStatus {
+  requiresProvisioning: boolean;
+  bootPhase: BootPhase;
+  categories: ProvisioningCategoryState[];
+  activeSessionId: string | null;
+}
+
+export interface ProvisioningState {
+  sessionId: string;
+  bootPhase: BootPhase;
+  categories: ProvisioningCategoryState[];
+  canRetry: boolean;
+}

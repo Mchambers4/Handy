@@ -231,6 +231,19 @@ impl ModelManager {
         models.get(model_id).cloned()
     }
 
+    pub fn is_model_ready(&self, model_id: &str) -> bool {
+        let Some(model) = self.get_model_info(model_id) else {
+            return false;
+        };
+
+        let model_path = self.models_dir.join(&model.filename);
+        if model.is_directory {
+            model_path.is_dir()
+        } else {
+            model_path.is_file()
+        }
+    }
+
     fn migrate_bundled_models(&self) -> Result<()> {
         // Check for bundled models and copy them to user directory
         let bundled_models = ["ggml-small.bin"]; // Add other bundled models here if any

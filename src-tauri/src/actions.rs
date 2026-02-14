@@ -9,7 +9,10 @@ use crate::local_llm::{
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
-use crate::managers::qa::{ActiveThreadState, QAManager, QaAnswerState, QaThreadStatus};
+use crate::managers::qa::{
+    ActiveThreadState, QAManager, QaAnswerState, QaSessionAudioMode, QaThreadStatus,
+};
+use crate::managers::tts::TtsManager;
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{
     get_settings, resolve_post_process_prompt, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID,
@@ -66,6 +69,67 @@ fn resolve_external_model(settings: &AppSettings, provider_id: &str) -> Result<S
     Ok(model)
 }
 
+pub(crate) fn mark_thread_audio_mode_hotkey(app: &AppHandle, thread_id: &str) {
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.set_audio_mode(thread_id, QaSessionAudioMode::HotkeyEnabled);
+}
+
+pub(crate) fn ensure_thread_audio_mode_initialized(app: &AppHandle, thread_id: &str) {
+    let qa_state = app.state::<QaAnswerState>();
+    qa_state.initialize_audio_mode(thread_id, QaSessionAudioMode::UiDisabled);
+}
+
+pub(crate) fn maybe_speak_current_question_for_thread(app: &AppHandle, thread_id: &str) {
+    let qa_state = app.state::<QaAnswerState>();
+    let qa_manager = app.state::<Arc<QAManager>>();
+    let thread_detail = match qa_manager.get_thread_detail(thread_id) {
+        Ok(Some(detail)) => detail,
+        Ok(None) => return,
+        Err(err) => {
+            debug!(
+                "Failed to load QA thread for TTS playback: thread_id={} error={}",
+                thread_id, err
+            );
+            return;
+        }
+    };
+
+    if !qa_state.should_autoplay_current_question(
+        thread_id,
+        thread_detail.current_question.as_deref(),
+    ) {
+        return;
+    }
+
+    let question = thread_detail.current_question.unwrap_or_default();
+
+    let tts_manager = app.state::<Arc<TtsManager>>().inner().clone();
+    std::thread::spawn(move || {
+        if let Err(err) = tts_manager.speak(&question) {
+            debug!("Current-question TTS playback skipped/failed: {}", err);
+        }
+    });
+}
+
+pub(crate) fn maybe_speak_next_question_for_thread(
+    app: &AppHandle,
+    thread_id: &str,
+    next_question: Option<&str>,
+) {
+    let qa_state = app.state::<QaAnswerState>();
+    if !qa_state.should_autoplay_next_question(thread_id, next_question) {
+        return;
+    }
+
+    let question = next_question.unwrap_or_default().to_string();
+    let tts_manager = app.state::<Arc<TtsManager>>().inner().clone();
+    std::thread::spawn(move || {
+        if let Err(err) = tts_manager.speak(&question) {
+            debug!("Next-question TTS playback skipped/failed: {}", err);
+        }
+    });
+}
+
 async fn run_cleanup_step(
     app: &AppHandle,
     settings: &AppSettings,
@@ -91,12 +155,20 @@ async fn run_cleanup_step(
             thread_id,
             &prompt,
             transcript,
+            &settings.username,
+            &settings.rank,
         )
         .await
         .map_err(|err| err.message);
     }
 
-    let processed_prompt = prompt.replace("${output}", transcript);
+    let processed_prompt = render_prompt_template(
+        &prompt,
+        transcript,
+        "",
+        &settings.username,
+        &settings.rank,
+    );
     let model = resolve_external_model(settings, &provider.id)?;
 
     if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
@@ -142,7 +214,13 @@ pub(crate) async fn run_question_step(
 
     let prompt_template = resolve_post_process_prompt(settings, "qa", "Q&A")?;
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(
+        &prompt_template,
+        transcript,
+        &qa_block,
+        &settings.username,
+        &settings.rank,
+    );
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -162,6 +240,8 @@ pub(crate) async fn run_question_step(
             &prompt_template,
             transcript,
             qa_entries,
+            &settings.username,
+            &settings.rank,
         )
         .await
         .map_err(|err| err.message);
@@ -213,7 +293,13 @@ pub(crate) async fn run_report_step(
 ) -> Result<String, String> {
     let prompt_template = resolve_post_process_prompt(settings, "report", "Report")?;
     let qa_block = render_qa_block(qa_entries);
-    let prompt = render_prompt_template(&prompt_template, transcript, &qa_block);
+    let prompt = render_prompt_template(
+        &prompt_template,
+        transcript,
+        &qa_block,
+        &settings.username,
+        &settings.rank,
+    );
     let provider = settings
         .active_post_process_provider()
         .cloned()
@@ -233,6 +319,8 @@ pub(crate) async fn run_report_step(
             &prompt_template,
             transcript,
             qa_entries,
+            &settings.username,
+            &settings.rank,
         )
         .await
         .map(|output| output.narrative)
@@ -615,6 +703,11 @@ impl ShortcutAction for TranscribeAction {
                                     ) {
                                         error!("Failed to update QA thread question: {}", e);
                                     } else if thread_status == QaThreadStatus::NeedsAnswer {
+                                        maybe_speak_next_question_for_thread(
+                                            &ah_for_qa,
+                                            &thread_id,
+                                            current_question.as_deref(),
+                                        );
                                         play_notification_ding(&ah_for_qa);
                                     }
 

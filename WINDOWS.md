@@ -117,6 +117,17 @@ Remove-Item Env:WHISPER_DONT_GENERATE_BINDINGS -ErrorAction SilentlyContinue
 bun run tauri dev
 ```
 
+### Optional: Bundle Piper for Local TTS
+
+To ship/use local TTS without adding `piper` to system PATH, point
+`HANDY_PIPER_PATH` to your Piper executable before running/building. The build
+script copies it to `src-tauri/resources/piper/piper.exe` (and sibling DLLs).
+
+```powershell
+$env:HANDY_PIPER_PATH = "C:\path\to\piper.exe"
+bun run tauri dev
+```
+
 ## 10) Common issues
 
 ### Port 1420 already in use

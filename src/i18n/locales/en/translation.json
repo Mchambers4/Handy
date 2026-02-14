@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Settings...",
+    "settings": "Open Notes",
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
     "quit": "Quit",
@@ -105,6 +105,29 @@
       }
     }
   },
+  "bootProvisioning": {
+    "title": "Setting up voice tools…",
+    "subtitle": "Please wait while required local models are prepared.",
+    "categories": {
+      "stt": "Speech-to-Text",
+      "llm": "Local AI",
+      "tts": "Voice"
+    },
+    "status": {
+      "queued": "Queued",
+      "downloading": "Downloading",
+      "installing": "Installing",
+      "verifying": "Verifying",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "retry": "Retry setup",
+    "viewDetails": "View details",
+    "hideDetails": "Hide details",
+    "detailsLabel": "Error details",
+    "logPathLabel": "Log path",
+    "runtimeMissing": "A required local model became unavailable. Restart to repair setup."
+  },
   "modelSelector": {
     "welcome": "Welcome to Handy!",
     "downloadPrompt": "Download a model below to get started with transcription.",
@@ -128,9 +151,30 @@
     "noModelDownloadRequired": "No Model - Download Required",
     "deleteModel": "Delete {{modelName}}"
   },
+  "ttsSelector": {
+    "notSelected": "No voice selected",
+    "downloading": "Downloading...",
+    "installed": "Installed Voices",
+    "available": "Available Voices",
+    "active": "Active",
+    "download": "Download"
+  },
   "settings": {
     "general": {
       "title": "Settings",
+      "identity": {
+        "title": "Identity",
+        "name": {
+          "title": "Name",
+          "description": "Your name for report prompts.",
+          "placeholder": "Enter your name"
+        },
+        "rank": {
+          "title": "Rank",
+          "description": "Your rank for report prompts.",
+          "placeholder": "Enter your rank"
+        }
+      },
       "shortcut": {
         "title": "Handy Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
@@ -178,6 +222,10 @@
       "audioFeedback": {
         "label": "Audio Feedback",
         "description": "Play sound when recording starts and stops"
+      },
+      "ttsQuestions": {
+        "label": "TTS Questions",
+        "description": "Read Q&A questions aloud during hotkey-started sessions"
       },
       "outputDevice": {
         "title": "Output Device",
@@ -324,7 +372,7 @@
         },
         "counter": "{{count}} / {{max}} chars",
         "save": "Save",
-        "promptTip": "Tip: Use <code>${output}</code> to insert the transcribed text in your prompt.",
+        "promptTip": "Tip: You can use placeholders like <code>{{transcript}}</code>, <code>{{output}}</code>, <code>{{username}}</code>, and <code>{{rank}}</code> in your prompts.",
         "errors": {
           "empty": "Prompt cannot be empty",
           "tooLong": "Prompt exceeds {{max}} characters",

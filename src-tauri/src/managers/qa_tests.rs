@@ -1,4 +1,4 @@
-use super::qa::QAManager;
+use super::qa::{QAManager, QaAnswerState, QaSessionAudioMode};
 use crate::local_llm::LlmQuestionItem;
 use rusqlite::{params, Connection};
 use std::path::PathBuf;
@@ -197,4 +197,107 @@ fn pending_questions_flow_to_draft_ready() {
     assert_eq!(detail.status, super::qa::QaThreadStatus::DraftReady);
 
     let _ = std::fs::remove_file(db_path);
+}
+
+#[test]
+fn qa_answer_state_tracks_session_audio_mode_by_thread() {
+    let state = QaAnswerState::new();
+
+    assert_eq!(state.get_audio_mode("thread-a"), None);
+
+    state.set_audio_mode("thread-a", QaSessionAudioMode::HotkeyEnabled);
+    assert_eq!(
+        state.get_audio_mode("thread-a"),
+        Some(QaSessionAudioMode::HotkeyEnabled)
+    );
+
+    state.set_audio_mode("thread-a", QaSessionAudioMode::UiDisabled);
+    assert_eq!(
+        state.get_audio_mode("thread-a"),
+        Some(QaSessionAudioMode::UiDisabled)
+    );
+
+    state.clear_audio_mode("thread-a");
+    assert_eq!(state.get_audio_mode("thread-a"), None);
+}
+
+#[test]
+fn hotkey_audio_mode_autoplays_only_with_current_question() {
+    let state = QaAnswerState::new();
+    let thread_id = "thread-hotkey";
+
+    state.set_audio_mode(thread_id, QaSessionAudioMode::UiDisabled);
+    assert!(!state.should_autoplay_current_question(thread_id, Some("Where are you now?")));
+
+    state.set_audio_mode(thread_id, QaSessionAudioMode::HotkeyEnabled);
+    assert!(state.should_autoplay_current_question(thread_id, Some("Where are you now?")));
+    assert!(!state.should_autoplay_current_question(thread_id, Some("   ")));
+    assert!(!state.should_autoplay_current_question(thread_id, None));
+}
+
+#[test]
+fn next_unanswered_question_advances_in_order_after_answer_submission() {
+    let (db_path, conn) = setup_db();
+    insert_transcript(&conn, 2);
+
+    let manager = QAManager::new_with_db_path(db_path.clone());
+    let thread_id = manager.create_or_get_thread(2).expect("create thread");
+
+    let questions = vec![
+        LlmQuestionItem {
+            field: "first".to_string(),
+            question: "First question?".to_string(),
+        },
+        LlmQuestionItem {
+            field: "second".to_string(),
+            question: "Second question?".to_string(),
+        },
+    ];
+
+    let inserted = manager
+        .insert_pending_questions(&thread_id, &questions)
+        .expect("insert pending questions");
+    assert_eq!(inserted.len(), 2);
+
+    let first = manager
+        .next_unanswered_question(&thread_id)
+        .expect("next unanswered")
+        .expect("first question");
+    assert_eq!(first.question, "First question?");
+
+    manager
+        .mark_pending_question_answered(&thread_id, first.id)
+        .expect("mark first answered");
+
+    let second = manager
+        .next_unanswered_question(&thread_id)
+        .expect("next unanswered")
+        .expect("second question");
+    assert_eq!(second.question, "Second question?");
+    assert!(second.order_index > first.order_index);
+
+    let _ = std::fs::remove_file(db_path);
+}
+
+#[test]
+fn audio_mode_is_immutable_and_ui_click_stays_disabled() {
+    let state = QaAnswerState::new();
+    let ui_thread = "thread-ui";
+    let hotkey_thread = "thread-hotkey";
+
+    state.initialize_audio_mode(ui_thread, QaSessionAudioMode::UiDisabled);
+    state.initialize_audio_mode(ui_thread, QaSessionAudioMode::HotkeyEnabled);
+    assert_eq!(
+        state.get_audio_mode(ui_thread),
+        Some(QaSessionAudioMode::UiDisabled)
+    );
+    assert!(!state.should_autoplay_next_question(ui_thread, Some("Next question?")));
+
+    state.initialize_audio_mode(hotkey_thread, QaSessionAudioMode::HotkeyEnabled);
+    state.initialize_audio_mode(hotkey_thread, QaSessionAudioMode::UiDisabled);
+    assert_eq!(
+        state.get_audio_mode(hotkey_thread),
+        Some(QaSessionAudioMode::HotkeyEnabled)
+    );
+    assert!(state.should_autoplay_next_question(hotkey_thread, Some("Next question?")));
 }

@@ -1,0 +1,141 @@
+openapi: 3.0.3
+info:
+  title: Handy Model Boot Provisioning API
+  version: 0.1.0
+  description: |
+    Command-oriented contract for startup model readiness and provisioning gate.
+    Maps Tauri command actions to API-style endpoints for planning and testability.
+servers:
+  - url: tauri://localhost
+paths:
+  /model-boot/status:
+    get:
+      summary: Get startup model boot readiness snapshot
+      operationId: model_boot_status
+      responses:
+        '200':
+          description: Boot readiness state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootStatus'
+  /model-boot/provisioning/start:
+    post:
+      summary: Start provisioning session if needed and not already running
+      operationId: start_model_provisioning
+      responses:
+        '202':
+          description: Provisioning accepted or already in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartProvisioningResponse'
+  /model-boot/provisioning/state:
+    get:
+      summary: Get latest provisioning state for current boot session
+      operationId: get_model_provisioning_state
+      responses:
+        '200':
+          description: Provisioning state snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProvisioningState'
+components:
+  schemas:
+    Category:
+      type: string
+      enum: [stt, llm, tts]
+    CategoryLifecycleStatus:
+      type: string
+      enum: [queued, downloading, installing, verifying, ready, failed]
+    BootPhase:
+      type: string
+      enum: [checking, provisioning, ready, error]
+    CategoryState:
+      type: object
+      required:
+        - category
+        - status
+      properties:
+        category:
+          $ref: '#/components/schemas/Category'
+        status:
+          $ref: '#/components/schemas/CategoryLifecycleStatus'
+        progressPercent:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          nullable: true
+        downloadedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+    BootStatus:
+      type: object
+      required:
+        - requiresProvisioning
+        - bootPhase
+        - categories
+      properties:
+        requiresProvisioning:
+          type: boolean
+        bootPhase:
+          $ref: '#/components/schemas/BootPhase'
+        categories:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CategoryState'
+        activeSessionId:
+          type: string
+          nullable: true
+    ProvisioningState:
+      type: object
+      required:
+        - sessionId
+        - bootPhase
+        - categories
+      properties:
+        sessionId:
+          type: string
+        bootPhase:
+          $ref: '#/components/schemas/BootPhase'
+        categories:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CategoryState'
+        canRetry:
+          type: boolean
+    StartProvisioningResponse:
+      type: object
+      required:
+        - accepted
+        - sessionId
+      properties:
+        accepted:
+          type: boolean
+        sessionId:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+x-events:
+  - name: model-provisioning-state-changed
+    description: Emitted whenever aggregate provisioning state changes.
+    payload:
+      $ref: '#/components/schemas/ProvisioningState'

@@ -542,11 +542,6 @@ impl HistoryManager {
         Ok(entries)
     }
 
-    pub fn get_latest_entry(&self) -> Result<Option<HistoryEntry>> {
-        let conn = self.get_connection()?;
-        Self::get_latest_entry_with_conn(&conn)
-    }
-
     #[allow(dead_code)]
     pub fn has_needs_attention_entries(&self) -> Result<bool> {
         Ok(self.get_first_needs_attention_entry()?.is_some())
@@ -603,6 +598,7 @@ impl HistoryManager {
         Ok(entry)
     }
 
+    #[cfg(test)]
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
                     "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,

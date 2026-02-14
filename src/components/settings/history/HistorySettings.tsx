@@ -17,7 +17,6 @@ import {
   commands,
   type HistoryEntry,
   type QaThreadDetail,
-  type QuickHotkeyInterviewActivationPayload,
 } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
@@ -66,11 +65,11 @@ export const HistorySettings: React.FC = () => {
   const moreMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousActiveRecordingId = useRef<number | null>(null);
   const historyEntriesRef = useRef<HistoryEntry[]>([]);
+  const lastAutoArmedThreadIdRef = useRef<string | null>(null);
   const {
     activeRecordingId,
     isInterviewMode,
     lastActivatedAt,
-    markQuickHotkeyActivation,
     armActiveIncident,
     disarmActiveIncident,
     refreshArmTtl,
@@ -243,13 +242,17 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
+    if (loading) {
+      return;
+    }
+
     const exists = historyEntries.some(
       (entry) => entry.id === activeRecordingId,
     );
     if (!exists) {
       disarmActiveIncident("unknown");
     }
-  }, [activeRecordingId, historyEntries, disarmActiveIncident]);
+  }, [activeRecordingId, historyEntries, disarmActiveIncident, loading]);
 
   useEffect(() => {
     if (activeRecordingId === null) {
@@ -441,54 +444,6 @@ export const HistorySettings: React.FC = () => {
       });
   }, []);
 
-  useEffect(() => {
-    const setupQuickHotkeyListener = async () => {
-      const unlistenQuickHotkey =
-        await listen<QuickHotkeyInterviewActivationPayload>(
-          "quick-hotkey-interview-activate",
-          (event) => {
-            const payload = event.payload;
-            if (!payload?.recording_id || !payload?.qa_thread_id) {
-              return;
-            }
-
-            const accepted = markQuickHotkeyActivation(
-              payload.recording_id,
-              payload.qa_thread_id,
-            );
-            if (!accepted) {
-              return;
-            }
-
-            armActiveIncident(payload.recording_id);
-            setInterviewMode(true);
-            refreshArmTtl();
-            armAnswerThread(payload.qa_thread_id);
-          },
-        );
-
-      return () => {
-        unlistenQuickHotkey();
-      };
-    };
-
-    const cleanupPromise = setupQuickHotkeyListener();
-
-    return () => {
-      cleanupPromise.then((cleanup) => {
-        if (cleanup) {
-          cleanup();
-        }
-      });
-    };
-  }, [
-    armActiveIncident,
-    armAnswerThread,
-    markQuickHotkeyActivation,
-    refreshArmTtl,
-    setInterviewMode,
-  ]);
-
   const handleAnswerNextQuestion = () => {
     const threadId = heroQuestionEntry?.qa_thread_id ?? activeThreadId;
     if (!threadId) {
@@ -545,6 +500,24 @@ export const HistorySettings: React.FC = () => {
       handleCancelHeroArm();
     }
   }, [handleCancelHeroArm, isHeroArmed, setInterviewMode]);
+
+  useEffect(() => {
+    if (!isInterviewMode || !activeThreadId) {
+      lastAutoArmedThreadIdRef.current = null;
+      return;
+    }
+
+    if (isHeroArmed || loading) {
+      return;
+    }
+
+    if (lastAutoArmedThreadIdRef.current === activeThreadId) {
+      return;
+    }
+
+    lastAutoArmedThreadIdRef.current = activeThreadId;
+    armAnswerThread(activeThreadId);
+  }, [activeThreadId, armAnswerThread, isHeroArmed, isInterviewMode, loading]);
 
   useEffect(() => {
     if (previousActiveRecordingId.current === activeRecordingId) {
