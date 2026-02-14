@@ -451,6 +451,34 @@
         "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
         "errorPrefix": "Error:"
       },
+      "ttsProvider": {
+        "title": "TTS Provider",
+        "description": "Choose how question audio is generated in debug mode.",
+        "modeLabel": "Provider",
+        "mode": {
+          "internal": "Internal",
+          "external": "External"
+        },
+        "tokenEndpoint": {
+          "title": "Token Endpoint",
+          "description": "Endpoint used to retrieve a short-lived speech token.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "Token API Key",
+          "description": "Stored securely and displayed as masked in settings.",
+          "placeholder": "Enter token API key"
+        },
+        "ttsEndpoint": {
+          "title": "TTS Endpoint",
+          "description": "Endpoint used to synthesize question audio.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "This field is required",
+          "invalidUrl": "Enter a valid URL"
+        }
+      },
       "qaPrompts": {
         "question": {
           "title": "Q&A Question Prompt",

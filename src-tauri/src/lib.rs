@@ -489,6 +489,8 @@ pub fn run() {
         commands::tts::download_tts_model,
         commands::tts::select_tts_model,
         commands::tts::update_tts_settings,
+        commands::tts::get_tts_provider_settings,
+        commands::tts::update_tts_provider_settings,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,
         commands::audio::get_available_microphones,

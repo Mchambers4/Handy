@@ -5,6 +5,14 @@
 - Ensure existing local TTS setup is healthy for internal mode baseline.
 - Run from branch `020-azure-external-tts`.
 
+## Implementation Task References
+- Phase 1 (Setup): T001-T006
+- Phase 2 (Foundational): T007-T015
+- Phase 3 (US1): T016-T022
+- Phase 4 (US2): T023-T031
+- Phase 5 (US3): T032-T045
+- Phase 6 (Polish): T046-T051
+
 ## 1) Validate debug-surface provider controls
 1. Start app: `bun run tauri dev`
 2. Enable debug mode if needed (`Ctrl+Shift+D` / `Cmd+Shift+D`).
@@ -21,6 +29,7 @@ Expected result:
 1. In external mode, enter token API key and endpoint values.
 2. Save settings and restart app.
 3. Reopen debug settings.
+4. Optionally inspect provider snapshot using command wrapper (`getTtsProviderSettings`) from frontend debug tooling.
 
 Expected result:
 - Provider mode and endpoint values persist.
@@ -59,6 +68,9 @@ Expected result:
 ## 6) Regression commands
 - Frontend tests: `bun run test`
 - Backend tests: `cargo test --manifest-path src-tauri/Cargo.toml`
+- Focused frontend regression: `bun run vitest --run src/components/settings/debug/DebugSettings.test.tsx src/test/settings-provider-mode.test.tsx`
+- Focused backend manager regression: `cargo test --manifest-path src-tauri/Cargo.toml managers::tts_tests::`
+- If local runtime blocks test binary execution (e.g., Windows DLL entrypoint issues), run compile-only validation: `cargo test --manifest-path src-tauri/Cargo.toml --no-run`
 - Optional lint/format checks:
   - `bun run lint`
   - `bun run format:check`

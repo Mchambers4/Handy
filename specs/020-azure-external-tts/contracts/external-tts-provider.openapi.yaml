@@ -41,6 +41,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Secure storage or runtime update failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /tts/questions/speak:
     post:
       summary: Speak a question using currently selected TTS provider
@@ -95,30 +101,30 @@ components:
       type: object
       required:
         - mode
+        - external
       properties:
         mode:
           $ref: '#/components/schemas/ProviderMode'
         external:
           $ref: '#/components/schemas/ExternalSettings'
-          nullable: true
     UpdateTtsProviderSettingsRequest:
       type: object
       properties:
         mode:
           $ref: '#/components/schemas/ProviderMode'
-        external:
-          type: object
-          properties:
-            tokenEndpoint:
-              type: string
-              format: uri
-            ttsEndpoint:
-              type: string
-              format: uri
-            tokenApiKey:
-              type: string
-              minLength: 1
-              description: Raw secret input; persisted via secure secret storage.
+        tokenEndpoint:
+          type: string
+          format: uri
+          nullable: true
+        ttsEndpoint:
+          type: string
+          format: uri
+          nullable: true
+        tokenApiKey:
+          type: string
+          minLength: 1
+          nullable: true
+          description: Raw secret input; persisted via secure secret storage.
     SpeakQuestionRequest:
       type: object
       required:

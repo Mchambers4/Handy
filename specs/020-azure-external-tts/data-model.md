@@ -30,6 +30,10 @@ Fields:
 - `token_api_key_masked` (string display form, derived)
 - `updated_at` (datetime/string, required)
 
+Representation notes:
+- Backend command response always returns an `external` object; individual fields are nullable.
+- `token_api_key_secret_ref` is represented as OS secure-storage key (`handy.external_tts/token_api_key`) and is not returned to frontend.
+
 Validation rules:
 - Endpoints must be valid absolute URLs.
 - Secret ref must resolve to a stored secret before external playback is allowed.
@@ -53,6 +57,10 @@ Validation rules:
 - Token considered reusable only when current time is before refresh threshold (`expires_at - safety_window`).
 - Token is session-memory only and never persisted across app restarts.
 
+Implementation notes:
+- Safety window is 30 seconds before expiry.
+- If upstream token payload does not provide expiry metadata, default lifetime is 10 minutes.
+
 State transitions:
 - `missing -> active` (token request success)
 - `active -> refreshing` (near expiry)
@@ -65,7 +73,7 @@ State transitions:
 Represents one question playback attempt regardless of provider.
 
 Fields:
-- `request_id` (string/uuid, required)
+- `request_id` (string, required; format `tts-request-{counter}`)
 - `text` (string, required, non-empty)
 - `provider_mode` (enum, required)
 - `status` (enum: `queued | tokenizing | synthesizing | playing | finished | failed | canceled`, required)
@@ -85,6 +93,10 @@ State transitions:
 - Failure paths: `tokenizing|synthesizing|playing -> failed`
 - Provider switch path: `queued|tokenizing|synthesizing -> canceled`
 
+Implementation notes:
+- Cancellation checks run before/after external token+synthesis and before playback.
+- Provider switch cancellation emits `tts-playback-canceled` and clears active request ID.
+
 ---
 
 ## 5) ExternalSynthesisPayload
@@ -103,3 +115,7 @@ Validation rules:
 Relationships:
 - Created from `TtsPlaybackRequest` in external mode.
 - Produces WAV artifact consumed by shared playback path.
+
+Implementation notes:
+- Stream mode accepts audio content types (including WAV).
+- File mode accepts JSON payload containing `file_url`, `audio_url`, or `url`.

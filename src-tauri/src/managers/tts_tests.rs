@@ -1,4 +1,4 @@
-use super::tts::TtsManager;
+use super::tts::{ExternalSynthesisResponse, ExternalTokenCacheEntry, TtsManager};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -267,4 +267,80 @@ fn warm_start_latency_benchmark_meets_sc002_when_enabled() {
     );
 
     fs::remove_file(&measured_path).expect("cleanup warm benchmark wav");
+}
+
+#[test]
+fn external_token_reuse_honors_expiry_safety_window() {
+    let now = 1_700_000_000_000i64;
+
+    let reusable = ExternalTokenCacheEntry {
+        access_token: "cached".to_string(),
+        expires_at_epoch_ms: now + 90_000,
+    };
+    let near_expiry = ExternalTokenCacheEntry {
+        access_token: "stale".to_string(),
+        expires_at_epoch_ms: now + 20_000,
+    };
+
+    assert!(TtsManager::is_token_reusable(&reusable, now));
+    assert!(!TtsManager::is_token_reusable(&near_expiry, now));
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_stream_audio() {
+    let bytes = vec![0x52, 0x49, 0x46, 0x46];
+    let normalized = TtsManager::normalize_external_synthesis_payload(Some("audio/wav"), &bytes)
+        .expect("stream payload should normalize");
+
+    match normalized {
+        ExternalSynthesisResponse::StreamWav(payload) => assert_eq!(payload, bytes),
+        ExternalSynthesisResponse::FileUrl(_) => panic!("expected stream payload"),
+    }
+}
+
+#[test]
+fn normalize_external_synthesis_payload_accepts_file_url_shape() {
+    let body = br#"{\"file_url\":\"https://example.test/audio.wav\"}"#;
+    let normalized = TtsManager::normalize_external_synthesis_payload(
+        Some("application/json"),
+        body,
+    )
+    .expect("file payload should normalize");
+
+    match normalized {
+        ExternalSynthesisResponse::FileUrl(url) => {
+            assert_eq!(url, "https://example.test/audio.wav")
+        }
+        ExternalSynthesisResponse::StreamWav(_) => panic!("expected file-url payload"),
+    }
+}
+
+#[test]
+fn normalize_external_synthesis_payload_rejects_non_audio_non_file_payloads() {
+    let body = br#"{\"status\":\"ok\"}"#;
+    let result = TtsManager::normalize_external_synthesis_payload(Some("application/json"), body);
+    assert!(result.is_err());
+}
+
+#[test]
+fn provider_switch_marks_previous_request_as_canceled() {
+    let request_id = "tts-request-7";
+
+    assert!(!TtsManager::is_request_canceled(Some(request_id), request_id));
+    assert!(TtsManager::is_request_canceled(None, request_id));
+}
+
+#[test]
+fn replacing_active_request_cancels_stale_request() {
+    let stale_request_id = "tts-request-4";
+    let active_request_id = "tts-request-5";
+
+    assert!(TtsManager::is_request_canceled(
+        Some(active_request_id),
+        stale_request_id
+    ));
+    assert!(!TtsManager::is_request_canceled(
+        Some(active_request_id),
+        active_request_id
+    ));
 }

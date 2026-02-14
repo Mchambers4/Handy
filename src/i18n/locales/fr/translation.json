@@ -421,6 +421,34 @@
         "label": "Post-traitement",
         "description": "Activer l'affinage du texte par IA après la transcription"
       },
+      "ttsProvider": {
+        "title": "Fournisseur TTS",
+        "description": "Choisissez comment l'audio des questions est généré en mode débogage.",
+        "modeLabel": "Fournisseur",
+        "mode": {
+          "internal": "Interne",
+          "external": "Externe"
+        },
+        "tokenEndpoint": {
+          "title": "Point de terminaison du jeton",
+          "description": "Point de terminaison utilisé pour obtenir un jeton vocal de courte durée.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "Clé API du jeton",
+          "description": "Stockée de façon sécurisée et affichée masquée dans les paramètres.",
+          "placeholder": "Saisir la clé API du jeton"
+        },
+        "ttsEndpoint": {
+          "title": "Point de terminaison TTS",
+          "description": "Point de terminaison utilisé pour synthétiser l'audio des questions.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "Ce champ est requis",
+          "invalidUrl": "Saisissez une URL valide"
+        }
+      },
       "muteWhileRecording": {
         "label": "Muet pendant l'enregistrement",
         "description": "Couper le son du système pendant l'enregistrement"

@@ -1,6 +1,11 @@
 import { useEffect } from "react";
 import { useSettingsStore } from "../stores/settingsStore";
 import type { AppSettings as Settings, AudioDevice } from "@/bindings";
+import { commands } from "@/bindings";
+import type {
+  TtsProviderMode,
+  TtsProviderSettings,
+} from "@/lib/types";
 
 interface UseSettingsReturn {
   // State
@@ -41,6 +46,15 @@ interface UseSettingsReturn {
   ) => Promise<void>;
   updatePostProcessModel: (providerId: string, model: string) => Promise<void>;
   fetchPostProcessModels: (providerId: string) => Promise<string[]>;
+
+  // External TTS provider helpers
+  getTtsProviderSettings: () => Promise<TtsProviderSettings>;
+  updateTtsProviderSettings: (payload: {
+    mode?: TtsProviderMode;
+    tokenEndpoint?: string;
+    ttsEndpoint?: string;
+    tokenApiKey?: string;
+  }) => Promise<TtsProviderSettings>;
 }
 
 export const useSettings = (): UseSettingsReturn => {
@@ -74,5 +88,46 @@ export const useSettings = (): UseSettingsReturn => {
     updatePostProcessApiKey: store.updatePostProcessApiKey,
     updatePostProcessModel: store.updatePostProcessModel,
     fetchPostProcessModels: store.fetchPostProcessModels,
+    getTtsProviderSettings: async () => {
+      const response = await commands.getTtsProviderSettings();
+      if (response.status === "error") {
+        throw new Error(response.error);
+      }
+
+      return {
+        mode: response.data.mode as TtsProviderMode,
+        external: response.data.external
+          ? {
+              tokenEndpoint: response.data.external.token_endpoint ?? "",
+              ttsEndpoint: response.data.external.tts_endpoint ?? "",
+              tokenApiKeyMasked:
+                response.data.external.token_api_key_masked ?? null,
+            }
+          : null,
+      };
+    },
+    updateTtsProviderSettings: async (payload) => {
+      const response = await commands.updateTtsProviderSettings(
+        payload.mode ?? null,
+        payload.tokenEndpoint ?? null,
+        payload.ttsEndpoint ?? null,
+        payload.tokenApiKey ?? null,
+      );
+      if (response.status === "error") {
+        throw new Error(response.error);
+      }
+
+      return {
+        mode: response.data.mode as TtsProviderMode,
+        external: response.data.external
+          ? {
+              tokenEndpoint: response.data.external.token_endpoint ?? "",
+              ttsEndpoint: response.data.external.tts_endpoint ?? "",
+              tokenApiKeyMasked:
+                response.data.external.token_api_key_masked ?? null,
+            }
+          : null,
+      };
+    },
   };
 };

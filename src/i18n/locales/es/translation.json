@@ -420,6 +420,34 @@
         "label": "Post Procesamiento",
         "description": "Habilitar refinamiento de texto impulsado por IA después de la transcripción"
       },
+      "ttsProvider": {
+        "title": "Proveedor TTS",
+        "description": "Elige cómo se genera el audio de preguntas en modo depuración.",
+        "modeLabel": "Proveedor",
+        "mode": {
+          "internal": "Interno",
+          "external": "Externo"
+        },
+        "tokenEndpoint": {
+          "title": "Endpoint de token",
+          "description": "Endpoint utilizado para obtener un token de voz de corta duración.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "API Key de token",
+          "description": "Se almacena de forma segura y se muestra enmascarada en configuración.",
+          "placeholder": "Ingresa API key de token"
+        },
+        "ttsEndpoint": {
+          "title": "Endpoint TTS",
+          "description": "Endpoint utilizado para sintetizar el audio de preguntas.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "Este campo es obligatorio",
+          "invalidUrl": "Ingresa una URL válida"
+        }
+      },
       "muteWhileRecording": {
         "label": "Silenciar Durante la Grabación",
         "description": "Silenciar el audio del sistema durante la grabación"

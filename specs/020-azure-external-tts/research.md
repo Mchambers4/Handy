@@ -54,3 +54,27 @@
 - External response normalization strategy: resolved.
 - Cancellation/failure behavior: resolved.
 - Debug UI scope and i18n constraints: resolved.
+
+## Phase 6 Evidence Notes (SC-001..SC-005)
+
+### SC-001 / SC-002 (debug provider controls and conditional config UI)
+- Evidence: Focused Vitest suite passes for debug provider selector and conditional external settings visibility.
+- Command: `bun run vitest --run src/components/settings/debug/DebugSettings.test.tsx src/test/settings-provider-mode.test.tsx`
+- Result: 2 files, 6 tests passed.
+
+### SC-003 / SC-003a (external token + synthesis flow with session token reuse)
+- Evidence: Manager-level tests cover token reuse safety window and external payload normalization for stream/file response modes.
+- Files: `src-tauri/src/managers/tts_tests.rs`.
+- Runtime path includes `x-api-key` token fetch, bearer token synthesis call, and shared playback routing in `src-tauri/src/managers/tts.rs`.
+
+### SC-004 (actionable failures, no implicit fallback)
+- Evidence: External branch emits `tts-error` on token/synthesis/playback failures and returns error without internal fallback branch execution.
+- Files: `src-tauri/src/managers/tts.rs` (external branch in `speak()`).
+
+### SC-005 (provider switch cancellation)
+- Evidence: Provider switch triggers cancellation via `update_tts_provider_settings` and emits `tts-playback-canceled`; stale request checks prevent canceled response playback.
+- Files: `src-tauri/src/commands/tts.rs`, `src-tauri/src/managers/tts.rs`, `src-tauri/src/managers/tts_tests.rs`.
+
+### Validation constraints observed on current Windows workstation
+- `cargo test --manifest-path src-tauri/Cargo.toml` binary execution currently fails with `STATUS_ENTRYPOINT_NOT_FOUND` in this environment.
+- Compile-level validation succeeded with `cargo test --manifest-path src-tauri/Cargo.toml --no-run`.

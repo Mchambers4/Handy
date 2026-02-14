@@ -59,3 +59,16 @@ export interface ProvisioningState {
   categories: ProvisioningCategoryState[];
   canRetry: boolean;
 }
+
+export type TtsProviderMode = "internal" | "external";
+
+export interface ExternalTtsSettings {
+  tokenEndpoint: string;
+  ttsEndpoint: string;
+  tokenApiKeyMasked: string | null;
+}
+
+export interface TtsProviderSettings {
+  mode: TtsProviderMode;
+  external: ExternalTtsSettings | null;
+}

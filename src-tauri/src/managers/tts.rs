@@ -1,4 +1,4 @@
-use crate::settings::get_settings;
+use crate::settings::{get_settings, TtsProviderMode};
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait};
 use futures_util::StreamExt;
@@ -13,10 +13,15 @@ use std::io::{BufReader, Write};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 
 const TRUSTED_TTS_DOWNLOAD_HOSTS: [&str; 2] = ["blob.handy.computer", "huggingface.co"];
+const EXTERNAL_TTS_TOKEN_KEY_SERVICE: &str = "handy.external_tts";
+const EXTERNAL_TTS_TOKEN_KEY_ACCOUNT: &str = "token_api_key";
+const EXTERNAL_TOKEN_REFRESH_SAFETY_WINDOW_MS: i64 = 30_000;
+const EXTERNAL_TOKEN_DEFAULT_LIFETIME_MS: i64 = 10 * 60 * 1000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct TtsModelInfo {
@@ -44,14 +49,303 @@ pub struct TtsSettingsState {
     pub model_unload_timeout_seconds: Option<u64>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub enum TtsPlaybackRequestStatus {
+    Queued,
+    Tokenizing,
+    Synthesizing,
+    Playing,
+    Finished,
+    Failed,
+    Canceled,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct TtsPlaybackRequest {
+    pub request_id: String,
+    pub text: String,
+    pub status: TtsPlaybackRequestStatus,
+    pub error_message: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExternalTokenCacheEntry {
+    pub access_token: String,
+    pub expires_at_epoch_ms: i64,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum ExternalSynthesisResponse {
+    StreamWav(Vec<u8>),
+    FileUrl(String),
+}
+
 pub struct TtsManager {
     app_handle: AppHandle,
     models_dir: PathBuf,
     available_models: Mutex<HashMap<String, TtsModelInfo>>,
     speaking_lock: Mutex<()>,
+    active_playback_request_id: Mutex<Option<String>>,
+    external_token_cache: Mutex<Option<ExternalTokenCacheEntry>>,
+    playback_request_counter: AtomicU64,
 }
 
 impl TtsManager {
+    fn now_epoch_ms() -> i64 {
+        chrono::Utc::now().timestamp_millis()
+    }
+
+    pub(crate) fn is_token_reusable(entry: &ExternalTokenCacheEntry, now_epoch_ms: i64) -> bool {
+        now_epoch_ms + EXTERNAL_TOKEN_REFRESH_SAFETY_WINDOW_MS < entry.expires_at_epoch_ms
+    }
+
+    pub(crate) fn is_request_canceled(active_request_id: Option<&str>, request_id: &str) -> bool {
+        active_request_id != Some(request_id)
+    }
+
+    fn read_external_token_api_key(&self) -> Result<String> {
+        let entry = keyring::Entry::new(EXTERNAL_TTS_TOKEN_KEY_SERVICE, EXTERNAL_TTS_TOKEN_KEY_ACCOUNT)
+            .map_err(|err| anyhow::anyhow!("token: cannot access secure token storage ({})", err))?;
+
+        let key = entry
+            .get_password()
+            .map_err(|err| anyhow::anyhow!("token: external token API key is missing ({})", err))?;
+
+        let trimmed = key.trim();
+        if trimmed.is_empty() {
+            return Err(anyhow::anyhow!("token: external token API key is missing"));
+        }
+
+        Ok(trimmed.to_string())
+    }
+
+    fn begin_playback_request(&self, request_id: &str) {
+        let mut active = self.active_playback_request_id.lock().unwrap();
+        *active = Some(request_id.to_string());
+    }
+
+    fn complete_playback_request(&self, request_id: &str) {
+        let mut active = self.active_playback_request_id.lock().unwrap();
+        if active.as_deref() == Some(request_id) {
+            *active = None;
+        }
+    }
+
+    fn is_playback_request_active(&self, request_id: &str) -> bool {
+        let active = self.active_playback_request_id.lock().unwrap().clone();
+        !Self::is_request_canceled(active.as_deref(), request_id)
+    }
+
+    fn finish_as_canceled(&self, request_id: &str) {
+        self.complete_playback_request(request_id);
+        let _ = self
+            .app_handle
+            .emit("tts-playback-canceled", serde_json::json!({ "requestId": request_id }));
+    }
+
+    pub fn cancel_in_flight_playback_for_provider_switch(&self) {
+        let canceled = {
+            let mut active = self.active_playback_request_id.lock().unwrap();
+            active.take()
+        };
+
+        if let Some(request_id) = canceled {
+            let _ = self
+                .app_handle
+                .emit("tts-playback-canceled", serde_json::json!({ "requestId": request_id }));
+        }
+    }
+
+    async fn fetch_external_access_token(
+        &self,
+        client: &reqwest::Client,
+        token_endpoint: &str,
+        token_api_key: &str,
+    ) -> Result<ExternalTokenCacheEntry> {
+        let response = client
+            .post(token_endpoint)
+            .header("x-api-key", token_api_key)
+            .send()
+            .await
+            .map_err(|err| anyhow::anyhow!("token: request failed ({})", err))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow::anyhow!(
+                "token: upstream returned HTTP {}",
+                status
+            ));
+        }
+
+        let content_type = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("")
+            .to_string();
+
+        let body = response
+            .bytes()
+            .await
+            .map_err(|err| anyhow::anyhow!("token: failed reading response body ({})", err))?;
+
+        let now = Self::now_epoch_ms();
+        if content_type.contains("application/json") {
+            let value: serde_json::Value = serde_json::from_slice(&body)
+                .map_err(|err| anyhow::anyhow!("token: invalid JSON response ({})", err))?;
+
+            let token = value
+                .get("access_token")
+                .or_else(|| value.get("token"))
+                .and_then(|field| field.as_str())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| anyhow::anyhow!("token: missing access_token in response"))?
+                .to_string();
+
+            let expires_at_epoch_ms = value
+                .get("expires_at")
+                .and_then(|field| field.as_i64())
+                .unwrap_or_else(|| {
+                    let expires_in_seconds = value
+                        .get("expires_in")
+                        .and_then(|field| field.as_i64())
+                        .unwrap_or(EXTERNAL_TOKEN_DEFAULT_LIFETIME_MS / 1000);
+                    now + (expires_in_seconds.max(1) * 1000)
+                });
+
+            return Ok(ExternalTokenCacheEntry {
+                access_token: token,
+                expires_at_epoch_ms,
+            });
+        }
+
+        let token = String::from_utf8(body.to_vec())
+            .map_err(|err| anyhow::anyhow!("token: non-UTF8 token response ({})", err))?
+            .trim()
+            .to_string();
+
+        if token.is_empty() {
+            return Err(anyhow::anyhow!("token: empty token response"));
+        }
+
+        Ok(ExternalTokenCacheEntry {
+            access_token: token,
+            expires_at_epoch_ms: now + EXTERNAL_TOKEN_DEFAULT_LIFETIME_MS,
+        })
+    }
+
+    async fn get_external_access_token(
+        &self,
+        client: &reqwest::Client,
+        token_endpoint: &str,
+        token_api_key: &str,
+    ) -> Result<String> {
+        let now = Self::now_epoch_ms();
+        if let Some(cached) = self.external_token_cache.lock().unwrap().as_ref().cloned() {
+            if Self::is_token_reusable(&cached, now) {
+                return Ok(cached.access_token);
+            }
+        }
+
+        let fresh = self
+            .fetch_external_access_token(client, token_endpoint, token_api_key)
+            .await?;
+
+        let token = fresh.access_token.clone();
+        *self.external_token_cache.lock().unwrap() = Some(fresh);
+        Ok(token)
+    }
+
+    pub(crate) fn normalize_external_synthesis_payload(
+        content_type: Option<&str>,
+        body: &[u8],
+    ) -> Result<ExternalSynthesisResponse> {
+        let content_type = content_type.unwrap_or("").to_ascii_lowercase();
+        if content_type.starts_with("audio/") || content_type.contains("wav") {
+            if body.is_empty() {
+                return Err(anyhow::anyhow!("synthesis: empty audio payload"));
+            }
+            return Ok(ExternalSynthesisResponse::StreamWav(body.to_vec()));
+        }
+
+        let value: serde_json::Value = serde_json::from_slice(body)
+            .map_err(|err| anyhow::anyhow!("synthesis: unsupported response payload ({})", err))?;
+
+        let file_url = value
+            .get("file_url")
+            .or_else(|| value.get("audio_url"))
+            .or_else(|| value.get("url"))
+            .and_then(|field| field.as_str())
+            .map(str::trim)
+            .filter(|candidate| !candidate.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("synthesis: missing audio URL in response payload"))?
+            .to_string();
+
+        Ok(ExternalSynthesisResponse::FileUrl(file_url))
+    }
+
+    async fn synthesize_external_wav(
+        &self,
+        text: &str,
+        tts_endpoint: &str,
+        bearer_token: &str,
+    ) -> Result<Vec<u8>> {
+        let client = reqwest::Client::new();
+        let response = client
+            .post(tts_endpoint)
+            .bearer_auth(bearer_token)
+            .json(&serde_json::json!({ "text": text }))
+            .send()
+            .await
+            .map_err(|err| anyhow::anyhow!("synthesis: request failed ({})", err))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow::anyhow!(
+                "synthesis: upstream returned HTTP {}",
+                status
+            ));
+        }
+
+        let content_type = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(|value| value.to_string());
+
+        let body = response
+            .bytes()
+            .await
+            .map_err(|err| anyhow::anyhow!("synthesis: failed reading response ({})", err))?;
+
+        match Self::normalize_external_synthesis_payload(content_type.as_deref(), &body)? {
+            ExternalSynthesisResponse::StreamWav(bytes) => Ok(bytes),
+            ExternalSynthesisResponse::FileUrl(url) => {
+                let file_response = client
+                    .get(url)
+                    .bearer_auth(bearer_token)
+                    .send()
+                    .await
+                    .map_err(|err| anyhow::anyhow!("synthesis: file download failed ({})", err))?;
+
+                let file_status = file_response.status();
+                if !file_status.is_success() {
+                    return Err(anyhow::anyhow!(
+                        "synthesis: file download returned HTTP {}",
+                        file_status
+                    ));
+                }
+
+                file_response
+                    .bytes()
+                    .await
+                    .map(|bytes| bytes.to_vec())
+                    .map_err(|err| anyhow::anyhow!("synthesis: failed reading downloaded audio ({})", err))
+            }
+        }
+    }
+
     fn model_config_path(&self, model_id: &str) -> PathBuf {
         self.models_dir.join(model_id).join("model.onnx.json")
     }
@@ -293,6 +587,46 @@ impl TtsManager {
             .emit("tts-error", serde_json::json!({ "message": message }));
     }
 
+    fn validate_external_provider_preflight(
+        &self,
+        token_endpoint: Option<&str>,
+        tts_endpoint: Option<&str>,
+    ) -> Result<()> {
+        let token_endpoint = token_endpoint
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "preflight: external TTS token endpoint is missing"
+                )
+            })?;
+
+        let tts_endpoint = tts_endpoint
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("preflight: external TTS endpoint is missing"))?;
+
+        reqwest::Url::parse(token_endpoint)
+            .map_err(|err| anyhow::anyhow!("preflight: invalid external token endpoint ({})", err))?;
+        reqwest::Url::parse(tts_endpoint)
+            .map_err(|err| anyhow::anyhow!("preflight: invalid external TTS endpoint ({})", err))?;
+
+        let entry = keyring::Entry::new("handy.external_tts", "token_api_key")
+            .map_err(|err| anyhow::anyhow!("preflight: cannot access secure token storage ({})", err))?;
+
+        let key = entry
+            .get_password()
+            .map_err(|err| anyhow::anyhow!("preflight: external token API key is missing ({})", err))?;
+
+        if key.trim().is_empty() {
+            return Err(anyhow::anyhow!(
+                "preflight: external token API key is missing"
+            ));
+        }
+
+        Ok(())
+    }
+
     pub fn new(app_handle: &AppHandle) -> Result<Self> {
         let models_dir = app_handle
             .path()
@@ -339,6 +673,9 @@ impl TtsManager {
             models_dir,
             available_models: Mutex::new(available_models),
             speaking_lock: Mutex::new(()),
+            active_playback_request_id: Mutex::new(None),
+            external_token_cache: Mutex::new(None),
+            playback_request_counter: AtomicU64::new(1),
         };
 
         manager.update_download_status()?;
@@ -348,7 +685,15 @@ impl TtsManager {
             models_dir: manager.models_dir,
             available_models: manager.available_models,
             speaking_lock: manager.speaking_lock,
+            active_playback_request_id: manager.active_playback_request_id,
+            external_token_cache: manager.external_token_cache,
+            playback_request_counter: manager.playback_request_counter,
         })
+    }
+
+    pub(crate) fn next_playback_request_id(&self) -> String {
+        let seq = self.playback_request_counter.fetch_add(1, Ordering::Relaxed);
+        format!("tts-request-{}", seq)
     }
 
     pub fn get_available_models(&self) -> Vec<TtsModelInfo> {
@@ -599,8 +944,85 @@ impl TtsManager {
         let _guard = self.enter_playback_queue();
         let settings = get_settings(&self.app_handle);
 
+        let request_id = self.next_playback_request_id();
+        self.begin_playback_request(&request_id);
+
+        let _ = self.app_handle.emit(
+            "tts-speaking-started",
+            serde_json::json!({"playbackAttemptId": request_id}),
+        );
+
+        if !self.is_playback_request_active(&request_id) {
+            self.finish_as_canceled(&request_id);
+            return Ok(());
+        }
+
+        if matches!(settings.tts_provider_mode, TtsProviderMode::External) {
+            self.validate_external_provider_preflight(
+                settings.tts_external_token_endpoint.as_deref(),
+                settings.tts_external_endpoint.as_deref(),
+            )
+            .inspect_err(|err| self.emit_tts_error(&err.to_string()))?;
+
+            let token_endpoint = settings
+                .tts_external_token_endpoint
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or_default();
+            let tts_endpoint = settings
+                .tts_external_endpoint
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or_default();
+
+            let token_api_key = self.read_external_token_api_key()?;
+            let external_wav = tauri::async_runtime::block_on(async {
+                let client = reqwest::Client::new();
+                let token = self
+                    .get_external_access_token(&client, token_endpoint, &token_api_key)
+                    .await?;
+                self.synthesize_external_wav(text, tts_endpoint, &token).await
+            })
+            .inspect_err(|err| self.emit_tts_error(&err.to_string()))?;
+
+            if !self.is_playback_request_active(&request_id) {
+                self.finish_as_canceled(&request_id);
+                return Ok(());
+            }
+
+            let temp_wav_path = std::env::temp_dir().join(format!(
+                "handy-tts-external-{}.wav",
+                chrono::Utc::now().timestamp_millis()
+            ));
+            fs::write(&temp_wav_path, &external_wav)
+                .map_err(|err| anyhow::anyhow!("synthesis: failed writing temp WAV ({})", err))
+                .inspect_err(|err| self.emit_tts_error(&err.to_string()))?;
+
+            if !self.is_playback_request_active(&request_id) {
+                let _ = fs::remove_file(&temp_wav_path);
+                self.finish_as_canceled(&request_id);
+                return Ok(());
+            }
+
+            if let Err(err) =
+                self.play_audio_file(&temp_wav_path, settings.selected_output_device.clone(), 1.0)
+            {
+                let message = format!("playback: {}", err);
+                self.emit_tts_error(&message);
+                let _ = fs::remove_file(&temp_wav_path);
+                self.complete_playback_request(&request_id);
+                return Err(anyhow::anyhow!(message));
+            }
+
+            let _ = fs::remove_file(&temp_wav_path);
+            self.complete_playback_request(&request_id);
+            let _ = self.app_handle.emit("tts-speaking-finished", serde_json::json!({}));
+            return Ok(());
+        }
+
         if !settings.tts_enabled {
             debug!("TTS speak skipped: tts_enabled is false");
+            self.complete_playback_request(&request_id);
             return Ok(());
         }
 
@@ -609,6 +1031,7 @@ impl TtsManager {
             None => {
                 let message = "preflight: no TTS model selected";
                 self.emit_tts_error(message);
+                self.complete_playback_request(&request_id);
                 return Err(anyhow::anyhow!(message));
             }
         };
@@ -616,6 +1039,7 @@ impl TtsManager {
         if model_id.is_empty() {
             let message = "preflight: selected TTS model is empty";
             self.emit_tts_error(message);
+            self.complete_playback_request(&request_id);
             return Err(anyhow::anyhow!(message));
         }
 
@@ -627,6 +1051,7 @@ impl TtsManager {
                 self.describe_models_dir()
             );
             self.emit_tts_error(&message);
+            self.complete_playback_request(&request_id);
             return Err(anyhow::anyhow!(message));
         };
 
@@ -646,6 +1071,7 @@ impl TtsManager {
                 Self::config_path_for_model_path(&model_path).display()
             );
             self.emit_tts_error(&message);
+            self.complete_playback_request(&request_id);
             return Err(anyhow::anyhow!(message));
         };
 
@@ -654,15 +1080,11 @@ impl TtsManager {
             chrono::Utc::now().timestamp_millis()
         ));
 
-        let _ = self.app_handle.emit(
-            "tts-speaking-started",
-            serde_json::json!({"playbackAttemptId": format!("tts-{}", chrono::Utc::now().timestamp_millis())}),
-        );
-
         if let Err(err) = self.run_piper_to_wav(text, &model_path, &model_config_path, &temp_wav_path)
         {
             self.emit_tts_error(&err.to_string());
             let _ = fs::remove_file(&temp_wav_path);
+            self.complete_playback_request(&request_id);
             return Err(err);
         }
 
@@ -681,6 +1103,7 @@ impl TtsManager {
                 );
                 self.emit_tts_error(&message);
                 let _ = fs::remove_file(&temp_wav_path);
+                self.complete_playback_request(&request_id);
                 return Err(anyhow::anyhow!(message));
             }
             Err(err) => {
@@ -691,8 +1114,15 @@ impl TtsManager {
                 );
                 self.emit_tts_error(&message);
                 let _ = fs::remove_file(&temp_wav_path);
+                self.complete_playback_request(&request_id);
                 return Err(anyhow::anyhow!(message));
             }
+        }
+
+        if !self.is_playback_request_active(&request_id) {
+            let _ = fs::remove_file(&temp_wav_path);
+            self.finish_as_canceled(&request_id);
+            return Ok(());
         }
 
         if let Err(err) = self.play_audio_file(&temp_wav_path, settings.selected_output_device.clone(), 1.0)
@@ -700,10 +1130,12 @@ impl TtsManager {
             let message = format!("playback: {}", err);
             self.emit_tts_error(&message);
             let _ = fs::remove_file(&temp_wav_path);
+            self.complete_playback_request(&request_id);
             return Err(anyhow::anyhow!(message));
         }
 
         let _ = fs::remove_file(&temp_wav_path);
+        self.complete_playback_request(&request_id);
 
         let _ = self.app_handle.emit("tts-speaking-finished", serde_json::json!({}));
 
