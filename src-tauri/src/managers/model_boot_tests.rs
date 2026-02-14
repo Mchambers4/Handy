@@ -1,7 +1,9 @@
 use super::model_boot::{
-    categories_to_provision, failed_categories, requires_provisioning, status_from_probe,
+    apply_default_model_selections_if_missing, categories_to_provision, failed_categories,
+    requires_provisioning, status_from_probe,
 };
 use super::model_boot_types::{CategoryLifecycleStatus, CategoryState, ModelCategory};
+use crate::settings::get_default_settings;
 
 fn category(category: ModelCategory, status: CategoryLifecycleStatus) -> CategoryState {
     CategoryState {
@@ -72,4 +74,50 @@ fn failure_to_retry_transition_targets_failed_categories_only() {
     let retry_set = failed_categories(&categories);
 
     assert_eq!(retry_set, vec![ModelCategory::Llm, ModelCategory::Tts]);
+}
+
+#[test]
+fn default_model_selections_apply_when_missing() {
+    let mut settings = get_default_settings();
+    settings.selected_model = String::new();
+    settings.selected_llm_model_id = None;
+    settings.selected_tts_model = None;
+
+    let changed = apply_default_model_selections_if_missing(
+        &mut settings,
+        "parakeet-tdt-0.6b-v3",
+        "llama-3.2-3b-instruct-q5_k_m",
+        "piper-en-us-joe-medium",
+    );
+
+    assert!(changed);
+    assert_eq!(settings.selected_model, "parakeet-tdt-0.6b-v3");
+    assert_eq!(
+        settings.selected_llm_model_id.as_deref(),
+        Some("llama-3.2-3b-instruct-q5_k_m")
+    );
+    assert_eq!(
+        settings.selected_tts_model.as_deref(),
+        Some("piper-en-us-joe-medium")
+    );
+}
+
+#[test]
+fn default_model_selections_do_not_override_existing_values() {
+    let mut settings = get_default_settings();
+    settings.selected_model = "custom-stt".to_string();
+    settings.selected_llm_model_id = Some("custom-llm".to_string());
+    settings.selected_tts_model = Some("custom-tts".to_string());
+
+    let changed = apply_default_model_selections_if_missing(
+        &mut settings,
+        "parakeet-tdt-0.6b-v3",
+        "llama-3.2-3b-instruct-q5_k_m",
+        "piper-en-us-joe-medium",
+    );
+
+    assert!(!changed);
+    assert_eq!(settings.selected_model, "custom-stt");
+    assert_eq!(settings.selected_llm_model_id.as_deref(), Some("custom-llm"));
+    assert_eq!(settings.selected_tts_model.as_deref(), Some("custom-tts"));
 }

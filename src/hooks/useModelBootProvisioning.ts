@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { modelBootClient } from "@/lib/modelBootClient";
 import type { BootStatus, ProvisioningState } from "@/lib/types";
+import type { ModelCategory, ProvisioningCategoryState } from "@/lib/types";
 
 interface UseModelBootProvisioningState {
   loading: boolean;
@@ -11,6 +12,93 @@ interface UseModelBootProvisioningState {
   isReady: boolean;
   retry: () => Promise<void>;
 }
+
+interface DownloadProgressEvent {
+  downloaded: number;
+  total: number;
+  percentage: number;
+}
+
+const clampPercent = (value: number): number => Math.min(100, Math.max(0, value));
+
+const mergeCategoriesWithProgress = (
+  incomingCategories: ProvisioningCategoryState[],
+  previousCategories: ProvisioningCategoryState[] | undefined,
+): ProvisioningCategoryState[] => {
+  if (!previousCategories?.length) {
+    return incomingCategories.map((category) =>
+      category.status === "ready" && category.progressPercent == null
+        ? {
+            ...category,
+            progressPercent: 100,
+          }
+        : category,
+    );
+  }
+
+  const previousByCategory = new Map(
+    previousCategories.map((category) => [category.category, category]),
+  );
+
+  return incomingCategories.map((category) => {
+    const previous = previousByCategory.get(category.category);
+
+    if (!previous) {
+      return category.status === "ready" && category.progressPercent == null
+        ? {
+            ...category,
+            progressPercent: 100,
+          }
+        : category;
+    }
+
+    if (category.status === "ready") {
+      return {
+        ...category,
+        progressPercent: category.progressPercent ?? 100,
+      };
+    }
+
+    if (
+      category.status === "downloading" &&
+      previous.status === "downloading" &&
+      category.progressPercent == null
+    ) {
+      return {
+        ...category,
+        progressPercent: previous.progressPercent,
+        downloadedBytes: previous.downloadedBytes,
+        totalBytes: previous.totalBytes,
+      };
+    }
+
+    return category;
+  });
+};
+
+const withCategoryDownloadProgress = (
+  categories: ProvisioningCategoryState[],
+  categoryToUpdate: ModelCategory,
+  progress: DownloadProgressEvent,
+): ProvisioningCategoryState[] => {
+  return categories.map((category) => {
+    if (category.category !== categoryToUpdate) {
+      return category;
+    }
+
+    if (category.status === "ready" || category.status === "failed") {
+      return category;
+    }
+
+    return {
+      ...category,
+      status: "downloading",
+      progressPercent: clampPercent(progress.percentage),
+      downloadedBytes: progress.downloaded,
+      totalBytes: progress.total > 0 ? progress.total : category.totalBytes,
+    };
+  });
+};
 
 export const useModelBootProvisioning = (
   enabled: boolean,
@@ -22,6 +110,41 @@ export const useModelBootProvisioning = (
     useState<ProvisioningState | null>(null);
   const startRequestedRef = useRef(false);
 
+  const applyProgressUpdate = useCallback(
+    (category: ModelCategory, progress: DownloadProgressEvent) => {
+      setProvisioningState((previous) => {
+        if (!previous) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          categories: withCategoryDownloadProgress(
+            previous.categories,
+            category,
+            progress,
+          ),
+        };
+      });
+
+      setBootStatus((previous) => {
+        if (!previous) {
+          return previous;
+        }
+
+        return {
+          ...previous,
+          categories: withCategoryDownloadProgress(
+            previous.categories,
+            category,
+            progress,
+          ),
+        };
+      });
+    },
+    [],
+  );
+
   const refresh = useCallback(async () => {
     if (!enabled) {
       return;
@@ -32,7 +155,13 @@ export const useModelBootProvisioning = (
 
     try {
       const status = await modelBootClient.getStatus();
-      setBootStatus(status);
+      setBootStatus((previous) => ({
+        ...status,
+        categories: mergeCategoriesWithProgress(
+          status.categories,
+          previous?.categories,
+        ),
+      }));
 
       if (!status.requiresProvisioning) {
         setProvisioningState((previous) =>
@@ -49,7 +178,13 @@ export const useModelBootProvisioning = (
       }
 
       const state = await modelBootClient.getProvisioningState();
-      setProvisioningState(state);
+      setProvisioningState((previous) => ({
+        ...state,
+        categories: mergeCategoriesWithProgress(
+          state.categories,
+          previous?.categories,
+        ),
+      }));
 
       const shouldStart =
         !startRequestedRef.current &&
@@ -94,7 +229,13 @@ export const useModelBootProvisioning = (
         if (!mounted) {
           return;
         }
-        setProvisioningState(event.payload);
+        setProvisioningState((previous) => ({
+          ...event.payload,
+          categories: mergeCategoriesWithProgress(
+            event.payload.categories,
+            previous?.categories,
+          ),
+        }));
       },
     );
 
@@ -103,6 +244,30 @@ export const useModelBootProvisioning = (
       unlistenPromise.then((unlisten) => unlisten());
     };
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
+    const unlistenPromises = [
+      listen<DownloadProgressEvent>("model-download-progress", (event) => {
+        applyProgressUpdate("stt", event.payload);
+      }),
+      listen<DownloadProgressEvent>("llm-model-download-progress", (event) => {
+        applyProgressUpdate("llm", event.payload);
+      }),
+      listen<DownloadProgressEvent>("tts-download-progress", (event) => {
+        applyProgressUpdate("tts", event.payload);
+      }),
+    ];
+
+    return () => {
+      unlistenPromises.forEach((unlistenPromise) => {
+        unlistenPromise.then((unlisten) => unlisten());
+      });
+    };
+  }, [applyProgressUpdate, enabled]);
 
   useEffect(() => {
     if (!enabled) {
