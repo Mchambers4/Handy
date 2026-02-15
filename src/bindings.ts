@@ -869,6 +869,14 @@ async getHistoryEntries() : Promise<Result<HistoryEntry[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async listArchivedHistoryEntries(query: ArchivedListQuery) : Promise<Result<ArchivedHistoryEntriesResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_archived_history_entries", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toggle_history_entry_saved", { id }) };
@@ -885,9 +893,17 @@ async getAudioFilePath(fileName: string) : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async deleteHistoryEntry(id: number) : Promise<Result<null, string>> {
+async archiveHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_history_entry", { id }) };
+    return { status: "ok", data: await TAURI_INVOKE("archive_history_entry", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async unarchiveHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("unarchive_history_entry", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1079,7 +1095,10 @@ export type CategoryState = { category: ModelCategory; status: CategoryLifecycle
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine"
-export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
+export type ArchivedListQuery = { limit: number | null; offset: number; query: string | null; date_from: number | null; date_to: number | null }
+export type ArchivedHistoryEntriesResponse = { items: HistoryEntry[]; offset: number; limit: number; has_previous: boolean; has_next: boolean; total: number | null }
+export type ArchiveMutationResult = { id: number; state: string; changed: boolean }
+export type HistoryEntry = { id: number; file_name: string; timestamp: number; updated_at: number; archived_at: number | null; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
 /**
  * Result of changing keyboard implementation
  */

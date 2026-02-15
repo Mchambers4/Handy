@@ -9,6 +9,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 - App data filesystem (`models`, `llm_models`, `tts_models`) + persisted settings/store metadata (019-model-provisioning-gate)
 - Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, existing `TtsManager`, settings store (`tauri-plugin-store`), HTTP client (`reqwest`), existing QA playback hooks in `actions.rs` (020-azure-external-tts)
 - Existing app settings store for non-secret endpoint values; OS-backed secure secret storage for token API key; in-memory token cache per app session (020-azure-external-tts)
+- Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, `rusqlite` + `rusqlite_migration`, Specta-generated command bindings, React + Zustand UI state, i18next translations (021-archive-list-view)
+- Local SQLite database (`history.db`, table `transcription_history`) and local recording files (021-archive-list-view)
 
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
@@ -57,9 +59,9 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 021-archive-list-view: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, `rusqlite` + `rusqlite_migration`, Specta-generated command bindings, React + Zustand UI state, i18next translations
 - 020-azure-external-tts: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, existing `TtsManager`, settings store (`tauri-plugin-store`), HTTP client (`reqwest`), existing QA playback hooks in `actions.rs`
 - 019-model-provisioning-gate: Added Rust (Tauri 2 backend, edition 2021), TypeScript + React (Vite frontend) + Tauri 2, tauri-specta, reqwest, tokio, futures-util, tauri-plugin-store, existing `ModelManager`/`LlmModelManager`/`TtsManager`
-- 018-piper-tts-playback: Added Rust (stable, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri state + events, existing model managers (`model.rs`, `llm_models.rs`), existing Q&A manager (`qa.rs`), existing settings store (`settings.rs`), Piper CLI subprocess integration
 
 
 <!-- MANUAL ADDITIONS START -->

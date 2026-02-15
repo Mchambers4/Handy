@@ -90,6 +90,17 @@ static MIGRATIONS: &[M] = &[
     M::up("ALTER TABLE qa_entries ADD COLUMN pending_question_id INTEGER;"),
     M::up("ALTER TABLE qa_entries ADD COLUMN cleaned_at INTEGER;"),
     M::up("UPDATE qa_entries SET cleaned_at = created_at WHERE cleaned_at IS NULL;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN updated_at INTEGER;"),
+    M::up("UPDATE transcription_history SET updated_at = timestamp WHERE updated_at IS NULL;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN archived_at INTEGER;"),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_transcription_history_archived_at
+         ON transcription_history(archived_at);",
+    ),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_transcription_history_archived_updated
+         ON transcription_history(archived_at, updated_at DESC);",
+    ),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -97,6 +108,8 @@ pub struct HistoryEntry {
     pub id: i64,
     pub file_name: String,
     pub timestamp: i64,
+    pub updated_at: i64,
+    pub archived_at: Option<i64>,
     pub saved: bool,
     pub title: String,
     pub transcription_text: String,
@@ -117,6 +130,15 @@ pub struct HistoryManager {
     app_handle: AppHandle,
     recordings_dir: PathBuf,
     db_path: PathBuf,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct ArchivedListQuery {
+    pub limit: Option<usize>,
+    pub offset: usize,
+    pub query: Option<String>,
+    pub date_from: Option<i64>,
+    pub date_to: Option<i64>,
 }
 
 impl HistoryManager {
@@ -316,8 +338,8 @@ impl HistoryManager {
         save_wav_file(file_path, &audio_samples).await?;
 
         conn.execute(
-            "UPDATE transcription_history SET file_name = ?1 WHERE id = ?2",
-            params![file_name, entry_id],
+            "UPDATE transcription_history SET file_name = ?1, updated_at = ?2 WHERE id = ?3",
+            params![file_name, Utc::now().timestamp(), entry_id],
         )?;
 
         if let Some(old_file_name) = old_file_name {
@@ -352,6 +374,8 @@ impl HistoryManager {
             "INSERT INTO transcription_history (
                 file_name,
                 timestamp,
+                updated_at,
+                archived_at,
                 saved,
                 title,
                 transcription_text,
@@ -361,10 +385,12 @@ impl HistoryManager {
                 sync_attempts,
                 last_sync_at,
                 last_sync_error
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 file_name,
                 timestamp,
+                timestamp,
+                Option::<i64>::None,
                 false,
                 title,
                 transcription_text,
@@ -504,11 +530,13 @@ impl HistoryManager {
     pub async fn get_history_entries(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-                    "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
+                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
                         q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
              LEFT JOIN qa_threads q ON q.transcript_id = h.id
+             WHERE h.archived_at IS NULL
              ORDER BY h.timestamp DESC"
         )?;
 
@@ -517,6 +545,8 @@ impl HistoryManager {
                 id: row.get("id")?,
                 file_name: row.get("file_name")?,
                 timestamp: row.get("timestamp")?,
+                updated_at: row.get("updated_at")?,
+                archived_at: row.get("archived_at")?,
                 saved: row.get("saved")?,
                 title: row.get("title")?,
                 transcription_text: row.get("transcription_text")?,
@@ -555,17 +585,21 @@ impl HistoryManager {
 
     fn get_first_needs_attention_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
-            "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+            "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
+                    h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
                     q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
              INNER JOIN qa_threads q ON q.transcript_id = h.id
-             WHERE q.status = 'needs_answer'
+             WHERE h.archived_at IS NULL
+                                AND (
+                                    q.status = 'needs_answer'
                                 OR EXISTS (
                                         SELECT 1
                                         FROM qa_pending_questions p
                                         WHERE p.thread_id = q.id
                                             AND (p.status = 'unanswered' OR p.status IS NULL)
+                                )
                                 )
              ORDER BY h.timestamp DESC, h.id DESC
              LIMIT 1",
@@ -577,6 +611,8 @@ impl HistoryManager {
                     id: row.get("id")?,
                     file_name: row.get("file_name")?,
                     timestamp: row.get("timestamp")?,
+                    updated_at: row.get("updated_at")?,
+                    archived_at: row.get("archived_at")?,
                     saved: row.get("saved")?,
                     title: row.get("title")?,
                     transcription_text: row.get("transcription_text")?,
@@ -601,7 +637,8 @@ impl HistoryManager {
     #[cfg(test)]
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
-                    "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
+                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
                         q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -616,6 +653,8 @@ impl HistoryManager {
                     id: row.get("id")?,
                     file_name: row.get("file_name")?,
                     timestamp: row.get("timestamp")?,
+                    updated_at: row.get("updated_at")?,
+                    archived_at: row.get("archived_at")?,
                     saved: row.get("saved")?,
                     title: row.get("title")?,
                     transcription_text: row.get("transcription_text")?,
@@ -650,8 +689,8 @@ impl HistoryManager {
         let new_saved = !current_saved;
 
         conn.execute(
-            "UPDATE transcription_history SET saved = ?1 WHERE id = ?2",
-            params![new_saved, id],
+            "UPDATE transcription_history SET saved = ?1, updated_at = ?2 WHERE id = ?3",
+            params![new_saved, Utc::now().timestamp(), id],
         )?;
 
         debug!("Toggled saved status for entry {}: {}", id, new_saved);
@@ -668,23 +707,132 @@ impl HistoryManager {
         self.recordings_dir.join(file_name)
     }
 
-    pub async fn get_entry_by_id(&self, id: i64) -> Result<Option<HistoryEntry>> {
+    pub async fn archive_entry(&self, id: i64) -> Result<bool> {
         let conn = self.get_connection()?;
+        let changed = Self::archive_entry_with_conn(&conn, id)?;
+
+        if changed {
+            if let Err(e) = self.app_handle.emit("history-updated", ()) {
+                error!("Failed to emit history-updated event: {}", e);
+            }
+        }
+
+        Ok(changed)
+    }
+
+    fn archive_entry_with_conn(conn: &Connection, id: i64) -> Result<bool> {
+        let existing: Option<Option<i64>> = conn
+            .query_row(
+                "SELECT archived_at FROM transcription_history WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let Some(current_archived_at) = existing else {
+            anyhow::bail!("History entry not found");
+        };
+
+        if current_archived_at.is_some() {
+            return Ok(false);
+        }
+
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE transcription_history SET archived_at = ?1, updated_at = ?2 WHERE id = ?3",
+            params![now, now, id],
+        )?;
+
+        Ok(true)
+    }
+
+    pub async fn unarchive_entry(&self, id: i64) -> Result<bool> {
+        let conn = self.get_connection()?;
+        let changed = Self::unarchive_entry_with_conn(&conn, id)?;
+
+        if changed {
+            if let Err(e) = self.app_handle.emit("history-updated", ()) {
+                error!("Failed to emit history-updated event: {}", e);
+            }
+        }
+
+        Ok(changed)
+    }
+
+    fn unarchive_entry_with_conn(conn: &Connection, id: i64) -> Result<bool> {
+        let existing: Option<Option<i64>> = conn
+            .query_row(
+                "SELECT archived_at FROM transcription_history WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let Some(current_archived_at) = existing else {
+            anyhow::bail!("History entry not found");
+        };
+
+        if current_archived_at.is_none() {
+            return Ok(false);
+        }
+
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE transcription_history SET archived_at = NULL, updated_at = ?1 WHERE id = ?2",
+            params![now, id],
+        )?;
+
+        Ok(true)
+    }
+
+    pub async fn list_archived_entries(
+        &self,
+        query: ArchivedListQuery,
+    ) -> Result<(Vec<HistoryEntry>, bool)> {
+        let conn = self.get_connection()?;
+        Self::list_archived_entries_with_conn(&conn, query)
+    }
+
+    fn list_archived_entries_with_conn(
+        conn: &Connection,
+        query: ArchivedListQuery,
+    ) -> Result<(Vec<HistoryEntry>, bool)> {
+        let limit = query.limit.unwrap_or(50).clamp(1, 50) as i64;
+        let fetch_limit = limit + 1;
+        let offset = query.offset as i64;
+        let search = query
+            .query
+            .as_ref()
+            .map(|q| q.trim())
+            .filter(|q| !q.is_empty());
+
         let mut stmt = conn.prepare(
-                    "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
-                        q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
+            "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
+                    h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
              LEFT JOIN qa_threads q ON q.transcript_id = h.id
-             WHERE h.id = ?1",
+             WHERE h.archived_at IS NOT NULL
+               AND (?1 IS NULL
+                    OR instr(h.transcription_text, ?1) > 0
+                    OR instr(COALESCE(h.post_processed_text, ''), ?1) > 0
+                    OR instr(h.title, ?1) > 0)
+               AND (?2 IS NULL OR h.archived_at >= ?2)
+               AND (?3 IS NULL OR h.archived_at <= ?3)
+             ORDER BY h.archived_at DESC, COALESCE(h.updated_at, h.timestamp) DESC
+             LIMIT ?4 OFFSET ?5",
         )?;
 
-        let entry = stmt
-            .query_row([id], |row| {
+        let rows = stmt.query_map(
+            params![search, query.date_from, query.date_to, fetch_limit, offset],
+            |row| {
                 Ok(HistoryEntry {
                     id: row.get("id")?,
                     file_name: row.get("file_name")?,
                     timestamp: row.get("timestamp")?,
+                    updated_at: row.get("updated_at")?,
+                    archived_at: row.get("archived_at")?,
                     saved: row.get("saved")?,
                     title: row.get("title")?,
                     transcription_text: row.get("transcription_text")?,
@@ -700,61 +848,20 @@ impl HistoryManager {
                     last_sync_at: row.get("last_sync_at")?,
                     last_sync_error: row.get("last_sync_error")?,
                 })
-            })
-            .optional()?;
-
-        Ok(entry)
-    }
-
-    pub async fn delete_entry(&self, id: i64) -> Result<()> {
-        let conn = self.get_connection()?;
-
-        // Clean up related QA data first, if any.
-        if let Some(thread_id) = conn
-            .query_row(
-                "SELECT id FROM qa_threads WHERE transcript_id = ?1",
-                params![id],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()?
-        {
-            conn.execute(
-                "DELETE FROM qa_entries WHERE thread_id = ?1",
-                params![thread_id],
-            )?;
-            conn.execute(
-                "DELETE FROM qa_pending_questions WHERE thread_id = ?1",
-                params![thread_id],
-            )?;
-            conn.execute("DELETE FROM qa_threads WHERE id = ?1", params![thread_id])?;
-        }
-
-        // Get the entry to find the file name
-        if let Some(entry) = self.get_entry_by_id(id).await? {
-            // Delete the audio file first
-            let file_path = self.get_audio_file_path(&entry.file_name);
-            if file_path.exists() {
-                if let Err(e) = fs::remove_file(&file_path) {
-                    error!("Failed to delete audio file {}: {}", entry.file_name, e);
-                    // Continue with database deletion even if file deletion fails
-                }
-            }
-        }
-
-        // Delete from database
-        conn.execute(
-            "DELETE FROM transcription_history WHERE id = ?1",
-            params![id],
+            },
         )?;
 
-        debug!("Deleted history entry with id: {}", id);
-
-        // Emit history updated event
-        if let Err(e) = self.app_handle.emit("history-updated", ()) {
-            error!("Failed to emit history-updated event: {}", e);
+        let mut entries = Vec::new();
+        for row in rows {
+            entries.push(row?);
         }
 
-        Ok(())
+        let has_next = entries.len() > limit as usize;
+        if has_next {
+            entries.truncate(limit as usize);
+        }
+
+        Ok((entries, has_next))
     }
 
     /// Trigger a sync attempt for all pending and failed entries
@@ -784,7 +891,8 @@ impl HistoryManager {
     fn get_entries_to_sync(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
-                    "SELECT h.id, h.file_name, h.timestamp, h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
+                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
                         q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -798,6 +906,8 @@ impl HistoryManager {
                 id: row.get("id")?,
                 file_name: row.get("file_name")?,
                 timestamp: row.get("timestamp")?,
+                updated_at: row.get("updated_at")?,
+                archived_at: row.get("archived_at")?,
                 saved: row.get("saved")?,
                 title: row.get("title")?,
                 transcription_text: row.get("transcription_text")?,
@@ -927,9 +1037,9 @@ impl HistoryManager {
 
         conn.execute(
             "UPDATE transcription_history 
-             SET sync_status = ?1, sync_attempts = ?2, last_sync_at = ?3, last_sync_error = ?4
-             WHERE id = ?5",
-            params![status, new_attempts, now, error, entry_id],
+             SET sync_status = ?1, sync_attempts = ?2, last_sync_at = ?3, last_sync_error = ?4, updated_at = ?5
+             WHERE id = ?6",
+            params![status, new_attempts, now, error, now, entry_id],
         )?;
 
         // Emit event so UI can update without full reload
@@ -972,6 +1082,8 @@ mod tests {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 file_name TEXT NOT NULL,
                 timestamp INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                archived_at INTEGER,
                 saved BOOLEAN NOT NULL DEFAULT 0,
                 title TEXT NOT NULL,
                 transcription_text TEXT NOT NULL,
@@ -1000,11 +1112,13 @@ mod tests {
 
     fn insert_entry(conn: &Connection, timestamp: i64, text: &str, post_processed: Option<&str>) {
         conn.execute(
-            "INSERT INTO transcription_history (file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO transcription_history (file_name, timestamp, updated_at, archived_at, saved, title, transcription_text, post_processed_text, post_process_prompt)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 format!("bp-{}.wav", timestamp),
                 timestamp,
+                timestamp,
+                Option::<i64>::None,
                 false,
                 format!("Recording {}", timestamp),
                 text,
@@ -1020,6 +1134,32 @@ mod tests {
         let conn = setup_conn();
         let entry = HistoryManager::get_latest_entry_with_conn(&conn).expect("fetch latest entry");
         assert!(entry.is_none());
+    }
+
+    #[test]
+    fn schema_includes_archive_and_updated_columns() {
+        let conn = setup_conn();
+
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(transcription_history)")
+            .expect("prepare table info query");
+        let mut rows = stmt.query([]).expect("query table info");
+
+        let mut has_updated_at = false;
+        let mut has_archived_at = false;
+
+        while let Some(row) = rows.next().expect("iterate table info") {
+            let column_name: String = row.get(1).expect("column name");
+            if column_name == "updated_at" {
+                has_updated_at = true;
+            }
+            if column_name == "archived_at" {
+                has_archived_at = true;
+            }
+        }
+
+        assert!(has_updated_at, "expected updated_at column to exist");
+        assert!(has_archived_at, "expected archived_at column to exist");
     }
 
     #[test]
@@ -1271,5 +1411,134 @@ mod tests {
             .expect("query needs attention");
 
         assert!(entry.is_none());
+    }
+
+    #[test]
+    fn archive_entry_is_idempotent_and_missing_id_errors() {
+        let conn = setup_conn();
+        insert_entry(&conn, 1000, "archive me", None);
+
+        let changed = HistoryManager::archive_entry_with_conn(&conn, 1).expect("first archive");
+        assert!(changed);
+
+        let changed_again =
+            HistoryManager::archive_entry_with_conn(&conn, 1).expect("second archive");
+        assert!(!changed_again);
+
+        let archived_at: Option<i64> = conn
+            .query_row(
+                "SELECT archived_at FROM transcription_history WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .expect("fetch archived_at");
+        assert!(archived_at.is_some());
+
+        let missing = HistoryManager::archive_entry_with_conn(&conn, 999);
+        assert!(missing.is_err());
+    }
+
+    #[test]
+    fn unarchive_entry_is_idempotent_and_missing_id_errors() {
+        let conn = setup_conn();
+        insert_entry(&conn, 1100, "unarchive me", None);
+        HistoryManager::archive_entry_with_conn(&conn, 1).expect("archive entry");
+
+        let changed = HistoryManager::unarchive_entry_with_conn(&conn, 1).expect("first unarchive");
+        assert!(changed);
+
+        let changed_again =
+            HistoryManager::unarchive_entry_with_conn(&conn, 1).expect("second unarchive");
+        assert!(!changed_again);
+
+        let archived_at: Option<i64> = conn
+            .query_row(
+                "SELECT archived_at FROM transcription_history WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .expect("fetch archived_at");
+        assert!(archived_at.is_none());
+
+        let missing = HistoryManager::unarchive_entry_with_conn(&conn, 999);
+        assert!(missing.is_err());
+    }
+
+    #[test]
+    fn list_archived_entries_supports_sort_search_and_paging() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "Alpha", Some("Processed Alpha"));
+        insert_entry(&conn, 200, "beta", Some("Processed beta"));
+        insert_entry(&conn, 300, "Gamma", Some("Processed Gamma"));
+
+        conn.execute(
+            "UPDATE transcription_history SET archived_at = 1000, updated_at = 500 WHERE id = 1",
+            [],
+        )
+        .expect("archive row 1");
+        conn.execute(
+            "UPDATE transcription_history SET archived_at = 1000, updated_at = 700 WHERE id = 2",
+            [],
+        )
+        .expect("archive row 2");
+        conn.execute(
+            "UPDATE transcription_history SET archived_at = 900, updated_at = 900 WHERE id = 3",
+            [],
+        )
+        .expect("archive row 3");
+
+        let query = ArchivedListQuery {
+            limit: Some(2),
+            offset: 0,
+            query: None,
+            date_from: None,
+            date_to: None,
+        };
+
+        let (page_one, has_next) =
+            HistoryManager::list_archived_entries_with_conn(&conn, query).expect("query page one");
+        assert_eq!(page_one.len(), 2);
+        assert!(has_next);
+        assert_eq!(page_one[0].id, 2);
+        assert_eq!(page_one[1].id, 1);
+
+        let page_two_query = ArchivedListQuery {
+            limit: Some(2),
+            offset: 2,
+            query: None,
+            date_from: None,
+            date_to: None,
+        };
+        let (page_two, has_next_two) =
+            HistoryManager::list_archived_entries_with_conn(&conn, page_two_query)
+                .expect("query page two");
+        assert_eq!(page_two.len(), 1);
+        assert!(!has_next_two);
+        assert_eq!(page_two[0].id, 3);
+
+        let search_query = ArchivedListQuery {
+            limit: Some(50),
+            offset: 0,
+            query: Some("Alpha".to_string()),
+            date_from: None,
+            date_to: None,
+        };
+        let (search_results, _) =
+            HistoryManager::list_archived_entries_with_conn(&conn, search_query)
+                .expect("query with search");
+        assert_eq!(search_results.len(), 1);
+        assert_eq!(search_results[0].id, 1);
+
+        let case_sensitive_query = ArchivedListQuery {
+            limit: Some(50),
+            offset: 0,
+            query: Some("alpha".to_string()),
+            date_from: None,
+            date_to: None,
+        };
+        let (case_sensitive_results, _) =
+            HistoryManager::list_archived_entries_with_conn(&conn, case_sensitive_query)
+                .expect("query case-sensitive search");
+        assert!(case_sensitive_results.is_empty());
     }
 }

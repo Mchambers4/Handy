@@ -5,6 +5,7 @@ import {
   Info,
   Sparkles,
   Mic,
+  Archive,
   Cog,
   FileText,
   Inbox,
@@ -15,6 +16,7 @@ import { FEATURE_FLAGS } from "../lib/constants/featureFlags";
 import {
   GeneralSettings,
   HistorySettings,
+  ArchiveSettings,
   DebugSettings,
   AboutSettings,
   PostProcessingSettings,
@@ -56,6 +58,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.history",
     icon: Mic,
     component: HistorySettings,
+    enabled: () => true,
+  },
+  archive: {
+    labelKey: "sidebar.archive",
+    icon: Archive,
+    component: ArchiveSettings,
     enabled: () => true,
   },
   general: {

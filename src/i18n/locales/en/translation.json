@@ -14,6 +14,7 @@
     "advanced": "Advanced",
     "postProcessing": "Post Process",
     "history": "Recordings",
+    "archive": "Archive",
     "debug": "Debug",
     "about": "About"
   },
@@ -415,8 +416,10 @@
       "copyToClipboard": "Copy transcription to clipboard",
       "save": "Save transcription",
       "unsave": "Remove from saved",
-      "delete": "Delete entry",
-      "deleteError": "Failed to delete entry. Please try again.",
+      "archive": "Archive entry",
+      "archiveEntry": "Archive Entry",
+      "archiveConfirm": "Archive Entry (Confirm)",
+      "archiveError": "Failed to archive entry. Please try again.",
       "nextQuestionLabel": "Next Question",
       "answerQuestion": "Answer Question",
       "transcriptLabel": "Transcript",
@@ -439,6 +442,16 @@
         "thinking": "AI thinking",
         "idle": "AI idle"
       }
+    },
+    "archive": {
+      "title": "Archive",
+      "loading": "Loading archive...",
+      "search": "Search archived transcripts",
+      "empty": "No archived transcripts yet.",
+      "emptyHint": "Archive items from Recordings to see them here.",
+      "unarchive": "Unarchive",
+      "previous": "Previous",
+      "next": "Next"
     },
     "debug": {
       "title": "Debug",

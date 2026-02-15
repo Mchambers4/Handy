@@ -11,6 +11,7 @@ const buildTranscriptEntries = (
   entries: HistoryEntry[],
 ): TranscriptSuggestionEntry[] =>
   entries
+    .filter((entry) => entry.archived_at === null)
     .map((entry) => ({
       id: entry.id,
       timestamp: entry.timestamp,

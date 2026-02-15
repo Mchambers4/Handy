@@ -25,7 +25,7 @@ import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
 
-interface HistoryEntryActionsHandle {
+export interface HistoryEntryActionsHandle {
   copyNarrative: () => void;
   copyFullReport: () => void;
   regenerateNarrative: () => void;
@@ -417,11 +417,11 @@ export const HistorySettings: React.FC = () => {
     [osType],
   );
 
-  const deleteAudioEntry = async (id: number) => {
+  const archiveAudioEntry = async (id: number) => {
     try {
-      await commands.deleteHistoryEntry(id);
+      await commands.archiveHistoryEntry(id);
     } catch (error) {
-      console.error("Failed to delete audio entry:", error);
+      console.error("Failed to archive audio entry:", error);
       throw error;
     }
   };
@@ -808,8 +808,8 @@ export const HistorySettings: React.FC = () => {
     {
       key: "delete-entry",
       label: isHeroDeleteArmed
-        ? t("settings.history.deleteConfirm", "Delete Entry (Confirm)")
-        : t("settings.history.deleteEntry", "Delete Entry"),
+        ? t("settings.history.archiveConfirm", "Archive Entry (Confirm)")
+        : t("settings.history.archiveEntry", "Archive Entry"),
       onSelect: handleHeroDeleteEntry,
       disabled: false,
       destructive: true,
@@ -1146,7 +1146,7 @@ export const HistorySettings: React.FC = () => {
               }
               onCopyContent={copyToClipboard}
               getAudioUrl={getAudioUrl}
-              deleteAudio={deleteAudioEntry}
+              deleteAudio={archiveAudioEntry}
             />
           ) : null}
           {queueGroups.needsAttention.length > 0 ? (
@@ -1173,7 +1173,7 @@ export const HistorySettings: React.FC = () => {
                     }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
-                    deleteAudio={deleteAudioEntry}
+                    deleteAudio={archiveAudioEntry}
                   />
                 ))}
               </div>
@@ -1203,7 +1203,7 @@ export const HistorySettings: React.FC = () => {
                     }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
-                    deleteAudio={deleteAudioEntry}
+                    deleteAudio={archiveAudioEntry}
                   />
                 ))}
               </div>
@@ -1233,7 +1233,7 @@ export const HistorySettings: React.FC = () => {
                     }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
-                    deleteAudio={deleteAudioEntry}
+                    deleteAudio={archiveAudioEntry}
                   />
                 ))}
               </div>
@@ -1263,7 +1263,7 @@ export const HistorySettings: React.FC = () => {
                     }
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
-                    deleteAudio={deleteAudioEntry}
+                    deleteAudio={archiveAudioEntry}
                   />
                 ))}
               </div>
@@ -1288,7 +1288,7 @@ interface HistoryEntryProps {
   deleteAudio: (id: number) => Promise<void>;
 }
 
-const HistoryEntryComponent = React.forwardRef<
+export const HistoryEntryComponent = React.forwardRef<
   HistoryEntryActionsHandle,
   HistoryEntryProps
 >(
@@ -1344,8 +1344,8 @@ const HistoryEntryComponent = React.forwardRef<
         await deleteAudio(entry.id);
         setIsDeleteArmed(false);
       } catch (error) {
-        console.error("Failed to delete entry:", error);
-        alert(t("settings.history.deleteError"));
+        console.error("Failed to archive entry:", error);
+        alert(t("settings.history.archiveError"));
       }
     };
 
