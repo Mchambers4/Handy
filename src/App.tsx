@@ -261,10 +261,9 @@ function App() {
 
   const handleReplayOnboarding = () => {
     hasCompletedPostOnboardingInit.current = false;
-    checkOnboardingStatus().catch((error) => {
-      console.error("Failed to replay onboarding:", error);
-      setOnboardingStep("partnerKey");
-    });
+    setOnboardingPartnerKey(null);
+    setHasPartnerKey(false);
+    setOnboardingStep("partnerKey");
   };
   const handleAccessibilityBack = () => {
     setOnboardingStep("partnerKey");

@@ -34,6 +34,8 @@ async fn metadata_fetch_parses_package_url_and_version() {
         &client,
         &format!("{}/downloads/models", server.base_url()),
         "test-key",
+        None,
+        None,
     )
     .await
     .expect("metadata should parse");

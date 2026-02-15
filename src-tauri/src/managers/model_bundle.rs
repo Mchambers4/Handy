@@ -135,6 +135,14 @@ pub struct ModelBundleProgressPayload {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct ModelBundleStartedPayload {
+    pub correlation_id: String,
+    pub phase: String,
+    pub requested_version_hint: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelBundleErrorPayload {
     pub correlation_id: String,
     pub phase: String,
@@ -287,6 +295,14 @@ impl ModelBundleManager {
     ) -> Result<InstallModelBundleResponse> {
         let mut attempt = self.new_install_attempt(Some(request.version.clone()));
         attempt.state = ModelBundleInstallPhase::RequestingUrl;
+        let _ = self.app_handle.emit(
+            "model-bundle-started",
+            ModelBundleStartedPayload {
+                correlation_id: attempt.correlation_id.clone(),
+                phase: ModelBundleInstallPhase::RequestingUrl.as_str().to_string(),
+                requested_version_hint: Some(request.version.clone()),
+            },
+        );
         log::info!(
             "model_bundle install phase=requesting_url correlation_id={} requested_version_hint={}",
             attempt.correlation_id,
@@ -297,7 +313,13 @@ impl ModelBundleManager {
             .map_err(|_| anyhow!("{} is not configured", MODEL_BUNDLE_METADATA_URL_ENV))?;
 
         let client = reqwest::Client::new();
-        let metadata = match Self::fetch_metadata_from_endpoint(&client, &metadata_url, &request.api_key)
+        let metadata = match Self::fetch_metadata_from_endpoint(
+            &client,
+            &metadata_url,
+            &request.api_key,
+            Some(request.version.as_str()),
+            request.package_filename.as_deref(),
+        )
             .await
         {
             Ok(metadata) => metadata,
@@ -439,22 +461,38 @@ impl ModelBundleManager {
         client: &reqwest::Client,
         endpoint: &str,
         api_key: &str,
+        version_hint: Option<&str>,
+        package_hint: Option<&str>,
     ) -> Result<ModelBundleMetadata> {
-        let response = client
+        let mut request_builder = client
             .get(endpoint)
             .header("x-api-key", api_key)
-            .header("authorization", format!("Bearer {api_key}"))
-            .send()
-            .await?;
+            .header("authorization", format!("Bearer {api_key}"));
+
+        if let Some(version) = version_hint.map(str::trim).filter(|value| !value.is_empty()) {
+            request_builder = request_builder.query(&[("version", version)]);
+        }
+
+        if let Some(package) = package_hint.map(str::trim).filter(|value| !value.is_empty()) {
+            request_builder = request_builder.query(&[("package", package)]);
+        }
+
+        let response = request_builder.send().await?;
 
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(anyhow!("Key invalid or expired"));
         }
 
         if !response.status().is_success() {
+            let status = response.status();
+            let body = response
+                .text()
+                .await
+                .unwrap_or_else(|_| String::from("<unreadable response body>"));
             return Err(anyhow!(
-                "Metadata request failed with status {}",
-                response.status()
+                "Metadata request failed with status {}: {}",
+                status,
+                body
             ));
         }
 

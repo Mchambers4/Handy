@@ -125,6 +125,24 @@
       "downloadTitle": "Downloading models…",
       "prepareTitle": "Preparing models…",
       "extracting": "Extracting…",
+      "status": {
+        "idle": "Waiting to start…",
+        "requestingUrl": "Requesting download URL…",
+        "downloading": "Downloading package…",
+        "downloadingPercent": "Downloading package… {{percent}}",
+        "extracting": "Extracting package…",
+        "extractingFiles": "Extracting files… {{extracted}} / {{total}}",
+        "validating": "Validating installed models…",
+        "ready": "Models ready"
+      },
+      "diagnostics": {
+        "correlation": "Install ID:",
+        "pending": "pending",
+        "downloaded": "Downloaded: {{downloaded}} / {{total}}",
+        "currentFile": "Current file: {{file}}",
+        "unknown": "unknown",
+        "stalled": "No progress update for {{seconds}}s."
+      },
       "retry": "Retry",
       "redownload": "Re-download",
       "backToKey": "Back to Key",
