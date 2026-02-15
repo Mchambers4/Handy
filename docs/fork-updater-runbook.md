@@ -95,6 +95,7 @@ gh workflow run "Publish Updater Artifacts" -f release_tag=vX.Y.Z --ref main
    - Signature files (`.sig`)
 3. Open `latest.json` and verify each platform URL points to:
    - `https://github.com/<PUBLIC_UPDATES_REPO>/releases/download/vX.Y.Z/...`
+4. For Windows platform entries, verify URL ends with `.exe` and signature matches the `.exe.sig` content.
 
 ### E. Client Smoke Test (required)
 

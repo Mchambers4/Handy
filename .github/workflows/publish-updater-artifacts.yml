@@ -59,6 +59,40 @@ jobs:
           mv staging/latest.json.rewritten staging/latest.json
           jq '.version, (.platforms | keys)' staging/latest.json
 
+      - name: Prefer EXE updater payload for Windows
+        run: |
+          EXE_ASSET="$(find staging -maxdepth 1 -type f -name '*-setup.exe' -printf '%f\n' | head -n 1)"
+          if [ -z "${EXE_ASSET}" ]; then
+            EXE_ASSET="$(find staging -maxdepth 1 -type f -name '*.exe' -printf '%f\n' | head -n 1)"
+          fi
+          if [ -z "${EXE_ASSET}" ]; then
+            echo "No EXE asset found in staging; keeping latest.json unchanged"
+            exit 0
+          fi
+
+          if [ ! -f "staging/${EXE_ASSET}.sig" ]; then
+            echo "Missing signature for ${EXE_ASSET}; cannot safely rewrite Windows updater metadata"
+            exit 1
+          fi
+
+          EXE_SIG="$(tr -d '\r\n' < "staging/${EXE_ASSET}.sig")"
+
+          jq \
+            --arg exe_asset "${EXE_ASSET}" \
+            --arg exe_sig "${EXE_SIG}" \
+            '.platforms |= with_entries(
+              if (.key | test("windows"; "i")) then
+                .value.url |= ((split("/")[:-1] + [$exe_asset]) | join("/"))
+                | .value.signature = $exe_sig
+              else
+                .
+              end
+            )' \
+            staging/latest.json > staging/latest.json.rewritten
+
+          mv staging/latest.json.rewritten staging/latest.json
+          jq '.platforms | with_entries(select(.key | test("windows"; "i")))' staging/latest.json
+
       - name: Create target release if missing
         env:
           GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}

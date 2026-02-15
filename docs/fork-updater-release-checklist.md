@@ -17,6 +17,7 @@
 - [ ] Metadata validation step passed
 - [ ] Signed Windows artifacts uploaded
 - [ ] `latest.json` published for stable channel
+- [ ] Windows entries in `latest.json` point to signed `.exe` installer (not `.msi`)
 
 ## Client Verification
 

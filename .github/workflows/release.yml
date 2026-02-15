@@ -51,7 +51,7 @@ jobs:
       matrix:
         include:
           - platform: "windows-latest"
-            args: ""
+            args: "--bundles nsis,msi"
             target: "x86_64-pc-windows-msvc"
 
     uses: ./.github/workflows/build.yml
