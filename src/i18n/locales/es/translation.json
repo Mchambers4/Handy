@@ -85,6 +85,21 @@
       "granted": "Concedido",
       "waiting": "Esperando...",
       "allGranted": "¡Todo listo!"
+    },
+    "partnerKey": {
+      "title": "Ingresa tu clave de Blue Partner",
+      "description": "Esta clave es obligatoria para descargar recursos de voz/LLM y habilitar TTS.",
+      "inputLabel": "Clave de Blue Partner",
+      "placeholder": "Ingresa la clave",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "continue": "Continuar",
+      "back": "Atrás",
+      "errors": {
+        "required": "La clave de Blue Partner es obligatoria",
+        "invalidFormat": "Ingresa un formato de clave válido",
+        "saveFailed": "No se pudo guardar la clave de Blue Partner"
+      }
     }
   },
   "bootProvisioning": {

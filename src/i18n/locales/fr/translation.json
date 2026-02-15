@@ -86,6 +86,21 @@
       "granted": "Accordé",
       "waiting": "En attente...",
       "allGranted": "Tout est prêt !"
+    },
+    "partnerKey": {
+      "title": "Saisissez votre clé Blue Partner",
+      "description": "Cette clé est requise pour télécharger les ressources vocales/LLM et activer la synthèse vocale.",
+      "inputLabel": "Clé Blue Partner",
+      "placeholder": "Saisissez la clé",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "continue": "Continuer",
+      "back": "Retour",
+      "errors": {
+        "required": "La clé Blue Partner est requise",
+        "invalidFormat": "Saisissez un format de clé valide",
+        "saveFailed": "Échec de l'enregistrement de la clé Blue Partner"
+      }
     }
   },
   "bootProvisioning": {

@@ -86,6 +86,21 @@
       "granted": "Đã cấp",
       "waiting": "Đang chờ...",
       "allGranted": "Hoàn tất!"
+    },
+    "partnerKey": {
+      "title": "Nhập khóa Blue Partner của bạn",
+      "description": "Khóa này là bắt buộc để tải tài nguyên giọng nói/LLM và bật TTS.",
+      "inputLabel": "Khóa Blue Partner",
+      "placeholder": "Nhập khóa",
+      "show": "Hiện",
+      "hide": "Ẩn",
+      "continue": "Tiếp tục",
+      "back": "Quay lại",
+      "errors": {
+        "required": "Bắt buộc phải có khóa Blue Partner",
+        "invalidFormat": "Nhập đúng định dạng khóa hợp lệ",
+        "saveFailed": "Không thể lưu khóa Blue Partner"
+      }
     }
   },
   "bootProvisioning": {

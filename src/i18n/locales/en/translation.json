@@ -105,6 +105,21 @@
         "checkFailed": "Failed to check permissions. Please try again.",
         "requestFailed": "Failed to request permission. Please try again."
       }
+    },
+    "partnerKey": {
+      "title": "Enter your Blue Partner Key",
+      "description": "This key is required to download speech/LLM resources and enable TTS.",
+      "inputLabel": "Blue Partner Key",
+      "placeholder": "Enter key",
+      "show": "Show",
+      "hide": "Hide",
+      "continue": "Continue",
+      "back": "Back",
+      "errors": {
+        "required": "Blue Partner Key is required",
+        "invalidFormat": "Enter a valid key format",
+        "saveFailed": "Failed to save Blue Partner Key"
+      }
     }
   },
   "bootProvisioning": {

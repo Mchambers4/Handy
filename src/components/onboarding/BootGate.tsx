@@ -11,9 +11,10 @@ import ProvisioningProgress from "./ProvisioningProgress";
 
 interface BootGateProps {
   onComplete: () => void;
+  onBack?: () => void;
 }
 
-const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
+const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack }) => {
   const { t } = useTranslation();
   const [showDetails, setShowDetails] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -127,7 +128,14 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
           </div>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex justify-between items-center">
+          <div>
+            {onBack ? (
+              <Button size="md" variant="secondary" onClick={onBack}>
+                {t("onboarding.partnerKey.back")}
+              </Button>
+            ) : null}
+          </div>
           <Button
             size="md"
             variant="primary"
