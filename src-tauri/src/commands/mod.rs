@@ -19,6 +19,9 @@ use crate::utils::cancel_current_operation;
 use crate::managers::debug_logs::{
     DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
 };
+use serde::Serialize;
+use serde_json::Value;
+use specta::Type;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
@@ -199,6 +202,157 @@ pub fn open_app_data_dir(app: AppHandle) -> Result<(), String> {
     );
 
     Ok(())
+}
+
+#[derive(Serialize, Type)]
+pub struct ServerDefaultSettingsPayload {
+    pub default_json_url: String,
+    pub settings_json: String,
+}
+
+fn find_default_json_url(value: &Value) -> Option<String> {
+    match value {
+        Value::String(raw) => {
+            let lower = raw.to_lowercase();
+            if lower.contains("default") && lower.contains(".json") {
+                Some(raw.clone())
+            } else {
+                None
+            }
+        }
+        Value::Array(items) => items.iter().find_map(find_default_json_url),
+        Value::Object(map) => {
+            let direct_keys = [
+                "defaultJsonUrl",
+                "default_json_url",
+                "default_url",
+                "default",
+                "url",
+                "sas_url",
+                "sasUrl",
+            ];
+
+            for key in direct_keys {
+                if let Some(Value::String(candidate)) = map.get(key) {
+                    let lower = candidate.to_lowercase();
+                    if key != "url" || (lower.contains("default") && lower.contains(".json")) {
+                        return Some(candidate.clone());
+                    }
+                }
+            }
+
+            if let Some(Value::String(candidate)) = map.get("default.json") {
+                return Some(candidate.clone());
+            }
+
+            map.values().find_map(find_default_json_url)
+        }
+        _ => None,
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_server_default_settings(
+    app: AppHandle,
+    metadata_url: String,
+) -> Result<ServerDefaultSettingsPayload, String> {
+    let client = reqwest::Client::new();
+
+    let mut resolved_metadata_url = reqwest::Url::parse(&metadata_url)
+        .map_err(|e| format!("invalid metadata URL '{}': {}", metadata_url, e))?;
+
+    let retained_pairs: Vec<(String, String)> = resolved_metadata_url
+        .query_pairs()
+        .filter(|(key, _)| key != "version")
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
+
+    {
+        let mut query = resolved_metadata_url.query_pairs_mut();
+        query.clear();
+        for (key, value) in retained_pairs {
+            query.append_pair(&key, &value);
+        }
+        query.append_pair("version", "v1");
+    }
+
+    let api_key = std::env::var("BP_API_KEY")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            std::env::var("BP_PROMPTS_API_KEY")
+                .ok()
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| {
+            get_settings(&app)
+                .tts_external_token_api_key
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        })
+        .ok_or_else(|| {
+            "Missing API key for prompts sync (set BP_API_KEY/BP_PROMPTS_API_KEY)".to_string()
+        })?;
+
+    let metadata_response = client
+        .post(resolved_metadata_url.clone())
+        .header("x-api-key", &api_key)
+        .header("authorization", format!("Bearer {api_key}"))
+        .json(&serde_json::json!({
+            "version": "v1",
+            "packageFilename": "defaults.json"
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("metadata request failed: {}", e))?;
+
+    if !metadata_response.status().is_success() {
+        return Err(format!(
+            "metadata request returned {} ({})",
+            metadata_response.status(),
+            resolved_metadata_url
+        ));
+    }
+
+    let metadata_payload: Value = metadata_response
+        .json()
+        .await
+        .map_err(|e| format!("metadata JSON parse failed: {}", e))?;
+
+    let default_json_url = metadata_payload
+        .get("package")
+        .and_then(|package| package.get("url"))
+        .and_then(Value::as_str)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .or_else(|| find_default_json_url(&metadata_payload))
+        .ok_or_else(|| "package.url not found in metadata payload".to_string())?;
+
+    let settings_response = client
+        .get(&default_json_url)
+        .send()
+        .await
+        .map_err(|e| format!("default.json request failed: {}", e))?;
+
+    if !settings_response.status().is_success() {
+        return Err(format!(
+            "default.json request returned {}",
+            settings_response.status()
+        ));
+    }
+
+    let settings_json = settings_response
+        .text()
+        .await
+        .map_err(|e| format!("default.json read failed: {}", e))?;
+
+    Ok(ServerDefaultSettingsPayload {
+        default_json_url,
+        settings_json,
+    })
 }
 
 /// Check if Apple Intelligence is available on this device.

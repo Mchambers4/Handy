@@ -556,6 +556,21 @@
         "description": "Sensitivity for custom word corrections"
       },
       "replayOnboarding": "Run Onboarding",
+      "settingsTransfer": {
+        "exportButton": "Copy Debug Settings",
+        "importButton": "Import Debug Settings",
+        "syncButton": "Sync Settings with Server",
+        "exportSuccess": "Debug settings copied to clipboard",
+        "exportError": "Failed to export debug settings",
+        "importSuccess": "Debug settings imported",
+        "importInvalid": "Invalid debug settings file",
+        "importError": "Failed to import debug settings",
+        "syncSuccess": "Settings synced from server",
+        "syncInvalid": "Server settings file is invalid",
+        "syncError": "Failed to sync settings from server: {{reason}}",
+        "syncEnvMissing": "BP_PROMPTS_METADATA_URL is not configured",
+        "syncMissingDefault": "Could not find default.json URL in server metadata"
+      },
       "localLlmHello": {
         "title": "Local LLM Hello World",
         "description": "Run an embedded llama.cpp prompt to verify local inference.",
