@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDebugLogs } from "@/hooks/useDebugLogs";
 
@@ -26,6 +27,22 @@ const formatSessionLabel = (sessionId: string, t: (key: string) => string) => {
   }
 
   return `${t("settings.logs.groups.session")} ${sessionId}`;
+};
+
+const outcomeDotClass = (outcome: string) => {
+  if (outcome === "success") {
+    return "bg-green-500";
+  }
+  if (outcome === "error" || outcome === "timeout") {
+    return "bg-red-500";
+  }
+  if (outcome === "cancelled") {
+    return "bg-yellow-500";
+  }
+  if (outcome === "started") {
+    return "bg-blue-500";
+  }
+  return "bg-mid-gray";
 };
 
 export const LogsView: React.FC = () => {
@@ -56,6 +73,8 @@ export const LogsView: React.FC = () => {
     droppedCount,
   } = useDebugLogs();
   const feedRef = useRef<HTMLDivElement>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedEntryId, setCopiedEntryId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!feedRef.current) {
@@ -131,13 +150,62 @@ export const LogsView: React.FC = () => {
     selectedTags.length > 0;
   const hasNoMatches = !isLoading && events.length > 0 && filteredEvents.length === 0;
 
+  const copyTextForEvent = (event: (typeof filteredEvents)[number]) =>
+    JSON.stringify(event, null, 2);
+
+  const copyVisibleLogs = async () => {
+    const visibleEvents = Object.entries(groupedEvents)
+      .filter(([sessionId]) => !collapsedSessionIds.includes(sessionId))
+      .flatMap(([, sessionEvents]) => sessionEvents);
+
+    if (visibleEvents.length === 0) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(
+        JSON.stringify(visibleEvents, null, 2),
+      );
+      setCopiedAll(true);
+      window.setTimeout(() => setCopiedAll(false), 1500);
+    } catch (error) {
+      console.error("Failed to copy visible telemetry logs", error);
+    }
+  };
+
+  const copyEvent = async (event: (typeof filteredEvents)[number]) => {
+    try {
+      await navigator.clipboard.writeText(copyTextForEvent(event));
+      setCopiedEntryId(event.id);
+      window.setTimeout(() => setCopiedEntryId((current) => (current === event.id ? null : current)), 1500);
+    } catch (error) {
+      console.error("Failed to copy telemetry event", error);
+    }
+  };
+
   return (
     <div className="max-w-5xl w-full mx-auto space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-text">{t("settings.logs.title")}</h2>
-        <span className="text-xs text-text/60">
-          {t("settings.logs.dropped", { count: droppedCount })}
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void copyVisibleLogs()}
+            disabled={filteredEvents.length === 0}
+            title={t("settings.logs.actions.copyVisible")}
+            aria-label={t("settings.logs.actions.copyVisible")}
+            className="rounded-md border border-mid-gray/20 p-1 text-text disabled:opacity-40"
+          >
+            {copiedAll ? (
+              <Check className="h-3.5 w-3.5 text-green-500" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <span className="text-xs text-text/60">
+            {t("settings.logs.dropped", { count: droppedCount })}
+          </span>
+        </div>
       </div>
 
       <div className="rounded-md border border-mid-gray/20 bg-background p-3 space-y-3">
@@ -323,13 +391,32 @@ export const LogsView: React.FC = () => {
                           key={event.id}
                           className="rounded border border-mid-gray/10 px-2 py-2 font-mono text-xs text-text"
                         >
-                          <div className="flex items-center gap-2 text-text/70 mb-1">
-                            <span>{formatTimestamp(event.ts, i18n.language)}</span>
-                            <span className="uppercase">{event.level}</span>
-                            <span>{event.stage}</span>
-                            <span>{event.outcome}</span>
-                            <span>[{formatTagLabel(event.tag, t)}]</span>
-                            {event.source ? <span>{event.source}</span> : null}
+                          <div className="mb-1 flex items-center justify-between gap-2 text-text/70">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                aria-hidden="true"
+                                className={`h-2 w-2 rounded-full ${outcomeDotClass(event.outcome)}`}
+                              />
+                              <span>{formatTimestamp(event.ts, i18n.language)}</span>
+                              <span className="uppercase">{event.level}</span>
+                              <span>{event.stage}</span>
+                              <span>{event.outcome}</span>
+                              <span>[{formatTagLabel(event.tag, t)}]</span>
+                              {event.source ? <span>{event.source}</span> : null}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void copyEvent(event)}
+                              title={t("settings.logs.actions.copyEntry")}
+                              aria-label={t("settings.logs.actions.copyEntry")}
+                              className="rounded-md border border-mid-gray/20 p-1 text-text"
+                            >
+                              {copiedEntryId === event.id ? (
+                                <Check className="h-3.5 w-3.5 text-green-500" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
                           </div>
                           <div className="break-words">{event.message}</div>
                         </div>

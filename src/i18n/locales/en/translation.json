@@ -477,7 +477,9 @@
       "actions": {
         "exportSession": "Export Session JSON",
         "refresh": "Refresh",
-        "clear": "Clear"
+        "clear": "Clear",
+        "copyEntry": "Copy entry",
+        "copyVisible": "Copy visible logs"
       },
       "tags": {
         "uncategorized": "Uncategorized"
