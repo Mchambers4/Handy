@@ -170,19 +170,11 @@ fn runtime_stamp(source_dir: &Path, files: &[String]) -> Result<String, String> 
 
     for file_name in files {
         let path = source_dir.join(file_name);
-        let metadata = fs::metadata(&path)
-            .map_err(|e| format!("Failed to stat runtime file {}: {e}", path.display()))?;
-
         hasher.write(file_name.as_bytes());
-        hasher.write_u64(metadata.len());
-
-        let modified = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map(|duration| duration.as_nanos() as u64)
-            .unwrap_or(0);
-        hasher.write_u64(modified);
+        let bytes = fs::read(&path)
+            .map_err(|e| format!("Failed to read runtime file {}: {e}", path.display()))?;
+        hasher.write_u64(bytes.len() as u64);
+        hasher.write(&bytes);
     }
 
     Ok(format!("{:016x}", hasher.finish()))
