@@ -5,6 +5,15 @@
 **Status**: Draft  
 **Input**: User description: "Add an Archive feature that replaces deletion and provides an Archive list view in the UI, with pagination and unarchive, without implementing audit log export yet."
 
+## Clarifications
+
+### Session 2026-02-14
+
+- Q: What deterministic tie-breaker should Archive pagination use when multiple transcripts share the same `archived_at` value? → A: Sort by `archived_at DESC, updated_at DESC`.
+- Q: Should this feature add a new "Include archived" control in History? → A: No new History toggle; Archive view is the explicit archived surface for this feature.
+- Q: What search behavior should Archive use for MVP? → A: Case-sensitive search on full transcript text.
+- Q: Should Archive pagination allow page-size selection in this feature? → A: No; fixed page size of 50.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Archive instead of delete (Priority: P1)
@@ -58,6 +67,7 @@ As a BP Notes user, I can unarchive an item from Archive so it returns to defaul
 
 - Archive action is triggered while transcript processing is active; archived state persists through completion and does not auto-revert.
 - Rapid repeated archive/unarchive clicks occur due to latency; operations remain idempotent and final state reflects the last successful action.
+- Multiple transcripts share the same `archived_at` timestamp; ordering remains deterministic using `updated_at DESC` tie-breaking.
 - Archive list query references a page offset beyond available results; system returns an empty page response without error.
 - Search query is empty, whitespace-only, or has no matches; list behavior remains predictable and user feedback is clear.
 - Existing installations upgrade with transcripts that have no archive value yet; all existing transcripts remain visible in History by default after migration.
@@ -74,13 +84,13 @@ As a BP Notes user, I can unarchive an item from Archive so it returns to defaul
 - **FR-006**: System MUST allow users to unarchive an archived transcript.
 - **FR-007**: System MUST return unarchived transcripts to default History visibility immediately after successful unarchive.
 - **FR-008**: System MUST provide an Archive list view showing archived transcripts with row-level Unarchive action.
-- **FR-009**: System MUST support pagination in Archive view with default page size 50 and next/previous controls.
-- **FR-010**: System MUST sort Archive view by archive timestamp descending by default.
-- **FR-011**: System MUST provide search in Archive view to filter archived transcripts by user-entered query.
+- **FR-009**: System MUST support pagination in Archive view with fixed page size 50 and next/previous controls, without a user-selectable page-size control.
+- **FR-010**: System MUST sort Archive view by `archived_at DESC, updated_at DESC` by default.
+- **FR-011**: System MUST provide case-sensitive search in Archive view over full transcript text fields to filter archived transcripts by user-entered query.
 - **FR-012**: System MUST display for each Archive row a primary label (title or first-line snippet, with timestamp fallback) and a secondary line containing date/time plus existing context fields when available.
 - **FR-013**: System MUST provide an empty state in Archive view when no archived transcripts exist, including an action to navigate to History.
 - **FR-014**: System MUST expose archive, unarchive, and archived-list commands through the backend command layer and keep history-list behavior excluding archived by default.
-- **FR-015**: System MUST support optional inclusion of archived transcripts in history listing only when explicitly requested by caller behavior.
+- **FR-015**: System MUST keep History default behavior excluding archived transcripts and MUST NOT add a new user-facing "Include archived" control as part of this feature.
 - **FR-016**: System MUST include storage migration(s) that add archive-related fields and required query indexes without data loss for existing transcripts.
 - **FR-017**: System MUST ensure archive and unarchive operations are idempotent.
 - **FR-018**: System MUST return a clear, non-crashing error response for archive/unarchive requests targeting missing transcript IDs.

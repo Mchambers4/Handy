@@ -1,0 +1,264 @@
+openapi: 3.0.3
+info:
+  title: Handy Archive History Contract
+  version: 0.1.0
+  description: |
+    Command-oriented contract for replacing transcript deletion with archive/unarchive,
+    plus paginated archived list retrieval. Modeled as API-style endpoints for planning
+    and contract validation.
+servers:
+  - url: tauri://localhost
+paths:
+  /history/entries:
+    get:
+      summary: Get active history entries (archived excluded by default)
+      operationId: get_history_entries
+      parameters:
+        - in: query
+          name: include_archived
+          schema:
+            type: boolean
+            default: false
+          required: false
+          description: Reserved for internal callers; this feature does not expose a History UI toggle.
+      responses:
+        '200':
+          description: Active history entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryEntry'
+  /history/entries/{id}/archive:
+    post:
+      summary: Archive a history entry (replaces deletion)
+      operationId: archive_history_entry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Archive state after operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchiveMutationResult'
+        '404':
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /history/entries/{id}/unarchive:
+    post:
+      summary: Unarchive a history entry
+      operationId: unarchive_history_entry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Archive state after operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchiveMutationResult'
+        '404':
+          description: Entry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /history/archive/list:
+    post:
+      summary: List archived history entries with pagination and optional filters
+      operationId: list_archived_history_entries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveListQuery'
+      responses:
+        '200':
+          description: Archived page response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchiveListPage'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    HistoryEntry:
+      type: object
+      required:
+        - id
+        - file_name
+        - timestamp
+        - saved
+        - title
+        - transcription_text
+        - sync_status
+        - sync_attempts
+      properties:
+        id:
+          type: integer
+          format: int64
+        file_name:
+          type: string
+        timestamp:
+          type: integer
+          format: int64
+        updated_at:
+          type: integer
+          format: int64
+          nullable: true
+        archived_at:
+          type: integer
+          format: int64
+          nullable: true
+        saved:
+          type: boolean
+        title:
+          type: string
+        transcription_text:
+          type: string
+        post_processed_text:
+          type: string
+          nullable: true
+        post_process_prompt:
+          type: string
+          nullable: true
+        qa_thread_id:
+          type: string
+          nullable: true
+        qa_status:
+          type: string
+          nullable: true
+        qa_current_question:
+          type: string
+          nullable: true
+        qa_last_error:
+          type: string
+          nullable: true
+        sync_status:
+          type: string
+        sync_attempts:
+          type: integer
+          format: int64
+        last_sync_at:
+          type: integer
+          format: int64
+          nullable: true
+        last_sync_error:
+          type: string
+          nullable: true
+    ArchiveListQuery:
+      type: object
+      required:
+        - offset
+      properties:
+        limit:
+          type: integer
+          description: Fixed page size for MVP.
+          default: 50
+          enum: [50]
+        offset:
+          type: integer
+          minimum: 0
+        query:
+          type: string
+          nullable: true
+          description: Case-sensitive text filter over transcript text fields.
+        date_from:
+          type: integer
+          format: int64
+          nullable: true
+        date_to:
+          type: integer
+          format: int64
+          nullable: true
+    ArchiveListPage:
+      type: object
+      required:
+        - items
+        - offset
+        - limit
+        - has_previous
+        - has_next
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEntry'
+        offset:
+          type: integer
+        limit:
+          type: integer
+          enum: [50]
+        has_previous:
+          type: boolean
+        has_next:
+          type: boolean
+        total:
+          type: integer
+          nullable: true
+    ArchiveMutationResult:
+      type: object
+      required:
+        - id
+        - state
+        - changed
+      properties:
+        id:
+          type: integer
+          format: int64
+        state:
+          type: string
+          enum: [archived, active]
+        changed:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+x-ordering:
+  archive_list: archived_at DESC, updated_at DESC
+x-events:
+  - name: history-updated
+    description: Emitted after archive/unarchive to refresh History and Archive list views.
+x-behavior:
+  - name: delete-replacement
+    description: Deletion is replaced by archive for transcript entries.
+  - name: idempotent-mutations
+    description: Repeated archive/unarchive calls on already-targeted state are no-op success.
+  - name: no-audit-export
+    description: Audit export/event-stream behavior is out of scope for this contract.
