@@ -16,7 +16,7 @@ use tokio::time::{sleep, Duration, Instant};
 
 const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:4891";
 const DEFAULT_READY_TIMEOUT_SECS: u64 = 120;
-const HANDY_LLAMA_COMPLETION_TIMEOUT_SECS: u64 = 45;
+const HANDY_LLAMA_COMPLETION_TIMEOUT_SECS: u64 = 300;
 const LLAMA_SERVER_SHUTDOWN_WAIT_SECS: u64 = 2;
 const SERVER_STATUS_NONE: u8 = 0;
 const SERVER_STATUS_ACTIVE: u8 = 1;
@@ -181,13 +181,30 @@ pub async fn prewarm_llama_server(app: &AppHandle) -> Result<(), String> {
 
     set_server_status_active();
     let model_manager = app.state::<Arc<LlmModelManager>>();
-    let model_path = model_manager
-        .resolve_active_model_path()
-        .await
-        .map_err(|e| {
-            set_server_status_none();
-            e.to_string()
-        })?;
+    let selected_model_path = model_manager
+        .get_selected_model_id()
+        .and_then(|selected_id| model_manager.get_model_path(&selected_id).ok());
+
+    let model_path = if let Some(path) = selected_model_path {
+        path
+    } else {
+        let fallback_downloaded = model_manager
+            .get_available_models()
+            .into_iter()
+            .find(|model| model.is_downloaded)
+            .and_then(|model| model_manager.get_model_path(&model.id).ok());
+
+        match fallback_downloaded {
+            Some(path) => path,
+            None => {
+                set_server_status_none();
+                return Err(
+                    "No downloaded local LLM model available for prewarm; skipping startup prewarm"
+                        .to_string(),
+                );
+            }
+        }
+    };
 
     let server_url =
         std::env::var("HANDY_LLM_SERVER_URL").unwrap_or_else(|_| DEFAULT_SERVER_URL.to_string());
@@ -286,6 +303,7 @@ async fn ensure_server_running(
 
         if guard.is_none() {
             let server_binary = resolve_llama_server_binary(app)?;
+            validate_llama_server_runtime(&server_binary)?;
             let mut command = Command::new(server_binary);
             apply_llama_server_spawn_config(&mut command, model_path, server_url);
 
@@ -352,6 +370,43 @@ async fn ensure_server_running(
     } else {
         Err("llama-server did not become ready".to_string())
     }
+}
+
+fn validate_llama_server_runtime(server_binary: &Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        if cfg!(debug_assertions) {
+            return Ok(());
+        }
+
+        let required = ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"];
+
+        let mut missing = Vec::new();
+        for dll in required {
+            let dll_exists = server_binary
+                .parent()
+                .map(|parent| parent.join(dll).exists())
+                .unwrap_or(false);
+
+            if !dll_exists {
+                missing.push(dll);
+            }
+        }
+
+        if !missing.is_empty() {
+            let server_dir = server_binary
+                .parent()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "<unknown>".to_string());
+            return Err(format!(
+                "llama-server runtime dependency missing: {}. Ensure these DLLs are bundled next to llama-server.exe in {}.",
+                missing.join(", "),
+                server_dir
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 async fn check_server_ready(http_client: &Client, base_url: &str) -> bool {

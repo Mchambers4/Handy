@@ -246,7 +246,11 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     log::info!("Local llama-server prewarm complete");
                 }
                 Err(err) => {
-                    log::warn!("Local llama-server prewarm skipped: {}", err);
+                    if err.contains("No downloaded local LLM model available for prewarm") {
+                        log::info!("Local llama-server prewarm skipped: {}", err);
+                    } else {
+                        log::warn!("Local llama-server prewarm skipped: {}", err);
+                    }
                 }
             }
         });

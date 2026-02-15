@@ -293,20 +293,20 @@ impl ModelBootManager {
                 error_message: stt_error,
             },
             CategoryState {
-                category: ModelCategory::Llm,
-                status: status_from_probe(llm_ready),
-                progress_percent: None,
-                downloaded_bytes: None,
-                total_bytes: None,
-                error_message: llm_error,
-            },
-            CategoryState {
                 category: ModelCategory::Tts,
                 status: status_from_probe(tts_ready),
                 progress_percent: None,
                 downloaded_bytes: None,
                 total_bytes: None,
                 error_message: tts_error,
+            },
+            CategoryState {
+                category: ModelCategory::Llm,
+                status: status_from_probe(llm_ready),
+                progress_percent: None,
+                downloaded_bytes: None,
+                total_bytes: None,
+                error_message: llm_error,
             },
         ]
     }

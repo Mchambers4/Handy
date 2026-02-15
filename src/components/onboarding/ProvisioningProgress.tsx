@@ -26,13 +26,15 @@ const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
       {orderedCategories.map((categoryId, index) => {
         const category = categoryById.get(categoryId);
         const status = category?.status ?? "queued";
-        const percent =
+        const rawPercent =
           status === "ready"
             ? 100
             : Math.min(100, Math.max(0, category?.progressPercent ?? 0));
+        const percent = Math.round(rawPercent);
         const stepLabel = `${t(`bootProvisioning.categories.${categoryId}`)} ${index + 1}/${orderedCategories.length}`;
         const isReady = status === "ready";
-        const isActive = activeStepId === categoryId && !isReady;
+        const isActiveDownloading =
+          activeStepId === categoryId && status === "downloading";
 
         return (
           <div key={categoryId} className="space-y-1">
@@ -48,11 +50,11 @@ const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
                     ? t("bootProvisioning.status.downloadingWithPercent", { percent })
                     : t(`bootProvisioning.status.${status}`)}
                 </p>
-                {isActive ? (
+                {isActiveDownloading ? (
                   <div className="mt-1 h-2 w-full rounded bg-white/10 overflow-hidden">
                     <div
                       className="h-full bg-logo-primary transition-all"
-                      style={{ width: `${percent}%` }}
+                      style={{ width: `${rawPercent}%` }}
                     />
                   </div>
                 ) : null}

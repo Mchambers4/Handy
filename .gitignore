@@ -44,3 +44,4 @@ recording_*
 src-tauri/resources/llama/llama-server.exe
 third_party/*
 src-tauri/resources/llama/ggml-base.dll
+src-tauri/resources/piper/espeak-ng-data/

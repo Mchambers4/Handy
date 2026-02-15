@@ -171,6 +171,8 @@ fn copy_bundled_piper_binary() {
         source_binary.display()
     );
 
+    copy_piper_runtime_assets(&source_binary, &resources_dir);
+
     #[cfg(target_os = "windows")]
     {
         if let Some(source_dir) = source_binary.parent() {
@@ -197,6 +199,150 @@ fn copy_bundled_piper_binary() {
                 }
             }
         }
+    }
+}
+
+fn copy_piper_runtime_assets(source_binary: &std::path::Path, resources_dir: &std::path::Path) {
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    fn copy_dir_recursive(source: &Path, destination: &Path) -> std::io::Result<()> {
+        fn copy_if_different(source: &Path, destination: &Path) -> std::io::Result<bool> {
+            if destination.exists() {
+                let src_meta = std::fs::metadata(source)?;
+                let dst_meta = std::fs::metadata(destination)?;
+
+                if src_meta.len() == dst_meta.len() {
+                    let src_bytes = std::fs::read(source)?;
+                    let dst_bytes = std::fs::read(destination)?;
+                    if src_bytes == dst_bytes {
+                        return Ok(false);
+                    }
+                }
+            }
+
+            std::fs::copy(source, destination)?;
+            Ok(true)
+        }
+
+        std::fs::create_dir_all(destination)?;
+
+        for entry in std::fs::read_dir(source)? {
+            let entry = entry?;
+            let source_path = entry.path();
+            let destination_path = destination.join(entry.file_name());
+
+            if source_path.is_dir() {
+                copy_dir_recursive(&source_path, &destination_path)?;
+            } else {
+                let _ = copy_if_different(&source_path, &destination_path)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    let path_from_python_package = || -> Option<PathBuf> {
+        let candidates: [(&str, Vec<&str>); 3] = [
+            (
+                "python",
+                vec![
+                    "-c",
+                    "import importlib.util,pathlib; spec=importlib.util.find_spec('piper'); print((pathlib.Path(spec.origin).parent / 'espeak-ng-data') if spec and spec.origin else '')",
+                ],
+            ),
+            (
+                "python3",
+                vec![
+                    "-c",
+                    "import importlib.util,pathlib; spec=importlib.util.find_spec('piper'); print((pathlib.Path(spec.origin).parent / 'espeak-ng-data') if spec and spec.origin else '')",
+                ],
+            ),
+            (
+                "py",
+                vec![
+                    "-c",
+                    "import importlib.util,pathlib; spec=importlib.util.find_spec('piper'); print((pathlib.Path(spec.origin).parent / 'espeak-ng-data') if spec and spec.origin else '')",
+                ],
+            ),
+        ];
+
+        for (cmd, args) in candidates {
+            let output = Command::new(cmd).args(args).output();
+            let Ok(output) = output else {
+                continue;
+            };
+            if !output.status.success() {
+                continue;
+            }
+
+            let candidate = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if candidate.is_empty() {
+                continue;
+            }
+
+            let path = PathBuf::from(candidate);
+            if path.exists() {
+                return Some(path);
+            }
+        }
+
+        None
+    };
+
+    if let Some(source_dir) = source_binary.parent() {
+        candidates.push(source_dir.join("espeak-ng-data"));
+
+        if let Some(prefix_dir) = source_dir.parent() {
+            #[cfg(target_os = "windows")]
+            {
+                candidates.push(prefix_dir.join("Lib").join("site-packages").join("piper").join("espeak-ng-data"));
+                candidates.push(prefix_dir.join("site-packages").join("piper").join("espeak-ng-data"));
+            }
+
+            #[cfg(not(target_os = "windows"))]
+            {
+                candidates.push(prefix_dir.join("lib").join("site-packages").join("piper").join("espeak-ng-data"));
+            }
+        }
+    }
+
+    if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
+        let manifest_dir = PathBuf::from(manifest_dir);
+        if let Some(repo_root) = manifest_dir.parent() {
+            candidates.push(
+                repo_root
+                    .join(".venv")
+                    .join("Lib")
+                    .join("site-packages")
+                    .join("piper")
+                    .join("espeak-ng-data"),
+            );
+        }
+    }
+
+    if let Some(path) = path_from_python_package() {
+        candidates.push(path);
+    }
+
+    let source_assets = candidates.into_iter().find(|path| path.exists());
+    let Some(source_assets) = source_assets else {
+        println!(
+            "cargo:warning=Piper runtime assets not found (missing espeak-ng-data). Bundled piper may fail at runtime."
+        );
+        return;
+    };
+
+    let destination_assets = resources_dir.join("espeak-ng-data");
+    if let Err(err) = copy_dir_recursive(&source_assets, &destination_assets) {
+        println!(
+            "cargo:warning=Failed to copy Piper runtime assets from {} to {}: {}",
+            source_assets.display(),
+            destination_assets.display(),
+            err
+        );
     }
 }
 
@@ -234,6 +380,7 @@ fn build_llama_cpp() {
     let mut config = cmake::Config::new(llama_dir);
     config
         .define("BUILD_SHARED_LIBS", "ON")
+        .define("LLAMA_OPENSSL", "OFF")
         .define("GGML_BACKEND_DL", "ON")
         // llama.cpp CMake rejects GGML_NATIVE + GGML_BACKEND_DL.
         // We rely on backend dynamic loading for llama-server, so force GGML_NATIVE off.

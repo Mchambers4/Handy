@@ -1442,6 +1442,15 @@ impl TtsManager {
                 .stdout(Stdio::null())
                 .stderr(Stdio::piped());
 
+            let candidate_path = PathBuf::from(candidate);
+            if let Some(parent) = candidate_path.parent() {
+                let espeak_data = parent.join("espeak-ng-data");
+                if espeak_data.exists() {
+                    command.current_dir(parent);
+                    command.env("PIPER_ESPEAK_DATA", espeak_data);
+                }
+            }
+
             #[cfg(target_os = "windows")]
             {
                 command.creation_flags(0x08000000);
@@ -1488,8 +1497,9 @@ impl TtsManager {
         }
 
         Err(anyhow::anyhow!(
-            "synthesis: Piper executable not found. Tried [{}]. Set HANDY_PIPER_PATH (or PIPER_PATH) to your piper executable path.",
-            candidates.join(", ")
+            "synthesis: Piper executable not found or could not start. Tried [{}]. Details: [{}]. Set HANDY_PIPER_PATH (or PIPER_PATH) to your piper executable path.",
+            candidates.join(", "),
+            spawn_errors.join("; ")
         ))
     }
 
