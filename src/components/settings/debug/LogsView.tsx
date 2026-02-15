@@ -20,6 +20,14 @@ const formatTagLabel = (tag: string, t: (key: string) => string) => {
   return tag;
 };
 
+const formatSessionLabel = (sessionId: string, t: (key: string) => string) => {
+  if (sessionId === "no-session") {
+    return t("settings.logs.groups.noSession");
+  }
+
+  return `${t("settings.logs.groups.session")} ${sessionId}`;
+};
+
 export const LogsView: React.FC = () => {
   const { t, i18n } = useTranslation();
   const {
@@ -27,11 +35,23 @@ export const LogsView: React.FC = () => {
     filteredEvents,
     availableSeverities,
     availableTags,
+    availableStages,
+    availableOutcomes,
     selectedSeverities,
+    selectedStages,
+    selectedOutcomes,
     selectedTags,
     setSelectedSeverities,
+    setSelectedStages,
+    setSelectedOutcomes,
     setSelectedTags,
     resetFilters,
+    groupedEvents,
+    collapsedSessionIds,
+    toggleSessionCollapsed,
+    exportTelemetrySession,
+    runTelemetryQuery,
+    clearTelemetryEvents,
     isLoading,
     droppedCount,
   } = useDebugLogs();
@@ -69,8 +89,46 @@ export const LogsView: React.FC = () => {
     setSelectedTags([...selectedTags, tag]);
   };
 
+  const toggleStage = (stage: string) => {
+    if (selectedStages.includes(stage as any)) {
+      setSelectedStages(selectedStages.filter((value) => value !== stage));
+      return;
+    }
+
+    setSelectedStages([...selectedStages, stage as any]);
+  };
+
+  const toggleOutcome = (outcome: string) => {
+    if (selectedOutcomes.includes(outcome as any)) {
+      setSelectedOutcomes(selectedOutcomes.filter((value) => value !== outcome));
+      return;
+    }
+
+    setSelectedOutcomes([...selectedOutcomes, outcome as any]);
+  };
+
+  const onExportSession = async (sessionId: string) => {
+    if (sessionId === "no-session") {
+      return;
+    }
+
+    try {
+      const result = await exportTelemetrySession(sessionId);
+      if (result.status !== "ok") {
+        return;
+      }
+
+      await navigator.clipboard.writeText(result.data.pretty_json);
+    } catch (error) {
+      console.error("Failed to export telemetry session", error);
+    }
+  };
+
   const hasActiveFilters =
-    selectedSeverities.length > 0 || selectedTags.length > 0;
+    selectedSeverities.length > 0 ||
+    selectedStages.length > 0 ||
+    selectedOutcomes.length > 0 ||
+    selectedTags.length > 0;
   const hasNoMatches = !isLoading && events.length > 0 && filteredEvents.length === 0;
 
   return (
@@ -107,6 +165,52 @@ export const LogsView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-text/70">
+            {t("settings.logs.filters.stage")}
+          </span>
+          {availableStages.map((stage) => {
+            const active = selectedStages.includes(stage);
+            return (
+              <button
+                key={stage}
+                type="button"
+                onClick={() => toggleStage(stage)}
+                className={`rounded-md border px-2 py-1 text-xs ${
+                  active
+                    ? "border-logo-primary/60 bg-logo-primary/10 text-text"
+                    : "border-mid-gray/20 text-text/70"
+                }`}
+              >
+                {stage}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-text/70">
+            {t("settings.logs.filters.outcome")}
+          </span>
+          {availableOutcomes.map((outcome) => {
+            const active = selectedOutcomes.includes(outcome);
+            return (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => toggleOutcome(outcome)}
+                className={`rounded-md border px-2 py-1 text-xs ${
+                  active
+                    ? "border-logo-primary/60 bg-logo-primary/10 text-text"
+                    : "border-mid-gray/20 text-text/70"
+                }`}
+              >
+                {outcome}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-text/70">{t("settings.logs.filters.tag")}</span>
           {availableTags.map((tag) => {
             const active = selectedTags.includes(tag);
@@ -134,14 +238,31 @@ export const LogsView: React.FC = () => {
               total: events.length,
             })}
           </span>
-          <button
-            type="button"
-            disabled={!hasActiveFilters}
-            onClick={resetFilters}
-            className="rounded-md border border-mid-gray/20 px-2 py-1 text-xs text-text disabled:opacity-50"
-          >
-            {t("settings.logs.filters.reset")}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void runTelemetryQuery()}
+              className="rounded-md border border-mid-gray/20 px-2 py-1 text-xs text-text"
+            >
+              {t("settings.logs.actions.refresh")}
+            </button>
+            <button
+              type="button"
+              disabled={events.length === 0}
+              onClick={() => void clearTelemetryEvents()}
+              className="rounded-md border border-mid-gray/20 px-2 py-1 text-xs text-text disabled:opacity-50"
+            >
+              {t("settings.logs.actions.clear")}
+            </button>
+            <button
+              type="button"
+              disabled={!hasActiveFilters}
+              onClick={resetFilters}
+              className="rounded-md border border-mid-gray/20 px-2 py-1 text-xs text-text disabled:opacity-50"
+            >
+              {t("settings.logs.filters.reset")}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -170,17 +291,54 @@ export const LogsView: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y divide-mid-gray/10">
-            {filteredEvents.map((event) => (
-              <div key={event.id} className="px-3 py-2 font-mono text-xs text-text">
-                <div className="flex items-center gap-2 text-text/70 mb-1">
-                  <span>{formatTimestamp(event.timestamp, i18n.language)}</span>
-                  <span className="uppercase">{event.severity}</span>
-                  <span>[{formatTagLabel(event.tag, t)}]</span>
-                  {event.source ? <span>{event.source}</span> : null}
+            {Object.entries(groupedEvents).map(([sessionId, sessionEvents]) => {
+              const collapsed = collapsedSessionIds.includes(sessionId);
+
+              return (
+                <div key={sessionId} className="px-3 py-2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => toggleSessionCollapsed(sessionId)}
+                      className="text-xs font-semibold text-text hover:underline"
+                    >
+                      {collapsed
+                        ? t("settings.logs.groups.expand")
+                        : t("settings.logs.groups.collapse")} {formatSessionLabel(sessionId, t)}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sessionId === "no-session"}
+                      onClick={() => onExportSession(sessionId)}
+                      className="rounded-md border border-mid-gray/20 px-2 py-1 text-xs text-text disabled:opacity-40"
+                    >
+                      {t("settings.logs.actions.exportSession")}
+                    </button>
+                  </div>
+
+                  {!collapsed ? (
+                    <div className="space-y-2">
+                      {sessionEvents.map((event) => (
+                        <div
+                          key={event.id}
+                          className="rounded border border-mid-gray/10 px-2 py-2 font-mono text-xs text-text"
+                        >
+                          <div className="flex items-center gap-2 text-text/70 mb-1">
+                            <span>{formatTimestamp(event.ts, i18n.language)}</span>
+                            <span className="uppercase">{event.level}</span>
+                            <span>{event.stage}</span>
+                            <span>{event.outcome}</span>
+                            <span>[{formatTagLabel(event.tag, t)}]</span>
+                            {event.source ? <span>{event.source}</span> : null}
+                          </div>
+                          <div className="break-words">{event.message}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-                <div className="break-words">{event.message}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

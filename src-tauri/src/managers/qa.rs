@@ -10,6 +10,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
 use crate::local_llm::LlmQuestionItem;
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEntityIds, TelemetryEventInput,
+    TelemetryOutcome, TelemetryStage,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -294,6 +298,41 @@ impl QAManager {
         }
     }
 
+    fn emit_qa_telemetry(&self, thread_id: Option<&str>, outcome: TelemetryOutcome, message: &str) {
+        let Some(app_handle) = &self.app_handle else {
+            return;
+        };
+
+        if let Some(debug_logs_manager) = app_handle.try_state::<std::sync::Arc<DebugLogsManager>>() {
+            let entity_ids = thread_id.map(|id| TelemetryEntityIds {
+                history_entry_id: None,
+                qa_thread_id: Some(id.to_string()),
+                note_id: None,
+                download_id: None,
+            });
+
+            let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                level: if matches!(outcome, TelemetryOutcome::Error) {
+                    DebugLogSeverity::Error
+                } else {
+                    DebugLogSeverity::Info
+                },
+                event: "qa.thread".to_string(),
+                stage: TelemetryStage::PostProcess,
+                outcome,
+                tag: "feature.history".to_string(),
+                message: message.to_string(),
+                source: Some("qa.manager".to_string()),
+                context: None,
+                session_id: thread_id.map(|value| value.to_string()),
+                entity_ids,
+                duration_ms: None,
+                error: None,
+                safe_context: None,
+            });
+        }
+    }
+
     pub fn format_qa_append_block(question: &str, answer: &str) -> String {
         format!("---\nQ: {}\nA: {}\n---", question.trim(), answer.trim())
     }
@@ -321,6 +360,7 @@ impl QAManager {
 
         self.emit_thread_updated(&thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(&thread_id), TelemetryOutcome::Started, "QA thread created");
 
         Ok(thread_id)
     }
@@ -388,6 +428,7 @@ impl QAManager {
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA thread status updated");
 
         Ok(())
     }
@@ -574,6 +615,7 @@ impl QAManager {
         )?;
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA pending questions cleared");
         Ok(())
     }
 
@@ -585,6 +627,7 @@ impl QAManager {
         )?;
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA unanswered questions cleared");
         Ok(())
     }
 
@@ -637,6 +680,7 @@ impl QAManager {
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA pending questions inserted");
 
         Ok(inserted)
     }
@@ -661,6 +705,7 @@ impl QAManager {
         )?;
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA pending question answered");
         Ok(())
     }
 
@@ -742,6 +787,7 @@ impl QAManager {
             Ok(_) => {
                 self.emit_thread_updated(thread_id);
                 self.emit_history_updated();
+                self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA entry inserted");
                 Ok(true)
             }
             Err(err) => match err {
@@ -806,6 +852,7 @@ impl QAManager {
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
+        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Success, "QA draft narrative updated");
 
         Ok(())
     }

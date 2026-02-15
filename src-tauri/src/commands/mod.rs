@@ -15,10 +15,42 @@ mod tts_tests;
 
 use crate::settings::{get_settings, write_settings, AppSettings, LogLevel};
 use crate::utils::cancel_current_operation;
-use crate::managers::debug_logs::{DebugLogSeverity, DebugLogsManager};
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
+use std::collections::HashMap;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
+
+fn emit_command_telemetry(
+    app: &AppHandle,
+    action: &str,
+    outcome: TelemetryOutcome,
+    message: &str,
+    level: DebugLogSeverity,
+) {
+    if let Some(debug_logs_manager) = app.try_state::<Arc<DebugLogsManager>>() {
+        let mut safe_context = HashMap::new();
+        safe_context.insert("action".to_string(), action.to_string());
+
+        let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+            level,
+            event: "command.lifecycle".to_string(),
+            stage: TelemetryStage::Ui,
+            outcome,
+            tag: "architectural.command".to_string(),
+            message: message.to_string(),
+            source: Some("commands.mod".to_string()),
+            context: None,
+            session_id: None,
+            entity_ids: None,
+            duration_ms: None,
+            error: None,
+            safe_context: Some(safe_context),
+        });
+    }
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -33,6 +65,14 @@ pub fn get_app_dir_path(app: AppHandle) -> Result<String, String> {
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to get app data directory: {}", e))?;
+
+    emit_command_telemetry(
+        &app,
+        "get_app_dir_path",
+        TelemetryOutcome::Success,
+        "Resolved app data directory",
+        DebugLogSeverity::Debug,
+    );
 
     Ok(app_data_dir.to_string_lossy().to_string())
 }
@@ -56,6 +96,14 @@ pub fn get_log_dir_path(app: AppHandle) -> Result<String, String> {
         .path()
         .app_log_dir()
         .map_err(|e| format!("Failed to get log directory: {}", e))?;
+
+    emit_command_telemetry(
+        &app,
+        "get_log_dir_path",
+        TelemetryOutcome::Success,
+        "Resolved log directory",
+        DebugLogSeverity::Debug,
+    );
 
     Ok(log_dir.to_string_lossy().to_string())
 }
@@ -93,6 +141,14 @@ pub fn open_recordings_folder(app: AppHandle) -> Result<(), String> {
         .open_path(path, None::<String>)
         .map_err(|e| format!("Failed to open recordings folder: {}", e))?;
 
+    emit_command_telemetry(
+        &app,
+        "open_recordings_folder",
+        TelemetryOutcome::Success,
+        "Opened recordings folder",
+        DebugLogSeverity::Info,
+    );
+
     Ok(())
 }
 
@@ -109,6 +165,14 @@ pub fn open_log_dir(app: AppHandle) -> Result<(), String> {
         .open_path(path, None::<String>)
         .map_err(|e| format!("Failed to open log directory: {}", e))?;
 
+    emit_command_telemetry(
+        &app,
+        "open_log_dir",
+        TelemetryOutcome::Success,
+        "Opened log directory",
+        DebugLogSeverity::Info,
+    );
+
     Ok(())
 }
 
@@ -124,6 +188,14 @@ pub fn open_app_data_dir(app: AppHandle) -> Result<(), String> {
     app.opener()
         .open_path(path, None::<String>)
         .map_err(|e| format!("Failed to open app data directory: {}", e))?;
+
+    emit_command_telemetry(
+        &app,
+        "open_app_data_dir",
+        TelemetryOutcome::Success,
+        "Opened app data directory",
+        DebugLogSeverity::Info,
+    );
 
     Ok(())
 }
@@ -153,6 +225,13 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
     // Check if already initialized
     if app.try_state::<EnigoState>().is_some() {
         log::debug!("Enigo already initialized");
+        emit_command_telemetry(
+            &app,
+            "initialize_enigo",
+            TelemetryOutcome::Success,
+            "Enigo already initialized",
+            DebugLogSeverity::Debug,
+        );
         return Ok(());
     }
 
@@ -170,6 +249,13 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
                     None,
                 );
             }
+            emit_command_telemetry(
+                &app,
+                "initialize_enigo",
+                TelemetryOutcome::Success,
+                "Enigo initialized",
+                DebugLogSeverity::Info,
+            );
             Ok(())
         }
         Err(e) => {
@@ -181,6 +267,13 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
             } else {
                 log::warn!("Failed to initialize Enigo: {}", e);
             }
+            emit_command_telemetry(
+                &app,
+                "initialize_enigo",
+                TelemetryOutcome::Error,
+                "Enigo initialization failed",
+                DebugLogSeverity::Warn,
+            );
             Err(format!("Failed to initialize input system: {}", e))
         }
     }
@@ -198,6 +291,13 @@ pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
     // Check if already initialized
     if app.try_state::<ShortcutsInitialized>().is_some() {
         log::debug!("Shortcuts already initialized");
+        emit_command_telemetry(
+            &app,
+            "initialize_shortcuts",
+            TelemetryOutcome::Success,
+            "Shortcuts already initialized",
+            DebugLogSeverity::Debug,
+        );
         return Ok(());
     }
 
@@ -217,5 +317,12 @@ pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
             None,
         );
     }
+    emit_command_telemetry(
+        &app,
+        "initialize_shortcuts",
+        TelemetryOutcome::Success,
+        "Shortcuts initialized",
+        DebugLogSeverity::Info,
+    );
     Ok(())
 }

@@ -15,9 +15,9 @@
 
 **Purpose**: Prepare test and contract scaffolding for Telemetry v1 delivery.
 
-- [ ] T001 Create backend telemetry test module scaffold in src-tauri/tests/telemetry/mod.rs
-- [ ] T002 [P] Create frontend telemetry test suite scaffold in src/test/telemetry/logsTelemetry.test.tsx
-- [ ] T003 [P] Add Telemetry v1 contract baseline examples in specs/023-telemetry-v1-signals/contracts/telemetry.openapi.yaml
+- [x] T001 Create backend telemetry test module scaffold in src-tauri/tests/telemetry/mod.rs
+- [x] T002 [P] Create frontend telemetry test suite scaffold in src/test/telemetry/logsTelemetry.test.tsx
+- [x] T003 [P] Add Telemetry v1 contract baseline examples in specs/023-telemetry-v1-signals/contracts/telemetry.openapi.yaml
 
 ---
 
@@ -27,16 +27,16 @@
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete.
 
-- [ ] T004 Implement closed Telemetry v1 enums and canonical event struct in src-tauri/src/managers/debug_logs.rs
-- [ ] T005 Implement context allowlist and truncation sanitizer utilities in src-tauri/src/managers/debug_logs.rs
-- [ ] T006 Implement bounded persisted telemetry store with oldest-first eviction in src-tauri/src/managers/debug_logs.rs
-- [ ] T007 Implement telemetry query/clear/export command interfaces in src-tauri/src/commands/debug_logs.rs
-- [ ] T008 Register telemetry manager exports in src-tauri/src/managers/mod.rs
-- [ ] T009 Register telemetry command exports and invoke handlers in src-tauri/src/commands/mod.rs
-- [ ] T010 Wire telemetry manager state initialization in src-tauri/src/lib.rs
-- [ ] T011 Extend frontend telemetry store types for stage/outcome filters and grouped sessions in src/stores/debugLogStore.ts
-- [ ] T012 Extend telemetry hook API bridge for query/clear/export operations in src/hooks/useDebugLogs.ts
-- [ ] T013 Regenerate and align command/type bindings in src/bindings.ts
+- [x] T004 Implement closed Telemetry v1 enums and canonical event struct in src-tauri/src/managers/debug_logs.rs
+- [x] T005 Implement context allowlist and truncation sanitizer utilities in src-tauri/src/managers/debug_logs.rs
+- [x] T006 Implement bounded persisted telemetry store with oldest-first eviction in src-tauri/src/managers/debug_logs.rs
+- [x] T007 Implement telemetry query/clear/export command interfaces in src-tauri/src/commands/debug_logs.rs
+- [x] T008 Register telemetry manager exports in src-tauri/src/managers/mod.rs
+- [x] T009 Register telemetry command exports and invoke handlers in src-tauri/src/commands/mod.rs
+- [x] T010 Wire telemetry manager state initialization in src-tauri/src/lib.rs
+- [x] T011 Extend frontend telemetry store types for stage/outcome filters and grouped sessions in src/stores/debugLogStore.ts
+- [x] T012 Extend telemetry hook API bridge for query/clear/export operations in src/hooks/useDebugLogs.ts
+- [x] T013 Regenerate and align command/type bindings in src/bindings.ts
 
 **Checkpoint**: Foundation complete; user stories can be implemented independently.
 
@@ -50,18 +50,18 @@
 
 ### Tests for User Story 1
 
-- [ ] T014 [P] [US1] Add frontend test for logs filters and grouped timeline interactions in src/test/telemetry/logs-grouping-filters.test.tsx
-- [ ] T015 [P] [US1] Add backend smoke-path test for expected session event chain ordering in src-tauri/tests/telemetry/session_timeline_smoke.rs
+- [x] T014 [P] [US1] Add frontend test for logs filters and grouped timeline interactions in src/test/telemetry/logs-grouping-filters.test.tsx
+- [x] T015 [P] [US1] Add backend smoke-path test for expected session event chain ordering in src-tauri/tests/telemetry/session_timeline_smoke.rs
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Implement level/stage/outcome filter controls in src/components/settings/debug/LogsView.tsx
-- [ ] T017 [US1] Implement session group collapse/expand state behavior in src/stores/debugLogStore.ts
-- [ ] T018 [US1] Render grouped session timeline with deterministic ordering in src/components/settings/debug/LogsView.tsx
-- [ ] T019 [US1] Implement selected-session pretty JSON export action wiring in src/hooks/useDebugLogs.ts
-- [ ] T020 [US1] Ensure logs destination integration remains available in debug UI in src/components/Sidebar.tsx
-- [ ] T021 [US1] Ensure logs section layout behavior for grouped view in src/App.tsx
-- [ ] T022 [US1] Add Telemetry v1 viewer strings for filters/group/export UI in src/i18n/locales/en/translation.json
+- [x] T016 [US1] Implement level/stage/outcome filter controls in src/components/settings/debug/LogsView.tsx
+- [x] T017 [US1] Implement session group collapse/expand state behavior in src/stores/debugLogStore.ts
+- [x] T018 [US1] Render grouped session timeline with deterministic ordering in src/components/settings/debug/LogsView.tsx
+- [x] T019 [US1] Implement selected-session pretty JSON export action wiring in src/hooks/useDebugLogs.ts
+- [x] T020 [US1] Ensure logs destination integration remains available in debug UI in src/components/Sidebar.tsx
+- [x] T021 [US1] Ensure logs section layout behavior for grouped view in src/App.tsx
+- [x] T022 [US1] Add Telemetry v1 viewer strings for filters/group/export UI in src/i18n/locales/en/translation.json
 
 **Checkpoint**: User Story 1 is independently functional and testable (MVP).
 
@@ -75,22 +75,22 @@
 
 ### Tests for User Story 2
 
-- [ ] T023 [P] [US2] Add backend privacy redaction tests for context and error fields in src-tauri/tests/telemetry/privacy_redaction.rs
-- [ ] T024 [P] [US2] Add backend schema conformance tests for required fields and closed enums in src-tauri/tests/telemetry/schema_conformance.rs
+- [x] T023 [P] [US2] Add backend privacy redaction tests for context and error fields in src-tauri/tests/telemetry/privacy_redaction.rs
+- [x] T024 [P] [US2] Add backend schema conformance tests for required fields and closed enums in src-tauri/tests/telemetry/schema_conformance.rs
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] Implement structured error taxonomy mapping and sanitized error payload builder in src-tauri/src/managers/debug_logs.rs
-- [ ] T026 [US2] Enforce restricted-data suppression rules before telemetry persistence in src-tauri/src/managers/debug_logs.rs
-- [ ] T027 [P] [US2] Instrument ui/system telemetry emissions in src-tauri/src/lib.rs
-- [ ] T028 [P] [US2] Instrument command-level telemetry emissions in src-tauri/src/commands/mod.rs
-- [ ] T029 [P] [US2] Instrument audio/asr/post-process telemetry emissions in src-tauri/src/managers/transcription.rs
-- [ ] T030 [P] [US2] Instrument persistence/sync telemetry emissions in src-tauri/src/managers/history.rs
-- [ ] T031 [P] [US2] Instrument notes sync telemetry emissions in src-tauri/src/managers/notes.rs
-- [ ] T032 [P] [US2] Instrument llm/qa telemetry emissions in src-tauri/src/managers/llm.rs
-- [ ] T033 [P] [US2] Instrument qa workflow telemetry emissions in src-tauri/src/managers/qa.rs
-- [ ] T034 [P] [US2] Instrument tts lifecycle telemetry emissions in src-tauri/src/managers/tts.rs
-- [ ] T035 [P] [US2] Instrument local runtime telemetry emissions in src-tauri/src/local_llm/runtime.rs
+- [x] T025 [US2] Implement structured error taxonomy mapping and sanitized error payload builder in src-tauri/src/managers/debug_logs.rs
+- [x] T026 [US2] Enforce restricted-data suppression rules before telemetry persistence in src-tauri/src/managers/debug_logs.rs
+- [x] T027 [P] [US2] Instrument ui/system telemetry emissions in src-tauri/src/lib.rs
+- [x] T028 [P] [US2] Instrument command-level telemetry emissions in src-tauri/src/commands/mod.rs
+- [x] T029 [P] [US2] Instrument audio/asr/post-process telemetry emissions in src-tauri/src/managers/transcription.rs
+- [x] T030 [P] [US2] Instrument persistence/sync telemetry emissions in src-tauri/src/managers/history.rs
+- [x] T031 [P] [US2] Instrument notes sync telemetry emissions in src-tauri/src/managers/notes.rs
+- [x] T032 [P] [US2] Instrument llm/qa telemetry emissions in src-tauri/src/managers/llm.rs
+- [x] T033 [P] [US2] Instrument qa workflow telemetry emissions in src-tauri/src/managers/qa.rs
+- [x] T034 [P] [US2] Instrument tts lifecycle telemetry emissions in src-tauri/src/managers/tts.rs
+- [x] T035 [P] [US2] Instrument local runtime telemetry emissions in src-tauri/src/local_llm/runtime.rs
 
 **Checkpoint**: User Story 2 is independently functional and testable.
 
@@ -104,18 +104,18 @@
 
 ### Tests for User Story 3
 
-- [ ] T036 [P] [US3] Add backend retention and restart-persistence tests in src-tauri/tests/telemetry/retention_persistence.rs
-- [ ] T037 [P] [US3] Add backend query filter and deterministic ordering tests in src-tauri/tests/telemetry/query_ordering.rs
+- [x] T036 [P] [US3] Add backend retention and restart-persistence tests in src-tauri/tests/telemetry/retention_persistence.rs
+- [x] T037 [P] [US3] Add backend query filter and deterministic ordering tests in src-tauri/tests/telemetry/query_ordering.rs
 
 ### Implementation for User Story 3
 
-- [ ] T038 [US3] Implement telemetry store rehydrate and flush lifecycle hooks in src-tauri/src/managers/debug_logs.rs
-- [ ] T039 [US3] Implement query filtering for since_ts/level/stage/session_id/limit in src-tauri/src/commands/debug_logs.rs
-- [ ] T040 [US3] Implement clear-events command and dropped-count response behavior in src-tauri/src/commands/debug_logs.rs
-- [ ] T041 [US3] Enforce deterministic (`ts`,`seq`) sorting for query and export payloads in src-tauri/src/managers/debug_logs.rs
-- [ ] T042 [US3] Wire clear/query actions and dropped-count UX state in src/stores/debugLogStore.ts
-- [ ] T043 [US3] Render clear/reset and deterministic result states in src/components/settings/debug/LogsView.tsx
-- [ ] T044 [US3] Align telemetry contract and generated bindings with implemented query/export behavior in specs/023-telemetry-v1-signals/contracts/telemetry.openapi.yaml
+- [x] T038 [US3] Implement telemetry store rehydrate and flush lifecycle hooks in src-tauri/src/managers/debug_logs.rs
+- [x] T039 [US3] Implement query filtering for since_ts/level/stage/session_id/limit in src-tauri/src/commands/debug_logs.rs
+- [x] T040 [US3] Implement clear-events command and dropped-count response behavior in src-tauri/src/commands/debug_logs.rs
+- [x] T041 [US3] Enforce deterministic (`ts`,`seq`) sorting for query and export payloads in src-tauri/src/managers/debug_logs.rs
+- [x] T042 [US3] Wire clear/query actions and dropped-count UX state in src/stores/debugLogStore.ts
+- [x] T043 [US3] Render clear/reset and deterministic result states in src/components/settings/debug/LogsView.tsx
+- [x] T044 [US3] Align telemetry contract and generated bindings with implemented query/export behavior in specs/023-telemetry-v1-signals/contracts/telemetry.openapi.yaml
 
 **Checkpoint**: User Story 3 is independently functional and testable.
 
@@ -125,9 +125,9 @@
 
 **Purpose**: Final validation, documentation, and quality checks across all stories.
 
-- [ ] T045 [P] Update telemetry validation and troubleshooting runbook steps in specs/023-telemetry-v1-signals/quickstart.md
-- [ ] T046 Record final implementation notes and gate outcomes in specs/023-telemetry-v1-signals/plan.md
-- [ ] T047 [P] Run full backend/frontend verification commands and log outcomes in specs/023-telemetry-v1-signals/quickstart.md
+- [x] T045 [P] Update telemetry validation and troubleshooting runbook steps in specs/023-telemetry-v1-signals/quickstart.md
+- [x] T046 Record final implementation notes and gate outcomes in specs/023-telemetry-v1-signals/plan.md
+- [x] T047 [P] Run full backend/frontend verification commands and log outcomes in specs/023-telemetry-v1-signals/quickstart.md
 
 ---
 

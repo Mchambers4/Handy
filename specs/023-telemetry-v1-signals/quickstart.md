@@ -59,3 +59,24 @@ Expected:
 - Frontend checks: `bun run test`
 - Lint checks: `bun run lint`
 - Type checks: `bunx tsc --noEmit`
+
+## Troubleshooting (Windows)
+
+If backend verification fails with `os error 32` for `src-tauri/resources/llama/ggml-base.dll`, clear lock holders and retry:
+
+1. Run: `powershell -ExecutionPolicy Bypass -File scripts/kill-llama-lockers.ps1`
+2. Re-run focused backend telemetry tests.
+
+Expected:
+- Lock report ends with `"lockReleased": true`.
+- Cargo test proceeds without `The process cannot access the file because it is being used by another process`.
+
+## Verification Run Log (2026-02-15)
+
+- `bun run lint` → PASS
+- `cargo test --test retention_persistence --test query_ordering --test privacy_redaction --test schema_conformance` → PASS after lock cleanup
+- `bun run test` → FAIL (existing unhandled Vitest worker error: `Error: Terminating worker thread`; 20/21 files and 43/44 tests passed)
+
+Notes:
+- Backend telemetry validations for US2/US3 pass.
+- Frontend telemetry tests (`src/test/telemetry/logs-grouping-filters.test.tsx`, `src/test/telemetry/logsTelemetry.test.tsx`) pass within the full run.

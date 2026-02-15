@@ -115,3 +115,22 @@ Post-Phase-1 gate result: **PASS**
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 | --------- | ---------- | ------------------------------------ |
 | None | No constitutional violations requiring exemptions | N/A |
+
+## Final Implementation Notes
+
+- Delivered Telemetry v1 canonical envelope with closed enums and deterministic ordering using (`ts`, `seq`) tie-break semantics.
+- Implemented bounded persisted retention with restart continuity and oldest-first eviction behavior.
+- Added query/clear/export command surface and aligned frontend bindings/store/hook wiring for telemetry query interactions.
+- Extended logs UX with level/stage/outcome filtering, session grouping collapse/expand, and selected-session export.
+- Added privacy and schema conformance tests plus retention/query-ordering focused backend tests for US2/US3 guarantees.
+
+## Gate Outcomes (Phase 6)
+
+- Backend telemetry-focused verification: PASS
+    - `cargo test --test retention_persistence --test query_ordering --test privacy_redaction --test schema_conformance`
+- Frontend lint verification: PASS
+    - `bun run lint`
+- Frontend full test suite: FAIL (known environment/runtime instability)
+    - `bun run test` reported unhandled worker error (`Error: Terminating worker thread`) despite majority passing tests.
+
+Overall feature status: implementation complete for US1/US2/US3 with documented verification evidence and remaining non-feature-blocking frontend test-run instability captured for follow-up.

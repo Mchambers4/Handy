@@ -1,3 +1,6 @@
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use crate::settings::{get_settings, TtsProviderMode};
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -593,6 +596,33 @@ impl TtsManager {
         let _ = self
             .app_handle
             .emit("tts-error", serde_json::json!({ "message": message }));
+        self.emit_tts_telemetry(TelemetryOutcome::Error, DebugLogSeverity::Error, message, None);
+    }
+
+    fn emit_tts_telemetry(
+        &self,
+        outcome: TelemetryOutcome,
+        level: DebugLogSeverity,
+        message: &str,
+        duration_ms: Option<u64>,
+    ) {
+        if let Some(debug_logs_manager) = self.app_handle.try_state::<Arc<DebugLogsManager>>() {
+            let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                level,
+                event: "tts.lifecycle".to_string(),
+                stage: TelemetryStage::Tts,
+                outcome,
+                tag: "operational.audio".to_string(),
+                message: message.to_string(),
+                source: Some("tts.manager".to_string()),
+                context: None,
+                session_id: None,
+                entity_ids: None,
+                duration_ms,
+                error: None,
+                safe_context: None,
+            });
+        }
     }
 
     fn build_qa_audio_cache_key(thread_id: &str, question: &str) -> String {
@@ -1014,6 +1044,13 @@ impl TtsManager {
     }
 
     pub async fn download_model(&self, model_id: &str) -> Result<()> {
+        self.emit_tts_telemetry(
+            TelemetryOutcome::Started,
+            DebugLogSeverity::Info,
+            "TTS model download started",
+            None,
+        );
+
         let model_info = {
             let models = self.available_models.lock().unwrap();
             models.get(model_id).cloned()
@@ -1126,6 +1163,13 @@ impl TtsManager {
             serde_json::json!({"modelId": model_id, "state": "download_completed"}),
         );
 
+        self.emit_tts_telemetry(
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "TTS model download completed",
+            None,
+        );
+
         Ok(())
     }
 
@@ -1194,6 +1238,13 @@ impl TtsManager {
     pub fn speak(&self, text: &str) -> Result<()> {
         let _guard = self.enter_playback_queue();
         let settings = get_settings(&self.app_handle);
+        let started_at = std::time::Instant::now();
+        self.emit_tts_telemetry(
+            TelemetryOutcome::Started,
+            DebugLogSeverity::Info,
+            "TTS playback started",
+            None,
+        );
 
         let request_id = self.next_playback_request_id();
         self.begin_playback_request(&request_id);
@@ -1205,6 +1256,12 @@ impl TtsManager {
 
         if !self.is_playback_request_active(&request_id) {
             self.finish_as_canceled(&request_id);
+            self.emit_tts_telemetry(
+                TelemetryOutcome::Cancelled,
+                DebugLogSeverity::Warn,
+                "TTS playback canceled before synthesis",
+                None,
+            );
             return Ok(());
         }
 
@@ -1261,6 +1318,12 @@ impl TtsManager {
             let _ = fs::remove_file(&temp_wav_path);
             self.complete_playback_request(&request_id);
             let _ = self.app_handle.emit("tts-speaking-finished", serde_json::json!({}));
+            self.emit_tts_telemetry(
+                TelemetryOutcome::Success,
+                DebugLogSeverity::Info,
+                "TTS playback completed",
+                Some(started_at.elapsed().as_millis() as u64),
+            );
             return Ok(());
         }
 
@@ -1382,6 +1445,13 @@ impl TtsManager {
         self.complete_playback_request(&request_id);
 
         let _ = self.app_handle.emit("tts-speaking-finished", serde_json::json!({}));
+
+        self.emit_tts_telemetry(
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "TTS playback completed",
+            Some(started_at.elapsed().as_millis() as u64),
+        );
 
         Ok(())
     }

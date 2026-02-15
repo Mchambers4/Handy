@@ -462,9 +462,22 @@
       "noMatches": "No logs match the current filters.",
       "filters": {
         "severity": "Severity",
+        "stage": "Stage",
+        "outcome": "Outcome",
         "tag": "Tag",
         "results": "Showing {{shown}} of {{total}}",
         "reset": "Reset Filters"
+      },
+      "groups": {
+        "session": "Session",
+        "noSession": "No Session",
+        "collapse": "Collapse",
+        "expand": "Expand"
+      },
+      "actions": {
+        "exportSession": "Export Session JSON",
+        "refresh": "Refresh",
+        "clear": "Clear"
       },
       "tags": {
         "uncategorized": "Uncategorized"

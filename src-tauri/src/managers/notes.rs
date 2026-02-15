@@ -1,5 +1,7 @@
 use anyhow::Result;
-use crate::managers::debug_logs::{DebugLogSeverity, DebugLogsManager};
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use chrono::{TimeZone, Utc};
 use log::{debug, error, info};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -382,13 +384,28 @@ impl NotesManager {
 
     fn emit_debug_log(&self, severity: DebugLogSeverity, tag: &str, message: String) {
         if let Some(debug_logs_manager) = self.app_handle.try_state::<Arc<DebugLogsManager>>() {
-            let _ = debug_logs_manager.push_event(
+            let outcome = match severity {
+                DebugLogSeverity::Error => TelemetryOutcome::Error,
+                DebugLogSeverity::Warn => TelemetryOutcome::Cancelled,
+                DebugLogSeverity::Info => TelemetryOutcome::Success,
+                DebugLogSeverity::Debug => TelemetryOutcome::Progress,
+            };
+
+            let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                level: severity,
+                event: "notes.lifecycle".to_string(),
+                stage: TelemetryStage::Sync,
+                outcome,
+                tag: tag.to_string(),
                 message,
-                severity,
-                tag.to_string(),
-                Some("notes.manager".to_string()),
-                None,
-            );
+                source: Some("notes.manager".to_string()),
+                context: None,
+                session_id: None,
+                entity_ids: None,
+                duration_ms: None,
+                error: None,
+                safe_context: None,
+            });
         }
     }
 

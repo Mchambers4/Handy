@@ -957,6 +957,30 @@ async subscribeDebugLogs() : Promise<Result<DebugLogSubscription, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async telemetryGetEvents(query: TelemetryQuery) : Promise<Result<TelemetryQueryResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("telemetry_get_events", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async telemetryClearEvents() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("telemetry_clear_events") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async telemetryExportSession(sessionId: string) : Promise<Result<TelemetryExportResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("telemetry_export_session", { sessionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listQaThreads() : Promise<Result<QaThreadSummary[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_qa_threads") };
@@ -1124,8 +1148,8 @@ export type CustomSounds = { start: boolean; stop: boolean }
 export type DebugLogSeverity = "debug" | "info" | "warn" | "error"
 export type DebugLogSubscription = { event_name: string }
 export type DebugLogTaxonomy = { tags: string[]; version: string | null }
-export type DebugLogsSnapshot = { events: DiagnosticEvent[]; available_severities: DebugLogSeverity[]; available_tags: string[]; buffer_capacity: number; dropped_count: number }
-export type DiagnosticEvent = { id: string; timestamp: number; severity: DebugLogSeverity; tag: string; message: string; source: string | null; context: string | null }
+export type DebugLogsSnapshot = { events: DiagnosticEvent[]; available_severities: DebugLogSeverity[]; available_stages: TelemetryStage[]; available_outcomes: TelemetryOutcome[]; available_tags: string[]; buffer_capacity: number; dropped_count: number }
+export type DiagnosticEvent = { id: string; timestamp: number; severity: DebugLogSeverity; tag: string; message: string; source: string | null; context: string | null; ts: number; seq: number; level: DebugLogSeverity; event: string; stage: TelemetryStage; outcome: TelemetryOutcome; session_id: string | null; entity_ids: TelemetryEntityIds | null; duration_ms: number | null; error: TelemetryError | null; safe_context: Partial<{ [key in string]: string }> | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine"
 export type ExternalTtsProviderSettings = { token_endpoint: string | null; tts_endpoint: string | null; voice_name: string | null; token_api_key_masked: string | null }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; updated_at: number; archived_at: number | null; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
@@ -1162,6 +1186,13 @@ export type ShortcutBinding = { id: string; name: string; description: string; d
 export type SoundTheme = "marimba" | "pop" | "custom"
 export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }
 export type StartQaAnswerRecordingResponse = { thread_id: string; recording: boolean }
+export type TelemetryEntityIds = { history_entry_id: string | null; qa_thread_id: string | null; note_id: string | null; download_id: string | null }
+export type TelemetryError = { kind: string; message_sanitized: string | null; code: string | null; retryable: boolean | null }
+export type TelemetryExportResult = { session_id: string; events: DiagnosticEvent[]; pretty_json: string }
+export type TelemetryOutcome = "started" | "progress" | "success" | "error" | "cancelled" | "timeout"
+export type TelemetryQuery = { since_ts: number | null; levels: DebugLogSeverity[] | null; stages: TelemetryStage[] | null; session_id: string | null; limit: number | null }
+export type TelemetryQueryResult = { events: DiagnosticEvent[]; total: number; dropped_count: number }
+export type TelemetryStage = "ui" | "audio" | "asr" | "post_process" | "persistence" | "llm" | "tts" | "sync" | "system"
 export type TtsModelInfo = { id: string; display_name: string; language: string; installed: boolean; downloading: boolean; partial_size: number; download_url: string | null }
 export type TtsProviderMode = "internal" | "external"
 export type TtsProviderSettingsState = { mode: TtsProviderMode; external: ExternalTtsProviderSettings }

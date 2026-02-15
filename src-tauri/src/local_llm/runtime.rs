@@ -1,9 +1,37 @@
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
+
+fn emit_runtime_telemetry(
+    app: &AppHandle,
+    outcome: TelemetryOutcome,
+    level: DebugLogSeverity,
+    message: &str,
+) {
+    if let Some(debug_logs_manager) = app.try_state::<std::sync::Arc<DebugLogsManager>>() {
+        let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+            level,
+            event: "llm.runtime".to_string(),
+            stage: TelemetryStage::System,
+            outcome,
+            tag: "architectural.manager".to_string(),
+            message: message.to_string(),
+            source: Some("local_llm.runtime".to_string()),
+            context: None,
+            session_id: None,
+            entity_ids: None,
+            duration_ms: None,
+            error: None,
+            safe_context: None,
+        });
+    }
+}
 
 #[cfg(target_os = "windows")]
 const REQUIRED_DLLS: [&str; 4] = ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"];
@@ -12,14 +40,34 @@ pub fn prepare_llama_server_binary_for_spawn(
     app: &AppHandle,
     server_binary: &Path,
 ) -> Result<PathBuf, String> {
+    emit_runtime_telemetry(
+        app,
+        TelemetryOutcome::Started,
+        DebugLogSeverity::Debug,
+        "Preparing llama runtime for spawn",
+    );
+
     #[cfg(target_os = "windows")]
     {
         if cfg!(debug_assertions) {
+            emit_runtime_telemetry(
+                app,
+                TelemetryOutcome::Success,
+                DebugLogSeverity::Debug,
+                "Skipping llama runtime staging in debug build",
+            );
             return Ok(server_binary.to_path_buf());
         }
 
         validate_windows_runtime(server_binary)?;
-        return stage_windows_runtime(app, server_binary);
+        let staged = stage_windows_runtime(app, server_binary)?;
+        emit_runtime_telemetry(
+            app,
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "Prepared llama runtime for spawn",
+        );
+        return Ok(staged);
     }
 
     #[cfg(not(target_os = "windows"))]

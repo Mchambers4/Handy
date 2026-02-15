@@ -4,6 +4,8 @@ import {
   commands,
   type DiagnosticEvent,
   type DebugLogSeverity,
+  type TelemetryOutcome,
+  type TelemetryStage,
 } from "@/bindings";
 import { useDebugLogStore } from "@/stores/debugLogStore";
 
@@ -13,18 +15,37 @@ export const useDebugLogs = () => {
     (state) => state.availableSeverities,
   );
   const availableTags = useDebugLogStore((state) => state.availableTags);
+  const availableStages = useDebugLogStore((state) => state.availableStages);
+  const availableOutcomes = useDebugLogStore(
+    (state) => state.availableOutcomes,
+  );
   const selectedSeverities = useDebugLogStore(
     (state) => state.selectedSeverities,
   );
   const selectedTags = useDebugLogStore((state) => state.selectedTags);
+  const selectedStages = useDebugLogStore((state) => state.selectedStages);
+  const selectedOutcomes = useDebugLogStore((state) => state.selectedOutcomes);
   const droppedCount = useDebugLogStore((state) => state.droppedCount);
   const setSnapshot = useDebugLogStore((state) => state.setSnapshot);
+  const setQueryResult = useDebugLogStore((state) => state.setQueryResult);
   const setAvailableTags = useDebugLogStore((state) => state.setAvailableTags);
   const appendEvent = useDebugLogStore((state) => state.appendEvent);
   const setSelectedSeverities = useDebugLogStore(
     (state) => state.setSelectedSeverities,
   );
+  const setSelectedStages = useDebugLogStore((state) => state.setSelectedStages);
+  const setSelectedOutcomes = useDebugLogStore(
+    (state) => state.setSelectedOutcomes,
+  );
   const setSelectedTags = useDebugLogStore((state) => state.setSelectedTags);
+  const clearEvents = useDebugLogStore((state) => state.clearEvents);
+  const collapsedSessionIds = useDebugLogStore(
+    (state) => state.collapsedSessionIds,
+  );
+  const toggleSessionCollapsed = useDebugLogStore(
+    (state) => state.toggleSessionCollapsed,
+  );
+  const getGroupedEvents = useDebugLogStore((state) => state.getGroupedEvents);
   const resetFilters = useDebugLogStore((state) => state.resetFilters);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -67,7 +88,7 @@ export const useDebugLogs = () => {
         unlisten();
       }
     };
-  }, [appendEvent, setSnapshot]);
+  }, [appendEvent, setSnapshot, setAvailableTags]);
 
   const severityCounts = useMemo(() => {
     const counts: Record<DebugLogSeverity, number> = {
@@ -90,28 +111,76 @@ export const useDebugLogs = () => {
         const severityMatch =
           selectedSeverities.length === 0
             ? true
-            : selectedSeverities.includes(event.severity);
+            : selectedSeverities.includes(event.level);
+
+        const stageMatch =
+          selectedStages.length === 0
+            ? true
+            : selectedStages.includes(event.stage);
+
+        const outcomeMatch =
+          selectedOutcomes.length === 0
+            ? true
+            : selectedOutcomes.includes(event.outcome);
 
         const tagMatch =
           selectedTags.length === 0 ? true : selectedTags.includes(event.tag);
 
-        return severityMatch && tagMatch;
+        return severityMatch && stageMatch && outcomeMatch && tagMatch;
       }),
-    [events, selectedSeverities, selectedTags],
+    [events, selectedSeverities, selectedStages, selectedOutcomes, selectedTags],
   );
+
+  const groupedEvents = useMemo(() => getGroupedEvents(), [filteredEvents, getGroupedEvents]);
+
+  const runTelemetryQuery = async () => {
+    const result = await commands.telemetryGetEvents({
+      since_ts: null,
+      levels: selectedSeverities.length > 0 ? selectedSeverities : null,
+      stages: selectedStages.length > 0 ? selectedStages : null,
+      session_id: null,
+      limit: null,
+    });
+
+    if (result.status === "ok") {
+      setQueryResult(result.data);
+    }
+  };
+
+  const clearTelemetryEvents = async () => {
+    const result = await commands.telemetryClearEvents();
+    if (result.status === "ok") {
+      clearEvents();
+    }
+  };
+
+  const exportTelemetrySession = async (sessionId: string) =>
+    commands.telemetryExportSession(sessionId);
 
   return {
     events,
     filteredEvents,
+    groupedEvents,
     availableSeverities,
+    availableStages,
+    availableOutcomes,
     availableTags,
     selectedSeverities,
+    selectedStages,
+    selectedOutcomes,
     selectedTags,
     setSelectedSeverities,
+    setSelectedStages,
+    setSelectedOutcomes,
     setSelectedTags,
     resetFilters,
+    collapsedSessionIds,
+    toggleSessionCollapsed,
     droppedCount,
     severityCounts,
+    runTelemetryQuery,
+    clearTelemetryEvents,
+    exportTelemetrySession,
     isLoading,
   };
 };
