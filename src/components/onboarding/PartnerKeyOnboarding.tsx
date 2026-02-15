@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { useSettings } from "@/hooks/useSettings";
 
 interface PartnerKeyOnboardingProps {
-  onComplete: () => void;
+  onComplete: (apiKey: string) => void;
 }
 
 const MIN_KEY_LENGTH = 8;
@@ -55,7 +55,7 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
     try {
       setIsSaving(true);
       await setTtsProviderApiKey(trimmedKey);
-      onComplete();
+      onComplete(trimmedKey);
     } catch (saveError) {
       setError(
         saveError instanceof Error

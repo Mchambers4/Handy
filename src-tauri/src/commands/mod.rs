@@ -4,6 +4,7 @@ pub mod history;
 pub mod llm_models;
 pub mod local_llm;
 pub mod model_boot;
+pub mod model_bundle;
 pub mod models;
 pub mod notes;
 pub mod qa;

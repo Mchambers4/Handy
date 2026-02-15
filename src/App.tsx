@@ -46,6 +46,9 @@ function App() {
     null,
   );
   const [hasPartnerKey, setHasPartnerKey] = useState(false);
+  const [onboardingPartnerKey, setOnboardingPartnerKey] = useState<string | null>(
+    null,
+  );
   const [currentSection, setCurrentSection] =
     useState<SidebarSection>("general");
   const { settings, updateSetting, getTtsProviderSettings } = useSettings();
@@ -240,7 +243,8 @@ function App() {
     }
   };
 
-  const handlePartnerKeyComplete = () => {
+  const handlePartnerKeyComplete = (apiKey: string) => {
+    setOnboardingPartnerKey(apiKey);
     setHasPartnerKey(true);
     checkOnboardingStatus().catch((error) => {
       console.error("Failed to refresh onboarding status:", error);
@@ -316,6 +320,7 @@ function App() {
   if (onboardingStep === "boot") {
     return (
       <BootGate
+        apiKey={onboardingPartnerKey}
         onComplete={handleBootOnboardingComplete}
         onBack={platform() === "macos" || !hasPartnerKey ? handleBootBack : undefined}
       />

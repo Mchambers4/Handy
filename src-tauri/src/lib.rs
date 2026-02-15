@@ -31,6 +31,7 @@ use managers::debug_logs::{
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::model_bundle::ModelBundleManager;
 use managers::model_boot::ModelBootManager;
 use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
@@ -200,6 +201,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let model_manager =
         Arc::new(ModelManager::new(app_handle).expect("Failed to initialize model manager"));
+    let model_bundle_manager = Arc::new(ModelBundleManager::new(app_handle));
     let llm_model_manager = Arc::new(
         LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"),
     );
@@ -231,6 +233,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
+    app_handle.manage(model_bundle_manager.clone());
     app_handle.manage(llm_model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
@@ -560,6 +563,7 @@ pub fn run() {
         commands::model_boot::start_model_provisioning,
         commands::model_boot::get_model_provisioning_state,
         commands::model_boot::retry_failed_model_provisioning,
+        commands::model_bundle::install_model_bundle,
         commands::local_llm::run_local_llm_hello,
         commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,
@@ -639,12 +643,20 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     {
-        if std::env::var("HANDY_EXPORT_BINDINGS").is_ok() {
+        let export_bindings = std::env::var("HANDY_EXPORT_BINDINGS").is_ok();
+        let export_only = std::env::var("HANDY_EXPORT_BINDINGS_ONLY").is_ok();
+
+        if export_bindings {
             if let Err(err) = specta_builder.export(
                 Typescript::default().bigint(BigIntExportBehavior::Number),
                 "../src/bindings.ts",
             ) {
                 log::warn!("Skipping TypeScript bindings export: {err}");
+            }
+
+            if export_only {
+                log::info!("HANDY_EXPORT_BINDINGS_ONLY set; exiting after bindings export");
+                return;
             }
         }
     }

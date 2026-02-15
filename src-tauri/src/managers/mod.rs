@@ -2,6 +2,7 @@ pub mod audio;
 pub mod debug_logs;
 pub mod history;
 pub mod llm_models;
+pub mod model_bundle;
 pub mod model;
 pub mod model_boot;
 pub mod model_boot_defaults;

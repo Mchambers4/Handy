@@ -112,7 +112,7 @@ describe("BootGate metrics outcome matrix", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     const retryButton = screen.queryByText("bootProvisioning.retry");
     expect(Boolean(retryButton)).toBe(scenario.showsRetry);

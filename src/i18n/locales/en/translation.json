@@ -120,6 +120,21 @@
         "invalidFormat": "Enter a valid key format",
         "saveFailed": "Failed to save Blue Partner Key"
       }
+    },
+    "modelBundle": {
+      "downloadTitle": "Downloading models…",
+      "prepareTitle": "Preparing models…",
+      "extracting": "Extracting…",
+      "retry": "Retry",
+      "redownload": "Re-download",
+      "backToKey": "Back to Key",
+      "errors": {
+        "requestingUrl": "Failed to request model package.",
+        "downloading": "Failed while downloading models.",
+        "extracting": "Failed while preparing models.",
+        "validating": "Model validation failed.",
+        "cleanup": "Model package cleanup did not complete."
+      }
     }
   },
   "bootProvisioning": {

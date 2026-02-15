@@ -73,3 +73,11 @@ Security expectations:
 - Backend focused tests: `cargo test --manifest-path src-tauri/Cargo.toml --test model_bundle_extract --test model_bundle_security --test model_bundle_download`
 - Frontend tests: `bun run test -- onboarding`
 - Lint/typecheck: `bun run lint` and `bunx tsc --noEmit`
+
+## Validation Outcomes (Current Implementation)
+
+- ✅ Single install command + onboarding flow wiring completed (`install_model_bundle` + `OnboardingFlow`)
+- ✅ Download/extract/install/error events are wired end-to-end with correlation-aware frontend listener handling
+- ✅ ZipSlip rejection, extraction success, metadata success, failure classification, and retry-budget tests are added
+- ✅ UI includes phase-aware error messaging plus retry/re-download/back-to-key actions
+- ℹ️ Full command execution validation was deferred in this pass to honor non-blocking execution constraints

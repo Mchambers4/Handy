@@ -106,3 +106,10 @@ Post-Phase-1 gate result: **PASS**
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 | --------- | ---------- | ------------------------------------ |
 | None | No constitutional violations requiring exemptions | N/A |
+
+## Final Verification Notes
+
+- Added backend onboarding tests for success, ZipSlip rejection, failure classification, retry budgets, and diagnostics payload schema.
+- Added frontend onboarding tests for success flow, error-action rendering, and telemetry event listener handling.
+- Updated onboarding implementation to include phase-specific error mapping, retry/re-download state transitions, and correlation-id propagation.
+- Per current execution constraints, full long-running command verification (`tauri dev` / broad test suites) was not executed in this pass.

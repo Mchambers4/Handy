@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "bun scripts/run-tauri-with-signing-env.mjs",
+    "export:bindings": "bun scripts/export-bindings.mjs",
     "test": "bun scripts/run-vitest-with-lock-probe.mjs",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",

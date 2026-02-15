@@ -537,6 +537,14 @@ async retryFailedModelProvisioning() : Promise<Result<StartProvisioningResponse,
     else return { status: "error", error: e  as any };
 }
 },
+async installModelBundle(request: InstallModelBundleRequest) : Promise<Result<InstallModelBundleResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_model_bundle", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async runLocalLlmHello(prompt: string | null) : Promise<Result<LocalLlmHelloResponse, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("run_local_llm_hello", { prompt }) };
@@ -1161,6 +1169,9 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type InstallModelBundleRequest = { apiKey: string; version: string; packageFilename: string | null }
+export type InstallModelBundleResponse = { correlationId: string; version: string; appDataDir: string; folders: InstalledFolders; cleanupDeleted: boolean | null }
+export type InstalledFolders = { models: string; ttsModels: string; llmModels: string }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LlmModelInfo = { id: string; name: string; filename: string; url: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number }

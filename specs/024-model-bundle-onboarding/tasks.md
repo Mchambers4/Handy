@@ -11,10 +11,10 @@
 
 **Purpose**: Create feature scaffolding and shared frontend model/state primitives.
 
-- [ ] T001 Create model bundle manager scaffold in src-tauri/src/managers/model_bundle.rs and export it in src-tauri/src/managers/mod.rs
-- [ ] T002 Create model bundle command scaffold in src-tauri/src/commands/model_bundle.rs and export it in src-tauri/src/commands/mod.rs
-- [ ] T003 [P] Add onboarding model bundle request/response types in src/lib/types.ts
-- [ ] T004 [P] Add onboarding model bundle copy keys in src/i18n/locales/en/translation.json
+- [x] T001 Create model bundle manager scaffold in src-tauri/src/managers/model_bundle.rs and export it in src-tauri/src/managers/mod.rs
+- [x] T002 Create model bundle command scaffold in src-tauri/src/commands/model_bundle.rs and export it in src-tauri/src/commands/mod.rs
+- [x] T003 [P] Add onboarding model bundle request/response types in src/lib/types.ts
+- [x] T004 [P] Add onboarding model bundle copy keys in src/i18n/locales/en/translation.json
 
 ---
 
@@ -24,11 +24,11 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T005 Implement `ModelBundleInstallAttempt` domain structs and phase enums in src-tauri/src/managers/model_bundle.rs
-- [ ] T006 Implement shared progress/error payload builders and correlation-id helpers in src-tauri/src/managers/model_bundle.rs
-- [ ] T007 Register model bundle Tauri command and manager wiring in src-tauri/src/lib.rs
-- [ ] T008 Regenerate and commit Tauri bindings for new command and payloads in src/bindings.ts
-- [ ] T009 Implement onboarding bundle state machine baseline (`idle -> requesting_url -> downloading -> extracting -> validating -> success/error`) in src/stores/onboardingStore.ts
+- [x] T005 Implement `ModelBundleInstallAttempt` domain structs and phase enums in src-tauri/src/managers/model_bundle.rs
+- [x] T006 Implement shared progress/error payload builders and correlation-id helpers in src-tauri/src/managers/model_bundle.rs
+- [x] T007 Register model bundle Tauri command and manager wiring in src-tauri/src/lib.rs
+- [x] T008 Regenerate and commit Tauri bindings for new command and payloads in src/bindings.ts
+- [x] T009 Implement onboarding bundle state machine baseline (`idle -> requesting_url -> downloading -> extracting -> validating -> success/error`) in src/stores/onboardingStore.ts
 
 **Checkpoint**: Foundation complete; user stories can now be implemented and tested independently.
 
@@ -42,21 +42,21 @@
 
 ### Tests for User Story 1
 
-- [ ] T010 [P] [US1] Add backend extraction happy-path test in src-tauri/tests/onboarding/model_bundle_extract_success.rs
-- [ ] T011 [P] [US1] Add backend metadata/download happy-path test with mocked HTTP endpoint in src-tauri/tests/onboarding/model_bundle_download_success.rs
-- [ ] T012 [P] [US1] Add frontend onboarding success state-machine test in src/test/onboarding/modelBundleSuccessFlow.test.ts
+- [x] T010 [P] [US1] Add backend extraction happy-path test in src-tauri/tests/onboarding/model_bundle_extract_success.rs
+- [x] T011 [P] [US1] Add backend metadata/download happy-path test with mocked HTTP endpoint in src-tauri/tests/onboarding/model_bundle_download_success.rs
+- [x] T012 [P] [US1] Add frontend onboarding success state-machine test in src/test/onboarding/modelBundleSuccessFlow.test.ts
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] Implement authenticated metadata lookup and server-authoritative version resolution in src-tauri/src/managers/model_bundle.rs
-- [ ] T014 [US1] Implement streaming single-file download with download progress emission in src-tauri/src/managers/model_bundle.rs
-- [ ] T015 [US1] Implement safe extraction into app-data root with directory creation in src-tauri/src/managers/model_bundle.rs
-- [ ] T016 [US1] Implement folder validation (`models`, `tts_models`, `llm_models`, non-empty checks) in src-tauri/src/managers/model_bundle.rs
-- [ ] T017 [US1] Implement post-success zip delete-attempt with non-fatal cleanup handling in src-tauri/src/managers/model_bundle.rs
-- [ ] T018 [US1] Expose end-to-end `install_model_bundle` command handler in src-tauri/src/commands/model_bundle.rs
-- [ ] T019 [US1] Replace three-download onboarding trigger with single bundle invoke flow in src/components/onboarding/OnboardingFlow.tsx
-- [ ] T020 [US1] Implement `Download Models` and `Preparing Models` UI step component in src/components/onboarding/ModelBundleStep.tsx
-- [ ] T021 [US1] Wire backend progress events to onboarding UI progress state in src/hooks/useModelBundleInstall.ts
+- [x] T013 [US1] Implement authenticated metadata lookup and server-authoritative version resolution in src-tauri/src/managers/model_bundle.rs
+- [x] T014 [US1] Implement streaming single-file download with download progress emission in src-tauri/src/managers/model_bundle.rs
+- [x] T015 [US1] Implement safe extraction into app-data root with directory creation in src-tauri/src/managers/model_bundle.rs
+- [x] T016 [US1] Implement folder validation (`models`, `tts_models`, `llm_models`, non-empty checks) in src-tauri/src/managers/model_bundle.rs
+- [x] T017 [US1] Implement post-success zip delete-attempt with non-fatal cleanup handling in src-tauri/src/managers/model_bundle.rs
+- [x] T018 [US1] Expose end-to-end `install_model_bundle` command handler in src-tauri/src/commands/model_bundle.rs
+- [x] T019 [US1] Replace three-download onboarding trigger with single bundle invoke flow in src/components/onboarding/OnboardingFlow.tsx
+- [x] T020 [US1] Implement `Download Models` and `Preparing Models` UI step component in src/components/onboarding/ModelBundleStep.tsx
+- [x] T021 [US1] Wire backend progress events to onboarding UI progress state in src/hooks/useModelBundleInstall.ts
 
 **Checkpoint**: US1 is independently functional and delivers MVP onboarding value.
 
@@ -70,17 +70,17 @@
 
 ### Tests for User Story 2
 
-- [ ] T022 [P] [US2] Add backend auth/network/extract/validation failure mapping tests in src-tauri/tests/onboarding/model_bundle_failure_paths.rs
-- [ ] T023 [P] [US2] Add backend bounded retry-budget and re-download-restart test in src-tauri/tests/onboarding/model_bundle_retry_budget.rs
-- [ ] T024 [P] [US2] Add frontend error-action rendering test (auth vs network vs extract) in src/test/onboarding/modelBundleErrorActions.test.tsx
+- [x] T022 [P] [US2] Add backend auth/network/extract/validation failure mapping tests in src-tauri/tests/onboarding/model_bundle_failure_paths.rs
+- [x] T023 [P] [US2] Add backend bounded retry-budget and re-download-restart test in src-tauri/tests/onboarding/model_bundle_retry_budget.rs
+- [x] T024 [P] [US2] Add frontend error-action rendering test (auth vs network vs extract) in src/test/onboarding/modelBundleErrorActions.test.tsx
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] Implement partial-download cleanup on failed/interrupted download in src-tauri/src/managers/model_bundle.rs
-- [ ] T026 [US2] Implement phase-specific error code classification and retryability mapping in src-tauri/src/managers/model_bundle.rs
-- [ ] T027 [US2] Enforce bounded retries per phase and explicit re-download restart transition in src/stores/onboardingStore.ts
-- [ ] T028 [US2] Implement Retry and Re-download button behavior by phase in src/components/onboarding/ModelBundleStep.tsx
-- [ ] T029 [US2] Implement Back-to-Key action for auth failures in src/components/onboarding/ApiKeyStep.tsx
+- [x] T025 [US2] Implement partial-download cleanup on failed/interrupted download in src-tauri/src/managers/model_bundle.rs
+- [x] T026 [US2] Implement phase-specific error code classification and retryability mapping in src-tauri/src/managers/model_bundle.rs
+- [x] T027 [US2] Enforce bounded retries per phase and explicit re-download restart transition in src/stores/onboardingStore.ts
+- [x] T028 [US2] Implement Retry and Re-download button behavior by phase in src/components/onboarding/ModelBundleStep.tsx
+- [x] T029 [US2] Implement Back-to-Key action for auth failures in src/components/onboarding/ApiKeyStep.tsx
 
 **Checkpoint**: US1 and US2 both work independently with deterministic recovery behavior.
 
@@ -94,17 +94,17 @@
 
 ### Tests for User Story 3
 
-- [ ] T030 [P] [US3] Add backend ZipSlip rejection test for malicious archive entries in src-tauri/tests/onboarding/model_bundle_zipslip.rs
-- [ ] T031 [P] [US3] Add backend diagnostics payload schema test for progress/installed/error events in src-tauri/tests/onboarding/model_bundle_diagnostics.rs
-- [ ] T032 [P] [US3] Add frontend event listener payload handling test in src/test/onboarding/modelBundleTelemetryEvents.test.ts
+- [x] T030 [P] [US3] Add backend ZipSlip rejection test for malicious archive entries in src-tauri/tests/onboarding/model_bundle_zipslip.rs
+- [x] T031 [P] [US3] Add backend diagnostics payload schema test for progress/installed/error events in src-tauri/tests/onboarding/model_bundle_diagnostics.rs
+- [x] T032 [P] [US3] Add frontend event listener payload handling test in src/test/onboarding/modelBundleTelemetryEvents.test.ts
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] Emit `download-progress` events for `download` and `extract` phases in src-tauri/src/managers/model_bundle.rs
-- [ ] T034 [US3] Emit `model-bundle-installed` success event and `model-bundle-error` failure event in src-tauri/src/managers/model_bundle.rs
-- [ ] T035 [US3] Add structured phase-boundary logs with API key redaction guarantees in src-tauri/src/managers/model_bundle.rs
-- [ ] T036 [US3] Propagate `correlationId` through invoke/result/event handling in src/hooks/useModelBundleInstall.ts
-- [ ] T037 [US3] Render phase-aware diagnostic error messaging in onboarding step UI in src/components/onboarding/ModelBundleStep.tsx
+- [x] T033 [US3] Emit `download-progress` events for `download` and `extract` phases in src-tauri/src/managers/model_bundle.rs
+- [x] T034 [US3] Emit `model-bundle-installed` success event and `model-bundle-error` failure event in src-tauri/src/managers/model_bundle.rs
+- [x] T035 [US3] Add structured phase-boundary logs with API key redaction guarantees in src-tauri/src/managers/model_bundle.rs
+- [x] T036 [US3] Propagate `correlationId` through invoke/result/event handling in src/hooks/useModelBundleInstall.ts
+- [x] T037 [US3] Render phase-aware diagnostic error messaging in onboarding step UI in src/components/onboarding/ModelBundleStep.tsx
 
 **Checkpoint**: All user stories are independently functional and diagnosable.
 
@@ -114,8 +114,8 @@
 
 **Purpose**: Final documentation and end-to-end validation across stories.
 
-- [ ] T038 [P] Document models bundle format and install locations in README.md
-- [ ] T039 Run quickstart validation scenarios and record outcomes in specs/024-model-bundle-onboarding/quickstart.md
+- [x] T038 [P] Document models bundle format and install locations in README.md
+- [x] T039 Run quickstart validation scenarios and record outcomes in specs/024-model-bundle-onboarding/quickstart.md
 - [ ] T040 [P] Run lint/typecheck/targeted tests and capture final verification notes in specs/024-model-bundle-onboarding/plan.md
 
 ---
