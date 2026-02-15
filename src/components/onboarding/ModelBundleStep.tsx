@@ -84,6 +84,10 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
   const { t } = useTranslation();
   const isPreparing = phase === "extracting" || phase === "validating";
   const progressPercent = percentText(progress);
+  const progressPercentValue =
+    typeof progress?.percent === "number"
+      ? Math.max(0, Math.min(100, Math.round(progress.percent)))
+      : null;
   const downloadedBytesText = formatBytes(progress?.downloadedBytes);
   const totalBytesText = formatBytes(progress?.totalBytes);
   const currentFileName = formatFileName(progress?.currentFile);
@@ -122,6 +126,17 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
       <p className="mt-2 text-sm text-text/70">
         {statusText}
       </p>
+
+      {progressPercentValue !== null ? (
+        <div className="mt-2">
+          <div className="h-2 w-full overflow-hidden rounded bg-mid-gray/20">
+            <div
+              className="h-full bg-text/70 transition-[width] duration-300"
+              style={{ width: `${progressPercentValue}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-2 space-y-1 text-xs text-text/60">
         <p>

@@ -32,6 +32,12 @@ const DEFAULT_VERSION_HINT = "v1";
 const MODEL_BUNDLE_LOG_PREFIX = "[onboarding:model-bundle]";
 const STALL_WARN_AFTER_MS = 15_000;
 const STALL_CHECK_INTERVAL_MS = 10_000;
+const ACTIVE_INSTALL_PHASES: ModelBundlePhase[] = [
+  "requesting_url",
+  "downloading",
+  "extracting",
+  "validating",
+];
 
 const toPhaseFromProgress = (phase: "download" | "extract"): ModelBundlePhase => {
   if (phase === "download") {
@@ -190,13 +196,23 @@ export const useModelBundleInstall = (
     phaseRef.current = phase;
   }, [phase]);
 
-  const runInstall = useCallback(async () => {
+  const runInstall = useCallback(async (force = false) => {
     if (!enabled) {
       logInfo("install skipped", {
         enabled,
         hasApiKey: Boolean(apiKey?.trim()),
       });
       return;
+    }
+
+    if (!force) {
+      const activeStorePhase = useOnboardingStore.getState().phase;
+      if (ACTIVE_INSTALL_PHASES.includes(activeStorePhase)) {
+        logWarn("install skipped because another attempt is active", {
+          activeStorePhase,
+        });
+        return;
+      }
     }
 
     const resolvedApiKey = apiKey?.trim() ?? "";
@@ -305,13 +321,13 @@ export const useModelBundleInstall = (
 
     incrementRetry(retryPhase);
     logInfo("retry requested", { retryPhase });
-    await runInstall();
+    await runInstall(true);
   }, [canRetryPhase, error?.phase, incrementRetry, logInfo, logWarn, phase, runInstall]);
 
   const redownload = useCallback(async () => {
     logInfo("redownload requested");
     resetForRedownload();
-    await runInstall();
+    await runInstall(true);
   }, [logInfo, resetForRedownload, runInstall]);
 
   useEffect(() => {
