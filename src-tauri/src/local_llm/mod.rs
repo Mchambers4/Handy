@@ -33,6 +33,11 @@ pub use server::prewarm_llama_server;
 #[cfg(not(feature = "internal-llm"))]
 pub use server_stub::prewarm_llama_server;
 
+#[cfg(feature = "internal-llm")]
+pub use server::shutdown_llama_server_on_exit;
+#[cfg(not(feature = "internal-llm"))]
+pub use server_stub::shutdown_llama_server_on_exit;
+
 #[cfg(all(test, feature = "internal-llm"))]
 mod tests;
 

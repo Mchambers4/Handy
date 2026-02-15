@@ -8,6 +8,13 @@
 - CI scripts for updater endpoint/pubkey injection and validation
 - Fork updater operational documentation (runbook, release checklist, incident template)
 
+### Fixed
+
+- Default fresh-install settings now initialize debug mode to disabled (`debug_mode: false`)
+- Added explicit llama-server process shutdown on real app exit to avoid orphan child processes
+- Added bounded timeout coverage for local llama-server chat completions and external OpenAI-compatible post-process requests
+- Added an automated, env-gated local inference smoke test with startup/readiness/request/JSON validation/shutdown checks and conditional CI execution
+
 ## [0.3.0] - 2025-07-11
 
 ### Added

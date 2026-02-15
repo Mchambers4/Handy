@@ -1,7 +1,7 @@
 use crate::llm_inference::acquire_llm_inference_permit;
 use crate::managers::llm_models::LlmModelManager;
 use crate::local_llm::LocalLlmHelloSettings;
-use log::info;
+use log::{info, warn};
 use once_cell::sync::Lazy;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ use tokio::time::{sleep, Duration, Instant};
 
 const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:4891";
 const DEFAULT_READY_TIMEOUT_SECS: u64 = 120;
+const HANDY_LLAMA_COMPLETION_TIMEOUT_SECS: u64 = 45;
+const LLAMA_SERVER_SHUTDOWN_WAIT_SECS: u64 = 2;
 const SERVER_STATUS_NONE: u8 = 0;
 const SERVER_STATUS_ACTIVE: u8 = 1;
 const SERVER_STATUS_IDLE: u8 = 2;
@@ -104,10 +106,17 @@ pub async fn run_llama_server_completion(
     let response = http_client
         .post(format!("{}/v1/chat/completions", server_url))
         .json(&request_body)
+        .timeout(Duration::from_secs(resolve_llama_completion_timeout_secs()))
         .send()
         .await
         .map_err(|err| {
             set_server_status_none();
+            if err.is_timeout() {
+                return format!(
+                    "Local llama-server completion timed out after {}s",
+                    resolve_llama_completion_timeout_secs()
+                );
+            }
             format!("Failed to call llama-server: {err}")
         })?;
 
@@ -188,6 +197,59 @@ pub async fn prewarm_llama_server(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+pub async fn shutdown_llama_server_on_exit() -> Result<(), String> {
+    let mut guard = LLAMA_SERVER_PROCESS.lock().await;
+    let mut child = match guard.take() {
+        Some(child) => child,
+        None => {
+            set_server_status_none();
+            info!("llama-server shutdown skipped: no tracked process");
+            return Ok(());
+        }
+    };
+    drop(guard);
+
+    match child.try_wait() {
+        Ok(Some(status)) => {
+            set_server_status_none();
+            info!("llama-server already exited before shutdown hook: {status}");
+            return Ok(());
+        }
+        Ok(None) => {}
+        Err(err) => {
+            set_server_status_none();
+            warn!("Failed to query llama-server process state during shutdown: {err}");
+        }
+    }
+
+    if let Err(err) = child.kill().await {
+        warn!("Failed to send llama-server kill signal: {err}");
+    }
+
+    match tokio::time::timeout(
+        Duration::from_secs(LLAMA_SERVER_SHUTDOWN_WAIT_SECS),
+        child.wait(),
+    )
+    .await
+    {
+        Ok(Ok(status)) => {
+            info!("llama-server shutdown complete with status {status}");
+        }
+        Ok(Err(err)) => {
+            warn!("Failed waiting for llama-server exit: {err}");
+        }
+        Err(_) => {
+            warn!(
+                "Timed out waiting {}s for llama-server process to exit",
+                LLAMA_SERVER_SHUTDOWN_WAIT_SECS
+            );
+        }
+    }
+
+    set_server_status_none();
+    Ok(())
+}
+
 async fn ensure_server_running(
     app: &AppHandle,
     http_client: &Client,
@@ -225,49 +287,7 @@ async fn ensure_server_running(
         if guard.is_none() {
             let server_binary = resolve_llama_server_binary(app)?;
             let mut command = Command::new(server_binary);
-
-            let ctx_size = std::env::var("HANDY_LLAMA_SERVER_CTX_SIZE")
-                .ok()
-                .filter(|v| !v.trim().is_empty())
-                .unwrap_or_else(|| "2048".to_string());
-
-            let threads = std::env::var("HANDY_LLAMA_SERVER_THREADS")
-                .ok()
-                .and_then(|v| v.parse::<usize>().ok())
-                .filter(|v| *v > 0)
-                .unwrap_or_else(|| {
-                    std::thread::available_parallelism()
-                        .map(|v| v.get())
-                        .unwrap_or(4)
-                        .min(4)
-                });
-
-            command
-                .arg("-m")
-                .arg(model_path)
-                .arg("-c")
-                .arg(ctx_size)
-                .arg("--threads")
-                .arg(threads.to_string())
-                .arg("--threads-batch")
-                .arg(threads.to_string())
-                .arg("--threads-http")
-                .arg("2")
-                .arg("--parallel")
-                .arg("1")
-                .arg("--host")
-                .arg("127.0.0.1")
-                .arg("--port")
-                .arg(server_port(server_url))
-                .arg("--log-disable")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::piped());
-
-            #[cfg(target_os = "windows")]
-            {
-                command.creation_flags(0x08000000);
-            }
+            apply_llama_server_spawn_config(&mut command, model_path, server_url);
 
             let child = command
                 .spawn()
@@ -402,6 +422,59 @@ fn server_port(server_url: &str) -> String {
     server_url.rsplit(':').next().unwrap_or("4891").to_string()
 }
 
+fn resolve_llama_completion_timeout_secs() -> u64 {
+    std::env::var("HANDY_LLAMA_COMPLETION_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(HANDY_LLAMA_COMPLETION_TIMEOUT_SECS)
+}
+
+fn apply_llama_server_spawn_config(command: &mut Command, model_path: &Path, server_url: &str) {
+    let ctx_size = std::env::var("HANDY_LLAMA_SERVER_CTX_SIZE")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| "2048".to_string());
+
+    let threads = std::env::var("HANDY_LLAMA_SERVER_THREADS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|v| v.get())
+                .unwrap_or(4)
+                .min(4)
+        });
+
+    command
+        .arg("-m")
+        .arg(model_path)
+        .arg("-c")
+        .arg(ctx_size)
+        .arg("--threads")
+        .arg(threads.to_string())
+        .arg("--threads-batch")
+        .arg(threads.to_string())
+        .arg("--threads-http")
+        .arg("2")
+        .arg("--parallel")
+        .arg("1")
+        .arg("--host")
+        .arg("127.0.0.1")
+        .arg("--port")
+        .arg(server_port(server_url))
+        .arg("--log-disable")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+
+    #[cfg(target_os = "windows")]
+    {
+        command.creation_flags(0x08000000);
+    }
+}
+
 async fn read_child_stderr(child: &mut Child) -> Option<String> {
     let mut stderr = child.stderr.take()?;
     let mut buffer = Vec::new();
@@ -421,4 +494,156 @@ fn set_server_status_active() {
 
 fn set_server_status_idle() {
     LLAMA_SERVER_STATUS.store(SERVER_STATUS_IDLE, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::Client;
+    use serde_json::Value;
+
+    const SMOKE_TEST_URL: &str = "http://127.0.0.1:4892";
+
+    #[test]
+    fn llama_server_inference_smoke_test() {
+        if std::env::var("RUN_LLAMA_SMOKE_TEST").ok().as_deref() != Some("1") {
+            eprintln!(
+                "Skipping llama smoke test: set RUN_LLAMA_SMOKE_TEST=1 to enable"
+            );
+            return;
+        }
+
+        let server_path = match std::env::var("HANDY_LLAMA_SERVER_PATH") {
+            Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
+            _ => {
+                eprintln!(
+                    "Skipping llama smoke test: HANDY_LLAMA_SERVER_PATH is not set"
+                );
+                return;
+            }
+        };
+
+        let model_path = match std::env::var("HANDY_LLAMA_MODEL_PATH") {
+            Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
+            _ => {
+                eprintln!(
+                    "Skipping llama smoke test: HANDY_LLAMA_MODEL_PATH is not set"
+                );
+                return;
+            }
+        };
+
+        if !server_path.exists() {
+            eprintln!(
+                "Skipping llama smoke test: server binary not found at {}",
+                server_path.display()
+            );
+            return;
+        }
+        if !model_path.exists() {
+            eprintln!(
+                "Skipping llama smoke test: model file not found at {}",
+                model_path.display()
+            );
+            return;
+        }
+
+        let runtime = tokio::runtime::Runtime::new().expect("create tokio runtime");
+        runtime.block_on(async {
+            let _ = shutdown_llama_server_on_exit().await;
+
+            let client = Client::new();
+            let mut command = Command::new(&server_path);
+            apply_llama_server_spawn_config(&mut command, model_path.as_path(), SMOKE_TEST_URL);
+
+            let child = command.spawn().expect("spawn llama-server smoke process");
+            {
+                let mut guard = LLAMA_SERVER_PROCESS.lock().await;
+                *guard = Some(child);
+            }
+
+            let wait_started = Instant::now();
+            while wait_started.elapsed() < Duration::from_secs(60) {
+                if check_server_ready(&client, SMOKE_TEST_URL).await {
+                    break;
+                }
+                sleep(Duration::from_millis(250)).await;
+            }
+
+            assert!(
+                check_server_ready(&client, SMOKE_TEST_URL).await,
+                "llama-server did not become ready at {}",
+                SMOKE_TEST_URL
+            );
+
+            let request_body = serde_json::json!({
+                "model": "local",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "Return strict JSON only, no markdown or prose."
+                    },
+                    {
+                        "role": "user",
+                        "content": "Return exactly this JSON object: {\"questions\":[{\"field\":\"location\",\"question\":\"Where did the incident occur?\"}]}"
+                    }
+                ],
+                "max_tokens": 96,
+                "temperature": 0.0,
+                "top_p": 1.0,
+                "stream": false
+            });
+
+            let response = client
+                .post(format!("{}/v1/chat/completions", SMOKE_TEST_URL))
+                .json(&request_body)
+                .timeout(Duration::from_secs(resolve_llama_completion_timeout_secs()))
+                .send()
+                .await
+                .expect("send smoke completion request");
+
+            assert!(response.status().is_success(), "smoke completion HTTP failure");
+
+            let payload: Value = response.json().await.expect("parse smoke completion response");
+            let raw_content = payload
+                .get("choices")
+                .and_then(|choices| choices.as_array())
+                .and_then(|choices| choices.first())
+                .and_then(|choice| choice.get("message"))
+                .and_then(|message| message.get("content"))
+                .and_then(|content| content.as_str())
+                .expect("completion content string");
+
+            let parsed: Value = serde_json::from_str(raw_content)
+                .expect("completion content should be strict JSON");
+
+            let questions = parsed
+                .get("questions")
+                .and_then(|value| value.as_array())
+                .expect("questions must be an array");
+
+            for item in questions {
+                assert!(
+                    item.get("field").and_then(|value| value.as_str()).is_some(),
+                    "each question item must have string field"
+                );
+                assert!(
+                    item.get("question").and_then(|value| value.as_str()).is_some(),
+                    "each question item must have string question"
+                );
+            }
+
+            shutdown_llama_server_on_exit()
+                .await
+                .expect("shutdown llama-server after smoke test");
+
+            assert!(
+                !check_server_ready(&client, SMOKE_TEST_URL).await,
+                "llama-server should be unreachable after shutdown"
+            );
+
+            let guard = LLAMA_SERVER_PROCESS.lock().await;
+            assert!(guard.is_none(), "llama-server process should not be tracked");
+        });
+    }
 }

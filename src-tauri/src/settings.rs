@@ -1103,7 +1103,7 @@ pub fn get_default_settings() -> AppSettings {
         translate_to_english: false,
         selected_language: "auto".to_string(),
         overlay_position: default_overlay_position(),
-        debug_mode: true,
+        debug_mode: default_debug_mode(),
         log_level: default_log_level(),
         local_llm_hello_model_path: None,
         selected_llm_model_id: None,
@@ -1148,6 +1148,22 @@ pub fn get_default_settings() -> AppSettings {
         sync_enabled: default_sync_enabled(),
         sync_endpoint: None,
         use_mocked_sync: default_use_mocked_sync(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{default_debug_mode, get_default_settings};
+
+    #[test]
+    fn default_debug_mode_is_false() {
+        assert!(!default_debug_mode());
+    }
+
+    #[test]
+    fn get_default_settings_uses_debug_mode_false() {
+        let settings = get_default_settings();
+        assert!(!settings.debug_mode);
     }
 }
 

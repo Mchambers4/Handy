@@ -2,6 +2,9 @@ use crate::settings::PostProcessProvider;
 use log::{debug, info};
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE, REFERER, USER_AGENT};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+const HANDY_EXTERNAL_POSTPROCESS_TIMEOUT_SECS: u64 = 45;
 
 #[derive(Debug, Serialize)]
 struct ChatMessage {
@@ -81,9 +84,20 @@ fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<Header
 fn create_client(provider: &PostProcessProvider, api_key: &str) -> Result<reqwest::Client, String> {
     let headers = build_headers(provider, api_key)?;
     reqwest::Client::builder()
+        .timeout(Duration::from_secs(
+            resolve_external_postprocess_timeout_secs(),
+        ))
         .default_headers(headers)
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))
+}
+
+fn resolve_external_postprocess_timeout_secs() -> u64 {
+    std::env::var("HANDY_EXTERNAL_POSTPROCESS_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(HANDY_EXTERNAL_POSTPROCESS_TIMEOUT_SECS)
 }
 
 /// Send a chat completion request to an OpenAI-compatible API
@@ -119,7 +133,15 @@ pub async fn send_chat_completion(
         .json(&request_body)
         .send()
         .await
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+        .map_err(|e| {
+            if e.is_timeout() {
+                return format!(
+                    "External post-process request timed out after {}s",
+                    resolve_external_postprocess_timeout_secs()
+                );
+            }
+            format!("HTTP request failed: {}", e)
+        })?;
 
     let status = response.status();
     if !status.is_success() {
@@ -198,7 +220,15 @@ pub async fn fetch_models(
         .get(&url)
         .send()
         .await
-        .map_err(|e| format!("Failed to fetch models: {}", e))?;
+        .map_err(|e| {
+            if e.is_timeout() {
+                return format!(
+                    "Fetching post-process models timed out after {}s",
+                    resolve_external_postprocess_timeout_secs()
+                );
+            }
+            format!("Failed to fetch models: {}", e)
+        })?;
 
     let status = response.status();
     if !status.is_success() {

@@ -636,6 +636,16 @@ pub fn run() {
             _ => {}
         })
         .invoke_handler(specta_builder.invoke_handler())
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, event| match event {
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+                if let Err(err) =
+                    tauri::async_runtime::block_on(crate::local_llm::shutdown_llama_server_on_exit())
+                {
+                    log::warn!("llama-server shutdown hook failed: {}", err);
+                }
+            }
+            _ => {}
+        });
 }

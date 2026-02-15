@@ -25,3 +25,7 @@ pub async fn get_llama_server_status() -> String {
 pub async fn prewarm_llama_server(_app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
+
+pub async fn shutdown_llama_server_on_exit() -> Result<(), String> {
+    Ok(())
+}
