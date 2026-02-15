@@ -49,18 +49,12 @@ pub fn prepare_llama_server_binary_for_spawn(
 
     #[cfg(target_os = "windows")]
     {
-        if cfg!(debug_assertions) {
-            emit_runtime_telemetry(
-                app,
-                TelemetryOutcome::Success,
-                DebugLogSeverity::Debug,
-                "Skipping llama runtime staging in debug build",
-            );
-            return Ok(server_binary.to_path_buf());
-        }
-
         validate_windows_runtime(server_binary)?;
-        let staged = stage_windows_runtime(app, server_binary)?;
+        let staged = if cfg!(debug_assertions) {
+            stage_windows_runtime_for_dev(app, server_binary)?
+        } else {
+            stage_windows_runtime(app, server_binary)?
+        };
         emit_runtime_telemetry(
             app,
             TelemetryOutcome::Success,
@@ -168,6 +162,83 @@ fn stage_windows_runtime(app: &AppHandle, server_binary: &Path) -> Result<PathBu
     }
 
     Ok(staged_binary)
+}
+
+#[cfg(target_os = "windows")]
+fn stage_windows_runtime_for_dev(app: &AppHandle, server_binary: &Path) -> Result<PathBuf, String> {
+    let Some(source_dir) = server_binary.parent() else {
+        return Err("llama-server path has no parent directory".to_string());
+    };
+
+    let files_to_stage = collect_runtime_files(source_dir)?;
+    let stamp = runtime_stamp(source_dir, &files_to_stage)?;
+
+    let runtime_root = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir for llama runtime: {e}"))?
+        .join("llama-runtime");
+    fs::create_dir_all(&runtime_root)
+        .map_err(|e| format!("Failed to create llama runtime root {}: {e}", runtime_root.display()))?;
+
+    cleanup_dev_runtime_dirs(&runtime_root);
+
+    let pid = std::process::id();
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let dev_dir = runtime_root.join(format!("runtime-{stamp}-dev-{pid}-{nanos}"));
+
+    fs::create_dir_all(&dev_dir)
+        .map_err(|e| format!("Failed to create dev runtime dir {}: {e}", dev_dir.display()))?;
+
+    for file_name in &files_to_stage {
+        let src = source_dir.join(file_name);
+        let dst = dev_dir.join(file_name);
+        fs::copy(&src, &dst).map_err(|e| {
+            format!(
+                "Failed to copy runtime file {} to {}: {e}",
+                src.display(),
+                dst.display()
+            )
+        })?;
+    }
+
+    let staged_binary = dev_dir.join("llama-server.exe");
+    if !staged_binary.exists() {
+        return Err(format!(
+            "Staged llama-server binary missing: {}",
+            staged_binary.display()
+        ));
+    }
+
+    Ok(staged_binary)
+}
+
+#[cfg(target_os = "windows")]
+fn cleanup_dev_runtime_dirs(runtime_root: &Path) {
+    let Ok(entries) = fs::read_dir(runtime_root) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+
+        let Some(name) = path.file_name().and_then(|v| v.to_str()) else {
+            continue;
+        };
+
+        let should_remove = (name.starts_with("runtime-") && name.contains("-dev-"))
+            || name.starts_with(".staging-");
+        if should_remove {
+            let _ = fs::remove_dir_all(&path);
+        }
+    }
 }
 
 #[cfg(target_os = "windows")]
