@@ -15,6 +15,8 @@ mod tts_tests;
 
 use crate::settings::{get_settings, write_settings, AppSettings, LogLevel};
 use crate::utils::cancel_current_operation;
+use crate::managers::debug_logs::{DebugLogSeverity, DebugLogsManager};
+use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
@@ -159,6 +161,15 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
         Ok(enigo_state) => {
             app.manage(enigo_state);
             log::info!("Enigo initialized successfully after permission grant");
+            if let Some(debug_logs_manager) = app.try_state::<Arc<DebugLogsManager>>() {
+                let _ = debug_logs_manager.push_event(
+                    "Enigo initialized successfully after permission grant".to_string(),
+                    DebugLogSeverity::Info,
+                    "operational.shortcut".to_string(),
+                    Some("commands.initialize_enigo".to_string()),
+                    None,
+                );
+            }
             Ok(())
         }
         Err(e) => {
@@ -197,5 +208,14 @@ pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
     app.manage(ShortcutsInitialized);
 
     log::info!("Shortcuts initialized successfully");
+    if let Some(debug_logs_manager) = app.try_state::<Arc<DebugLogsManager>>() {
+        let _ = debug_logs_manager.push_event(
+            "Shortcuts initialized successfully".to_string(),
+            DebugLogSeverity::Info,
+            "operational.shortcut".to_string(),
+            Some("commands.initialize_shortcuts".to_string()),
+            None,
+        );
+    }
     Ok(())
 }

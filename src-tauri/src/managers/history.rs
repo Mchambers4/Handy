@@ -1,4 +1,5 @@
 use anyhow::Result;
+use crate::managers::debug_logs::{DebugLogSeverity, DebugLogsManager};
 use chrono::{DateTime, Local, Utc};
 use log::{debug, error, info};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::audio_toolkit::save_wav_file;
@@ -873,6 +875,11 @@ impl HistoryManager {
         }
 
         info!("Starting sync attempt");
+        self.emit_debug_log(
+            DebugLogSeverity::Info,
+            "operational.sync",
+            "Starting sync attempt".to_string(),
+        );
 
         // Get entries that need syncing (pending or failed status)
         let entries_to_sync = self.get_entries_to_sync()?;
@@ -885,6 +892,11 @@ impl HistoryManager {
         }
 
         info!("Sync attempt completed");
+        self.emit_debug_log(
+            DebugLogSeverity::Info,
+            "operational.sync",
+            "Sync attempt completed".to_string(),
+        );
         Ok(())
     }
 
@@ -954,11 +966,21 @@ impl HistoryManager {
             Ok(()) => {
                 self.update_sync_status(entry.id, "synced", None)?;
                 info!("Successfully synced entry {}", entry.id);
+                self.emit_debug_log(
+                    DebugLogSeverity::Info,
+                    "operational.sync",
+                    format!("Successfully synced entry {}", entry.id),
+                );
             }
             Err(e) => {
                 let error_msg = e.to_string();
                 self.update_sync_status(entry.id, "failed", Some(&error_msg))?;
                 error!("Failed to sync entry {}: {}", entry.id, error_msg);
+                self.emit_debug_log(
+                    DebugLogSeverity::Error,
+                    "operational.sync",
+                    format!("Failed to sync entry {}: {}", entry.id, error_msg),
+                );
             }
         }
 
@@ -1066,6 +1088,18 @@ impl HistoryManager {
             local_datetime.format("%B %e, %Y - %l:%M%p").to_string()
         } else {
             format!("Recording {}", timestamp)
+        }
+    }
+
+    fn emit_debug_log(&self, severity: DebugLogSeverity, tag: &str, message: String) {
+        if let Some(debug_logs_manager) = self.app_handle.try_state::<Arc<DebugLogsManager>>() {
+            let _ = debug_logs_manager.push_event(
+                message,
+                severity,
+                tag.to_string(),
+                Some("history.manager".to_string()),
+                None,
+            );
         }
     }
 }
