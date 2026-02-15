@@ -16,17 +16,16 @@ if (keyValue && existsSync(keyValue)) {
 
 const args = process.argv.slice(2);
 
-if (process.platform === "win32" && args[0] === "dev") {
-  const scriptDir = dirname(fileURLToPath(import.meta.url));
-  const cleanupScriptPath = resolve(scriptDir, "kill-llama-lockers.ps1");
-  spawnSync(
+function runWindowsPowershellScript(scriptPath, scriptArgs = []) {
+  const result = spawnSync(
     "powershell",
     [
       "-NoProfile",
       "-ExecutionPolicy",
       "Bypass",
       "-File",
-      cleanupScriptPath,
+      scriptPath,
+      ...scriptArgs,
     ],
     {
       stdio: "inherit",
@@ -34,6 +33,19 @@ if (process.platform === "win32" && args[0] === "dev") {
       shell: true,
     },
   );
+
+  if (typeof result.status === "number" && result.status !== 0) {
+    process.exit(result.status);
+  }
+}
+
+if (process.platform === "win32" && args[0] === "dev") {
+  const scriptDir = dirname(fileURLToPath(import.meta.url));
+  const probeScriptPath = resolve(scriptDir, "probe-llama-locks.ps1");
+  const cleanupScriptPath = resolve(scriptDir, "kill-llama-lockers.ps1");
+
+  runWindowsPowershellScript(probeScriptPath);
+  runWindowsPowershellScript(cleanupScriptPath);
 }
 
 const child = spawn("bunx", ["tauri", ...args], {
