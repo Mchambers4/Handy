@@ -77,7 +77,7 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
           <p className="text-sm text-text/70 px-3 pt-1 pb-2">
             {t("bootProvisioning.confirmIdentityDescription")}
           </p>
-          <UserIdentitySettings />
+          <UserIdentitySettings tooltipInTabOrder={false} />
         </SettingsGroup>
 
         {hasFailedCategory && (
