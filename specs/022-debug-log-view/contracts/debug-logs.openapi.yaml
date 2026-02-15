@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: Handy Debug Logs Contract
+  version: 0.1.0
+  description: |
+    Contract for debug-mode in-app diagnostic log visibility.
+    This contract models backend interfaces consumed by the Logs view.
+servers:
+  - url: tauri://localhost
+paths:
+  /debug/logs/snapshot:
+    get:
+      summary: Get initial logs feed snapshot
+      operationId: getDebugLogsSnapshot
+      parameters:
+        - in: query
+          name: severity
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Severity'
+            style: form
+            explode: true
+        - in: query
+          name: tag
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            style: form
+            explode: true
+      responses:
+        '200':
+          description: Snapshot returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogsFeedSnapshot'
+  /debug/logs/stream:
+    get:
+      summary: Subscribe to live debug log events
+      operationId: subscribeDebugLogs
+      description: |
+        Represents an event-stream subscription (mapped to Tauri event/listener mechanics).
+      responses:
+        '200':
+          description: Event stream established
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/DiagnosticEvent'
+  /debug/logs/taxonomy:
+    get:
+      summary: Get current flat tag taxonomy
+      operationId: getDebugLogTaxonomy
+      responses:
+        '200':
+          description: Taxonomy returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagTaxonomy'
+components:
+  schemas:
+    Severity:
+      type: string
+      enum: [debug, info, warn, error]
+    DiagnosticEvent:
+      type: object
+      required: [id, timestamp, severity, tag, message]
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: integer
+          format: int64
+          description: Epoch milliseconds
+        severity:
+          $ref: '#/components/schemas/Severity'
+        tag:
+          type: string
+        message:
+          type: string
+        source:
+          type: string
+          nullable: true
+        context:
+          type: object
+          additionalProperties: true
+          nullable: true
+    TagTaxonomy:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+        version:
+          type: string
+          nullable: true
+    LogsFeedSnapshot:
+      type: object
+      required:
+        - events
+        - availableSeverities
+        - availableTags
+        - bufferCapacity
+        - droppedCount
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiagnosticEvent'
+        availableSeverities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Severity'
+        availableTags:
+          type: array
+          items:
+            type: string
+        bufferCapacity:
+          type: integer
+          minimum: 1
+        droppedCount:
+          type: integer
+          minimum: 0

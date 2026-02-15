@@ -1,105 +1,112 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: In-App Debug Log View
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
+**Branch**: `022-debug-log-view` | **Date**: 2026-02-15 | **Spec**: `specs/022-debug-log-view/spec.md`
+**Input**: Feature specification from `/specs/022-debug-log-view/spec.md`
 
 **Note**: This template is filled in by the `/speckit.plan` command. See `.specify/templates/commands/plan.md` for the execution workflow.
 
 ## Summary
 
-[Extract from feature spec: primary requirement + technical approach from research]
+Add a debug-only Logs sidebar destination that serves as the app’s primary in-app diagnostic surface. The implementation introduces a live scrolling feed backed by a bounded in-memory session buffer, normalized severity (`debug|info|warn|error`), flat taxonomy tags, and deterministic multi-select filter semantics (OR within severity/tags, AND across both). Existing app diagnostics remain the event source; this feature standardizes presentation and filtering rather than adding persistence or external telemetry pipelines.
 
 ## Technical Context
 
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
-
-**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]  
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]  
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]  
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]  
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
-**Project Type**: [single/web/mobile - determines source structure]  
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]  
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]  
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Language/Version**: Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend)  
+**Primary Dependencies**: Tauri command/event system, existing Rust managers, React + Zustand stores, i18next, existing Tailwind/component primitives  
+**Storage**: In-memory session buffer only (no persistent log storage)  
+**Testing**: `cargo test --manifest-path src-tauri/Cargo.toml` for backend behavior, `bun run test` (Vitest/RTL) for logs UI/filter behavior, `bun run lint` for i18n and frontend quality  
+**Target Platform**: Cross-platform desktop (Windows/macOS/Linux) via Tauri
+**Project Type**: Single desktop application (Rust backend + React frontend)  
+**Performance Goals**: New log events appear in the open Logs view quickly enough for interactive debugging (<250ms typical local update latency); filter updates feel immediate (<100ms for typical in-memory sets)  
+**Constraints**: Debug-mode only visibility; fixed severity enum; flat tag list; bounded in-memory buffer with oldest-first eviction; no default persistence across restart  
+**Scale/Scope**: One new debug sidebar route/view, one backend/frontend diagnostics stream contract, one shared taxonomy definition, and filter state handling for internal developer/QA workflows
 
 ## Constitution Check
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-[Gates determined based on constitution file]
+`.specify/memory/constitution.md` currently contains template placeholders and does not define enforceable project-specific constitutional rules.
+
+Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
+
+Operational gates applied from repository standards and approved spec:
+- Preserve existing Tauri manager-command-event architecture (no separate logging service/process).
+- Keep all new user-facing UI strings translation-backed via i18next.
+- Enforce debug-mode gating so log tooling is unavailable in non-debug user mode.
+- Maintain session-only diagnostics scope (no local persistence by default).
+- Keep filtering semantics deterministic and consistent with clarified OR/AND behavior.
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
-├── plan.md              # This file (/speckit.plan command output)
-├── research.md          # Phase 0 output (/speckit.plan command)
-├── data-model.md        # Phase 1 output (/speckit.plan command)
-├── quickstart.md        # Phase 1 output (/speckit.plan command)
-├── contracts/           # Phase 1 output (/speckit.plan command)
-└── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
+specs/022-debug-log-view/
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── contracts/
+│   └── debug-logs.openapi.yaml
+└── tasks.md
 ```
 
 ### Source Code (repository root)
 
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
-
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
 src/
-├── models/
-├── services/
-├── cli/
-└── lib/
+├── App.tsx
+├── components/
+│   ├── Sidebar.tsx
+│   └── settings/
+│       └── debug/
+│           └── LogsView.tsx
+├── hooks/
+│   └── useDebugLogs.ts
+├── stores/
+│   └── debugLogStore.ts
+└── i18n/
+    └── locales/
+        └── en/translation.json
 
-tests/
-├── contract/
-├── integration/
-└── unit/
-
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+src-tauri/
+└── src/
+    ├── commands/
+    │   └── debug_logs.rs
+    ├── managers/
+    │   └── debug_logs.rs
+    └── lib.rs
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: Keep the existing single-app Tauri architecture and add debug-log capabilities as incremental backend manager/command additions plus a new debug settings view and sidebar entry in the existing frontend structure.
+
+## Phase 0 Research Summary
+
+- Resolved bounded session-buffer strategy and eviction policy (newest retained, oldest evicted).
+- Selected normalized severity model and flat tag taxonomy governance approach.
+- Defined deterministic filter semantics for multi-select behavior.
+- Confirmed diagnostic visibility remains in-app only and debug-gated, with no default persistence.
+
+## Phase 1 Design Outputs
+
+- Defined entities, validations, and state behaviors in `data-model.md`.
+- Defined logs query/stream contract in `contracts/debug-logs.openapi.yaml`.
+- Captured setup and validation steps in `quickstart.md`.
+- Updated agent context via `.specify/scripts/powershell/update-agent-context.ps1 -AgentType copilot`.
+
+## Constitution Check (Post-Design)
+
+Post-Phase-1 gate result: **PASS**
+
+- Design remains within existing manager-command-event architecture.
+- Design preserves i18n and debug-mode visibility boundaries.
+- Design enforces fixed severity enum, flat taxonomy, and deterministic filter logic.
+- Design preserves session-only scope with bounded in-memory retention.
 
 ## Complexity Tracking
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation                  | Why Needed         | Simpler Alternative Rejected Because |
-| -------------------------- | ------------------ | ------------------------------------ |
-| [e.g., 4th project]        | [current need]     | [why 3 projects insufficient]        |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient]  |
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+| --------- | ---------- | ------------------------------------ |
+| None | No constitutional violations requiring complexity exemptions | N/A |
