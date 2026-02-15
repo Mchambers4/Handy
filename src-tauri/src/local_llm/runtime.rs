@@ -181,7 +181,7 @@ fn stage_windows_runtime_for_dev(app: &AppHandle, server_binary: &Path) -> Resul
     fs::create_dir_all(&runtime_root)
         .map_err(|e| format!("Failed to create llama runtime root {}: {e}", runtime_root.display()))?;
 
-    cleanup_dev_runtime_dirs(&runtime_root);
+    cleanup_dev_runtime_dirs(&runtime_root, 4);
 
     let pid = std::process::id();
     let nanos = SystemTime::now()
@@ -218,10 +218,12 @@ fn stage_windows_runtime_for_dev(app: &AppHandle, server_binary: &Path) -> Resul
 }
 
 #[cfg(target_os = "windows")]
-fn cleanup_dev_runtime_dirs(runtime_root: &Path) {
+fn cleanup_dev_runtime_dirs(runtime_root: &Path, keep_latest: usize) {
     let Ok(entries) = fs::read_dir(runtime_root) else {
         return;
     };
+
+    let mut dev_dirs: Vec<(PathBuf, SystemTime)> = Vec::new();
 
     for entry in entries.flatten() {
         let path = entry.path();
@@ -233,11 +235,22 @@ fn cleanup_dev_runtime_dirs(runtime_root: &Path) {
             continue;
         };
 
-        let should_remove = (name.starts_with("runtime-") && name.contains("-dev-"))
-            || name.starts_with(".staging-");
-        if should_remove {
+        if name.starts_with(".staging-") {
             let _ = fs::remove_dir_all(&path);
+            continue;
         }
+
+        if name.starts_with("runtime-") && name.contains("-dev-") {
+            let modified = fs::metadata(&path)
+                .and_then(|metadata| metadata.modified())
+                .unwrap_or(UNIX_EPOCH);
+            dev_dirs.push((path, modified));
+        }
+    }
+
+    dev_dirs.sort_by(|a, b| b.1.cmp(&a.1));
+    for (path, _) in dev_dirs.into_iter().skip(keep_latest) {
+        let _ = fs::remove_dir_all(path);
     }
 }
 

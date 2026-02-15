@@ -571,6 +571,7 @@ impl DebugLogsManager {
         filtered
     }
 
+    #[cfg(test)]
     pub fn serialize_state_for_tests(
         events: VecDeque<DiagnosticEvent>,
         dropped_count: usize,
@@ -588,6 +589,7 @@ impl DebugLogsManager {
             .map_err(|error| format!("Failed to serialize telemetry state: {}", error))
     }
 
+    #[cfg(test)]
     pub fn deserialize_state_for_tests(
         payload: &str,
     ) -> Option<(VecDeque<DiagnosticEvent>, usize, u64, u64)> {

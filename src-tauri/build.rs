@@ -206,10 +206,12 @@ fn copy_bundled_piper_binary() {
         return;
     }
 
-    println!(
-        "cargo:warning=Bundled Piper binary from {}",
-        source_binary.display()
-    );
+    if env_truthy("HANDY_VERBOSE_BUILD") {
+        eprintln!(
+            "Bundled Piper binary from {}",
+            source_binary.display()
+        );
+    }
 
     copy_piper_runtime_assets(&source_binary, &resources_dir);
 
