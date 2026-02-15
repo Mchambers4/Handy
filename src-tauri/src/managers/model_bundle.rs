@@ -309,6 +309,100 @@ impl ModelBundleManager {
             request.version
         );
 
+        let app_data_dir = self
+            .app_handle
+            .path()
+            .app_data_dir()
+            .map_err(|e| anyhow!("Failed to get app data directory: {e}"))?;
+
+        let downloads_dir = app_data_dir.join("downloads");
+        fs::create_dir_all(&downloads_dir)?;
+
+        let seeded_zip_path = downloads_dir.join(DEFAULT_PACKAGE_FILENAME);
+        if seeded_zip_path.exists() {
+            log::info!(
+                "model_bundle install seeded archive detected correlation_id={} archive={}",
+                attempt.correlation_id,
+                seeded_zip_path.to_string_lossy()
+            );
+
+            attempt.state = ModelBundleInstallPhase::Extracting;
+            if let Err(error) = Self::extract_bundle_zip(
+                &seeded_zip_path,
+                &app_data_dir,
+                Some(&self.app_handle),
+                Some(&attempt.correlation_id),
+            ) {
+                log::warn!(
+                    "model_bundle seeded archive extraction failed correlation_id={} error={} (falling back to remote download)",
+                    attempt.correlation_id,
+                    error
+                );
+                let _ = fs::remove_file(&seeded_zip_path);
+            } else {
+                attempt.state = ModelBundleInstallPhase::Validating;
+                match Self::validate_installed_folders(&app_data_dir) {
+                    Ok(folders) => {
+                        let cleanup_deleted = match fs::remove_file(&seeded_zip_path) {
+                            Ok(()) => Some(true),
+                            Err(error) => {
+                                log::warn!("Model bundle cleanup failed: {error}");
+                                let cleanup_error = ModelBundleErrorPayload {
+                                    correlation_id: attempt.correlation_id.clone(),
+                                    phase: "cleanup".to_string(),
+                                    error_code: "cleanup_delete_failed".to_string(),
+                                    message: error.to_string(),
+                                    retryable: false,
+                                };
+                                let _ = self.app_handle.emit("model-bundle-error", cleanup_error);
+                                Some(false)
+                            }
+                        };
+
+                        let response = InstallModelBundleResponse {
+                            correlation_id: attempt.correlation_id.clone(),
+                            version: request.version.clone(),
+                            app_data_dir: app_data_dir.to_string_lossy().to_string(),
+                            folders: folders.clone(),
+                            cleanup_deleted,
+                        };
+
+                        log::info!(
+                            "model_bundle install phase=success correlation_id={} version={} source=seeded_archive cleanup_deleted={}",
+                            response.correlation_id,
+                            response.version,
+                            response.cleanup_deleted.unwrap_or(false)
+                        );
+
+                        let _ = self.app_handle.emit(
+                            "model-bundle-installed",
+                            json!({
+                                "correlationId": response.correlation_id,
+                                "version": response.version,
+                                "appDataDir": response.app_data_dir,
+                                "folders": {
+                                    "models": folders.models,
+                                    "tts_models": folders.tts_models,
+                                    "llm_models": folders.llm_models
+                                }
+                            }),
+                        );
+
+                        return Ok(response);
+                    }
+                    Err(error) => {
+                        log::warn!(
+                            "model_bundle seeded archive validation failed correlation_id={} error={} (falling back to remote download)",
+                            attempt.correlation_id,
+                            error
+                        );
+                    }
+                }
+            }
+
+            attempt.state = ModelBundleInstallPhase::RequestingUrl;
+        }
+
         let metadata_url = std::env::var(MODEL_BUNDLE_METADATA_URL_ENV)
             .map_err(|_| anyhow!("{} is not configured", MODEL_BUNDLE_METADATA_URL_ENV))?;
 
@@ -334,15 +428,6 @@ impl ModelBundleManager {
             }
         };
         attempt.resolved_version = Some(metadata.version.clone());
-
-        let app_data_dir = self
-            .app_handle
-            .path()
-            .app_data_dir()
-            .map_err(|e| anyhow!("Failed to get app data directory: {e}"))?;
-
-        let downloads_dir = app_data_dir.join("downloads");
-        fs::create_dir_all(&downloads_dir)?;
 
         let package_filename = request
             .package_filename
