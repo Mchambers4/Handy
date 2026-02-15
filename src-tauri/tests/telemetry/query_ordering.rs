@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 #[path = "../../src/managers/debug_logs.rs"]
 mod debug_logs;
 
