@@ -71,7 +71,7 @@ describe("BootGate selective repair", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     expect(screen.getByText("bootProvisioning.categories.tts 2/3")).toBeInTheDocument();
     expect(screen.getByText(/2\/3/)).toBeInTheDocument();

@@ -41,7 +41,7 @@ describe("BootGate", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     expect(screen.getByText("bootProvisioning.title")).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.subtitle")).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("BootGate", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     expect(screen.getByText("bootProvisioning.categories.stt 1/3")).toBeInTheDocument();
     expect(
@@ -153,7 +153,7 @@ describe("BootGate", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={onComplete} />);
+    render(<BootGate onComplete={onComplete} apiKey="test-key" />);
 
     const continueButton = screen.getByRole("button", {
       name: "bootProvisioning.continue",
@@ -191,7 +191,7 @@ describe("BootGate", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={onComplete} />);
+    render(<BootGate onComplete={onComplete} apiKey="test-key" />);
 
     const continueButton = screen.getByRole("button", {
       name: "bootProvisioning.continue",
@@ -256,7 +256,7 @@ describe("BootGate", () => {
       retry: vi.fn(),
     });
 
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     expect(
       screen.getByRole("button", { name: "bootProvisioning.continue" }),

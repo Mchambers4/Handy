@@ -1,58 +1,260 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
-import { useModelBootProvisioning } from "@/hooks/useModelBootProvisioning";
+import { invoke } from "@tauri-apps/api/core";
+import { toast } from "sonner";
+import { z } from "zod";
 import { useSettings } from "@/hooks/useSettings";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { UserIdentitySettings } from "@/components/settings/UserIdentitySettings";
-import ProvisioningProgress from "./ProvisioningProgress";
+import type { InstallModelBundleResponse } from "@/lib/types";
+import OnboardingFlow from "./OnboardingFlow";
+
+const SETTINGS_EXPORT_SCHEMA = "handy_debug_settings_v1";
+
+const providerSettingsSchema = z.object({
+  post_process_cleanup_enabled: z.boolean(),
+  post_process_qa_enabled: z.boolean(),
+  base_url: z.string().nullable(),
+  model: z.string().nullable(),
+  cleanup_prompt: z.string().min(1),
+  qa_prompt: z.string().min(1),
+  report_prompt: z.string().min(1),
+});
+
+const settingsTransferSchema = z.object({
+  schema: z.literal(SETTINGS_EXPORT_SCHEMA),
+  record_shortcut: z.string().min(1),
+  start_hidden: z.boolean(),
+  autostart_enabled: z.boolean(),
+  mute_while_recording: z.boolean(),
+  audio_feedback: z.boolean(),
+  overlay_position: z.enum(["none", "top", "bottom"]),
+  tts_enabled: z.boolean(),
+  tts_provider_mode: z.enum(["internal", "external"]),
+  external_voice: z.string().nullable(),
+  tts_endpoint: z.string().nullable(),
+  post_process_provider: z.string().min(1),
+  providers: z.record(providerSettingsSchema),
+});
+
+type SettingsTransferPayload = z.infer<typeof settingsTransferSchema>;
+
+const SETTINGS_SYNC_LOG_PREFIX = "[onboarding:settings-sync]";
 
 interface BootGateProps {
   onComplete: () => void;
+  onBack?: () => void;
+  apiKey: string | null;
 }
 
-const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
+const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
   const { t } = useTranslation();
-  const [showDetails, setShowDetails] = useState(false);
-  const [retrying, setRetrying] = useState(false);
-  const [logPath, setLogPath] = useState<string | null>(null);
+  const [bundleInstalled, setBundleInstalled] = useState(false);
+  const [bundleResponse, setBundleResponse] = useState<InstallModelBundleResponse | null>(null);
+  const [isFinishingOnboarding, setIsFinishingOnboarding] = useState(false);
   const { settings } = useSettings();
-  const { loading, error, bootStatus, provisioningState, isReady, retry } =
-    useModelBootProvisioning(true);
 
-  const categories = useMemo(
-    () => provisioningState?.categories ?? bootStatus?.categories ?? [],
-    [bootStatus?.categories, provisioningState?.categories],
-  );
-
-  const hasFailedCategory = categories.some((category) => category.status === "failed");
-  const hasDownloadingCategory = categories.some(
-    (category) => category.status === "downloading",
-  );
   const hasRequiredIdentity = [
     settings?.username,
     settings?.rank,
     settings?.agency,
     settings?.jurisdiction,
   ].every((value) => typeof value === "string" && value.trim().length > 0);
-  const canAdvance =
-    isReady && !loading && !retrying && !hasDownloadingCategory && hasRequiredIdentity;
-  const detailText =
-    categories.find((category) => category.errorMessage)?.errorMessage ?? error;
+  const canAdvance = bundleInstalled && hasRequiredIdentity && !isFinishingOnboarding;
 
-  useEffect(() => {
-    if (!showDetails) {
-      return;
+  const logSyncInfo = useCallback(
+    (message: string, extra?: Record<string, unknown>) => {
+      console.info(`${SETTINGS_SYNC_LOG_PREFIX} ${message}`, {
+        correlationId: bundleResponse?.correlationId ?? null,
+        version: bundleResponse?.version ?? null,
+        ...extra,
+      });
+    },
+    [bundleResponse?.correlationId, bundleResponse?.version],
+  );
+
+  const logSyncError = useCallback(
+    (message: string, extra?: Record<string, unknown>) => {
+      console.error(`${SETTINGS_SYNC_LOG_PREFIX} ${message}`, {
+        correlationId: bundleResponse?.correlationId ?? null,
+        version: bundleResponse?.version ?? null,
+        ...extra,
+      });
+    },
+    [bundleResponse?.correlationId, bundleResponse?.version],
+  );
+
+  const handleBundleSuccess = useCallback((response: InstallModelBundleResponse) => {
+    setBundleInstalled(true);
+    setBundleResponse(response);
+  }, []);
+
+  const applyImportedSettings = useCallback(async (payload: SettingsTransferPayload) => {
+    if (!settings) {
+      throw new Error("Settings not loaded");
     }
 
-    commands.getAppDirPath().then((result) => {
-      if (result.status === "ok") {
-        setLogPath(`${result.data}\\models\\installed.json`);
+    const settingsStore = useSettingsStore.getState();
+
+    await settingsStore.updateBinding("transcribe", payload.record_shortcut);
+    await settingsStore.updateSetting("start_hidden", payload.start_hidden);
+    await settingsStore.updateSetting("autostart_enabled", payload.autostart_enabled);
+    await settingsStore.updateSetting(
+      "mute_while_recording",
+      payload.mute_while_recording,
+    );
+    await settingsStore.updateSetting("audio_feedback", payload.audio_feedback);
+    await settingsStore.updateSetting("overlay_position", payload.overlay_position);
+    await settingsStore.updateSetting("tts_enabled", payload.tts_enabled);
+
+    await commands.updateTtsProviderSettings(
+      payload.tts_provider_mode,
+      null,
+      payload.tts_endpoint ?? null,
+      payload.external_voice,
+      null,
+    );
+
+    const availableProviderIds = new Set(
+      (settings.post_process_providers ?? []).map((provider) => provider.id),
+    );
+    const providersToApply = Object.entries(payload.providers).filter(
+      ([providerId]) => availableProviderIds.has(providerId),
+    );
+
+    if (providersToApply.length === 0) {
+      throw new Error("No matching provider found for synced settings");
+    }
+
+    const activeProviderSettings =
+      payload.providers[payload.post_process_provider]
+      ?? providersToApply[0][1];
+
+    await settingsStore.updateSetting(
+      "post_process_cleanup_enabled",
+      activeProviderSettings.post_process_cleanup_enabled,
+    );
+    await settingsStore.updateSetting(
+      "post_process_qa_enabled",
+      activeProviderSettings.post_process_qa_enabled,
+    );
+
+    for (const [providerId, providerSettings] of providersToApply) {
+      await settingsStore.setPostProcessProvider(providerId);
+
+      if (providerId === "custom") {
+        if (providerSettings.base_url) {
+          await settingsStore.updatePostProcessBaseUrl(providerId, providerSettings.base_url);
+        }
+        if (providerSettings.model) {
+          await settingsStore.updatePostProcessModel(providerId, providerSettings.model);
+        }
       }
+
+      await commands.updatePostProcessPrompt(
+        "cleanup",
+        "Cleanup",
+        providerSettings.cleanup_prompt,
+      );
+      await commands.updatePostProcessPrompt(
+        "qa",
+        "Q&A",
+        providerSettings.qa_prompt,
+      );
+      await commands.updatePostProcessPrompt(
+        "report",
+        "Report",
+        providerSettings.report_prompt,
+      );
+    }
+
+    const hasActiveProvider = availableProviderIds.has(
+      payload.post_process_provider,
+    );
+    await settingsStore.setPostProcessProvider(
+      hasActiveProvider
+        ? payload.post_process_provider
+        : providersToApply[0][0],
+    );
+
+    await settingsStore.refreshSettings();
+  }, [settings]);
+
+  const syncSettingsWithServer = useCallback(async () => {
+    const promptsMetadataUrl = import.meta.env.BP_PROMPTS_METADATA_URL as
+      | string
+      | undefined;
+
+    if (!promptsMetadataUrl) {
+      logSyncInfo("sync skipped: BP_PROMPTS_METADATA_URL missing");
+      throw new Error(t("settings.debug.settingsTransfer.syncEnvMissing"));
+    }
+
+    logSyncInfo("sync started", {
+      metadataHost: (() => {
+        try {
+          return new URL(promptsMetadataUrl).host;
+        } catch {
+          return null;
+        }
+      })(),
     });
-  }, [showDetails]);
+
+    const serverPayload = await invoke<{
+      default_json_url: string;
+      settings_json: string;
+    }>("fetch_server_default_settings", {
+      metadataUrl: promptsMetadataUrl,
+    });
+
+    const settingsPayload = settingsTransferSchema.parse(
+      JSON.parse(serverPayload.settings_json),
+    );
+
+    await applyImportedSettings(settingsPayload);
+    logSyncInfo("sync success", {
+      defaultJsonUrl: serverPayload.default_json_url,
+      providerCount: Object.keys(settingsPayload.providers).length,
+    });
+  }, [applyImportedSettings, logSyncInfo, t]);
+
+  const handleContinue = useCallback(async () => {
+    setIsFinishingOnboarding(true);
+
+    try {
+      if (bundleResponse) {
+        await syncSettingsWithServer();
+      } else {
+        logSyncInfo("sync skipped: no installed bundle response");
+      }
+      onComplete();
+    } catch (error) {
+      logSyncError("sync failed", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      if (error instanceof z.ZodError || error instanceof SyntaxError) {
+        toast.error(t("settings.debug.settingsTransfer.syncInvalid"));
+      } else {
+        const reason =
+          error instanceof Error
+            ? error.message
+            : typeof error === "string"
+              ? error
+              : JSON.stringify(error);
+        toast.error(
+          t("settings.debug.settingsTransfer.syncError", {
+            reason,
+          }),
+        );
+      }
+      onComplete();
+    } finally {
+      setIsFinishingOnboarding(false);
+    }
+  }, [bundleResponse, logSyncError, logSyncInfo, onComplete, syncSettingsWithServer, t]);
 
   return (
     <div className="h-screen w-screen flex flex-col items-center justify-center p-6 gap-6">
@@ -65,73 +267,40 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete }) => {
           <p className="mt-1 text-text/70">{t("bootProvisioning.preparingTools")}</p>
         </div>
 
-        {loading && categories.length === 0 ? (
-          <div className="w-full py-6 flex items-center justify-center">
-            <Loader2 className="w-6 h-6 animate-spin text-text/50" />
-          </div>
-        ) : (
-          <ProvisioningProgress categories={categories} />
-        )}
+        <OnboardingFlow
+          enabled={!bundleInstalled}
+          apiKey={apiKey}
+          onBackToKey={onBack}
+          onSuccess={handleBundleSuccess}
+        />
+
+        {bundleResponse ? (
+          <p className="text-xs text-text/60">
+            {bundleResponse.version}
+          </p>
+        ) : null}
 
         <SettingsGroup title={t("bootProvisioning.confirmIdentityTitle")}>
           <p className="text-sm text-text/70 px-3 pt-1 pb-2">
             {t("bootProvisioning.confirmIdentityDescription")}
           </p>
-          <UserIdentitySettings />
+          <UserIdentitySettings tooltipInTabOrder={false} />
         </SettingsGroup>
 
-        {hasFailedCategory && (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={async () => {
-                setRetrying(true);
-                try {
-                  await retry();
-                } finally {
-                  setRetrying(false);
-                }
-              }}
-              disabled={retrying || loading}
-              className="px-3 py-2 rounded bg-logo-primary text-white text-sm disabled:opacity-50"
-            >
-              {retrying ? t("common.loading") : t("bootProvisioning.retry")}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowDetails((previous) => !previous)}
-              className="px-3 py-2 rounded border border-mid-gray/30 text-sm text-text"
-            >
-              {showDetails
-                ? t("bootProvisioning.hideDetails")
-                : t("bootProvisioning.viewDetails")}
-            </button>
+        <div className="flex justify-between items-center">
+          <div>
+            {onBack ? (
+              <Button size="md" variant="secondary" onClick={onBack}>
+                {t("onboarding.partnerKey.back")}
+              </Button>
+            ) : null}
           </div>
-        )}
-
-        {showDetails && detailText && (
-          <div className="p-3 rounded border border-mid-gray/30 bg-white/5">
-            <p className="text-sm text-text/70 mb-1">
-              {t("bootProvisioning.detailsLabel")}
-            </p>
-            <p className="text-sm text-text">{detailText}</p>
-            {logPath && (
-              <>
-                <p className="text-sm text-text/70 mt-2 mb-1">
-                  {t("bootProvisioning.logPathLabel")}
-                </p>
-                <p className="text-sm text-text break-all">{logPath}</p>
-              </>
-            )}
-          </div>
-        )}
-
-        <div className="flex justify-end">
           <Button
             size="md"
             variant="primary"
-            onClick={onComplete}
+            onClick={() => {
+              void handleContinue();
+            }}
             disabled={!canAdvance}
           >
             {t("bootProvisioning.continue")}

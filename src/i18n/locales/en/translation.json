@@ -15,6 +15,7 @@
     "postProcessing": "Post Process",
     "history": "Recordings",
     "archive": "Archive",
+    "logs": "Logs",
     "debug": "Debug",
     "about": "About"
   },
@@ -103,6 +104,54 @@
       "errors": {
         "checkFailed": "Failed to check permissions. Please try again.",
         "requestFailed": "Failed to request permission. Please try again."
+      }
+    },
+    "partnerKey": {
+      "title": "Enter your Blue Partner Key",
+      "description": "This key is required to download speech/LLM resources and enable TTS.",
+      "inputLabel": "Blue Partner Key",
+      "placeholder": "Enter key",
+      "show": "Show",
+      "hide": "Hide",
+      "continue": "Continue",
+      "back": "Back",
+      "errors": {
+        "required": "Blue Partner Key is required",
+        "invalidFormat": "Enter a valid key format",
+        "saveFailed": "Failed to save Blue Partner Key"
+      }
+    },
+    "modelBundle": {
+      "downloadTitle": "Downloading models…",
+      "prepareTitle": "Preparing models…",
+      "extracting": "Extracting…",
+      "status": {
+        "idle": "Waiting to start…",
+        "requestingUrl": "Requesting download URL…",
+        "downloading": "Downloading package…",
+        "downloadingPercent": "Downloading package… {{percent}}",
+        "extracting": "Extracting package…",
+        "extractingFiles": "Extracting files… {{extracted}} / {{total}}",
+        "validating": "Validating installed models…",
+        "ready": "Models ready"
+      },
+      "diagnostics": {
+        "correlation": "Install ID:",
+        "pending": "pending",
+        "downloaded": "Downloaded: {{downloaded}} / {{total}}",
+        "currentFile": "Current file: {{file}}",
+        "unknown": "unknown",
+        "stalled": "No progress update for {{seconds}}s."
+      },
+      "retry": "Retry",
+      "redownload": "Re-download",
+      "backToKey": "Back to Key",
+      "errors": {
+        "requestingUrl": "Failed to request model package.",
+        "downloading": "Failed while downloading models.",
+        "extracting": "Failed while preparing models.",
+        "validating": "Model validation failed.",
+        "cleanup": "Model package cleanup did not complete."
       }
     }
   },
@@ -453,6 +502,37 @@
       "previous": "Previous",
       "next": "Next"
     },
+    "logs": {
+      "title": "Logs",
+      "loading": "Loading logs...",
+      "empty": "No logs yet for this session.",
+      "dropped": "Dropped: {{count}}",
+      "noMatches": "No logs match the current filters.",
+      "filters": {
+        "severity": "Severity",
+        "stage": "Stage",
+        "outcome": "Outcome",
+        "tag": "Tag",
+        "results": "Showing {{shown}} of {{total}}",
+        "reset": "Reset Filters"
+      },
+      "groups": {
+        "session": "Session",
+        "noSession": "No Session",
+        "collapse": "Collapse",
+        "expand": "Expand"
+      },
+      "actions": {
+        "exportSession": "Export Session JSON",
+        "refresh": "Refresh",
+        "clear": "Clear",
+        "copyEntry": "Copy entry",
+        "copyVisible": "Copy visible logs"
+      },
+      "tags": {
+        "uncategorized": "Uncategorized"
+      }
+    },
     "debug": {
       "title": "Debug",
       "logDirectory": {
@@ -476,6 +556,21 @@
         "description": "Sensitivity for custom word corrections"
       },
       "replayOnboarding": "Run Onboarding",
+      "settingsTransfer": {
+        "exportButton": "Copy Debug Settings",
+        "importButton": "Import Debug Settings",
+        "syncButton": "Sync Settings with Server",
+        "exportSuccess": "Debug settings copied to clipboard",
+        "exportError": "Failed to export debug settings",
+        "importSuccess": "Debug settings imported",
+        "importInvalid": "Invalid debug settings file",
+        "importError": "Failed to import debug settings",
+        "syncSuccess": "Settings synced from server",
+        "syncInvalid": "Server settings file is invalid",
+        "syncError": "Failed to sync settings from server: {{reason}}",
+        "syncEnvMissing": "BP_PROMPTS_METADATA_URL is not configured",
+        "syncMissingDefault": "Could not find default.json URL in server metadata"
+      },
       "localLlmHello": {
         "title": "Local LLM Hello World",
         "description": "Run an embedded llama.cpp prompt to verify local inference.",

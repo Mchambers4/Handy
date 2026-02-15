@@ -1,13 +1,18 @@
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use crate::managers::llm_models::LlmModelManager;
 use crate::settings::LocalTypeaheadPerformanceMode;
 use crate::llm_inference::acquire_llm_inference_permit;
 use crate::local_llm::{
     mark_llama_server_active, mark_llama_server_idle, mark_llama_server_none,
+    prepare_llama_server_binary_for_spawn,
 };
 use log::{debug, info, warn};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -100,7 +105,43 @@ impl LlmManager {
         }
     }
 
+    fn emit_llm_telemetry(
+        &self,
+        outcome: TelemetryOutcome,
+        level: DebugLogSeverity,
+        message: &str,
+        duration_ms: Option<u64>,
+    ) {
+        if let Some(debug_logs_manager) = self.app_handle.try_state::<Arc<DebugLogsManager>>() {
+            let mut safe_context = HashMap::new();
+            safe_context.insert("component".to_string(), "llm_manager".to_string());
+
+            let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                level,
+                event: "llm.suggest".to_string(),
+                stage: TelemetryStage::Llm,
+                outcome,
+                tag: "architectural.manager".to_string(),
+                message: message.to_string(),
+                source: Some("llm.manager".to_string()),
+                context: None,
+                session_id: None,
+                entity_ids: None,
+                duration_ms,
+                error: None,
+                safe_context: Some(safe_context),
+            });
+        }
+    }
+
     pub async fn suggest(&self, request: LlmSuggestRequest) -> Result<LlmSuggestResponse, String> {
+        self.emit_llm_telemetry(
+            TelemetryOutcome::Started,
+            DebugLogSeverity::Debug,
+            "LLM suggestion started",
+            None,
+        );
+
         let _permit = self
             .generation_semaphore
             .acquire()
@@ -124,6 +165,12 @@ impl LlmManager {
         let prompt = request.context_text.clone();
         let prefix = request.prefix.clone();
         if prompt.trim().is_empty() {
+            self.emit_llm_telemetry(
+                TelemetryOutcome::Cancelled,
+                DebugLogSeverity::Warn,
+                "LLM suggestion skipped because prompt was empty",
+                None,
+            );
             return Ok(LlmSuggestResponse {
                 request_id,
                 suggestion_text: String::new(),
@@ -159,6 +206,12 @@ impl LlmManager {
             .await
             .map_err(|e| {
                 mark_llama_server_none();
+                self.emit_llm_telemetry(
+                    TelemetryOutcome::Error,
+                    DebugLogSeverity::Error,
+                    "LLM server request failed",
+                    None,
+                );
                 format!("Failed to call llama-server: {}", e)
             })?;
 
@@ -167,6 +220,12 @@ impl LlmManager {
             mark_llama_server_idle();
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
+            self.emit_llm_telemetry(
+                TelemetryOutcome::Error,
+                DebugLogSeverity::Error,
+                "LLM server returned non-success status",
+                Some(latency_ms),
+            );
             return Err(format!("llama-server returned {}: {}", status, body));
         }
 
@@ -175,6 +234,12 @@ impl LlmManager {
             .await
             .map_err(|e| {
                 mark_llama_server_idle();
+                self.emit_llm_telemetry(
+                    TelemetryOutcome::Error,
+                    DebugLogSeverity::Error,
+                    "LLM response parse failed",
+                    Some(latency_ms),
+                );
                 format!("Failed to parse llama-server response: {}", e)
             })?;
 
@@ -203,6 +268,13 @@ impl LlmManager {
         };
 
         mark_llama_server_idle();
+
+        self.emit_llm_telemetry(
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "LLM suggestion completed",
+            Some(latency_ms),
+        );
 
         Ok(LlmSuggestResponse {
             request_id,
@@ -307,6 +379,8 @@ impl LlmManager {
         let mut guard = self.server_process.lock().await;
         if guard.as_ref().is_none() {
             let server_binary = self.resolve_llama_server_binary()?;
+            let runtime_binary =
+                prepare_llama_server_binary_for_spawn(&self.app_handle, &server_binary)?;
 
             let ctx_size = performance_mode
                 .unwrap_or(LocalTypeaheadPerformanceMode::Quality);
@@ -326,7 +400,10 @@ impl LlmManager {
                         .min(4)
                 });
 
-            let mut command = Command::new(server_binary);
+            let mut command = Command::new(&runtime_binary);
+            if let Some(runtime_dir) = runtime_binary.parent() {
+                command.current_dir(runtime_dir);
+            }
             command
                 .arg("-m")
                 .arg(model_path)

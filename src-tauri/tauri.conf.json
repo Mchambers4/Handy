@@ -65,6 +65,11 @@
         "bundleMediaFramework": true,
         "files": {}
       }
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/installer-hooks.nsh"
+      }
     }
   },
   "plugins": {

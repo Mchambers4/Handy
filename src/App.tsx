@@ -10,7 +10,11 @@ import {
 import "./App.css";
 import AccessibilityPermissions from "./components/AccessibilityPermissions";
 import Footer from "./components/footer";
-import { AccessibilityOnboarding, BootGate } from "./components/onboarding";
+import {
+  AccessibilityOnboarding,
+  BootGate,
+  PartnerKeyOnboarding,
+} from "./components/onboarding";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -19,7 +23,7 @@ import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 import { REPLAY_ONBOARDING_EVENT } from "@/lib/constants/uiEvents";
 
-type OnboardingStep = "accessibility" | "boot" | "done";
+type OnboardingStep = "partnerKey" | "accessibility" | "boot" | "done";
 
 type QuickHotkeyInterviewActivationPayload = {
   recording_id: number;
@@ -41,9 +45,13 @@ function App() {
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(
     null,
   );
+  const [hasPartnerKey, setHasPartnerKey] = useState(false);
+  const [onboardingPartnerKey, setOnboardingPartnerKey] = useState<string | null>(
+    null,
+  );
   const [currentSection, setCurrentSection] =
     useState<SidebarSection>("general");
-  const { settings, updateSetting } = useSettings();
+  const { settings, updateSetting, getTtsProviderSettings } = useSettings();
   const direction = getLanguageDirection(i18n.language);
   const refreshAudioDevices = useSettingsStore(
     (state) => state.refreshAudioDevices,
@@ -52,7 +60,8 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
-  const isNotesSection = currentSection === "notes";
+  const isFullWidthSection =
+    currentSection === "notes" || currentSection === "logs";
 
   useEffect(() => {
     if (!isSectionEnabled(currentSection, settings)) {
@@ -188,6 +197,24 @@ function App() {
 
   const checkOnboardingStatus = async () => {
     try {
+      let hasExistingPartnerKey = false;
+
+      try {
+        const providerSettings = await getTtsProviderSettings();
+        hasExistingPartnerKey = Boolean(
+          providerSettings.external?.tokenApiKeyMasked?.trim(),
+        );
+      } catch (keyError) {
+        console.warn("Failed to check TTS provider key state:", keyError);
+      }
+
+      setHasPartnerKey(hasExistingPartnerKey);
+
+      if (!hasExistingPartnerKey) {
+        setOnboardingStep("partnerKey");
+        return;
+      }
+
       if (platform() === "macos") {
         try {
           const [hasAccessibility, hasMicrophone] = await Promise.all([
@@ -216,6 +243,15 @@ function App() {
     }
   };
 
+  const handlePartnerKeyComplete = (apiKey: string) => {
+    setOnboardingPartnerKey(apiKey);
+    setHasPartnerKey(true);
+    checkOnboardingStatus().catch((error) => {
+      console.error("Failed to refresh onboarding status:", error);
+      setOnboardingStep("partnerKey");
+    });
+  };
+
   const handleAccessibilityComplete = () => {
     checkOnboardingStatus().catch((error) => {
       console.error("Failed to refresh onboarding status:", error);
@@ -225,13 +261,23 @@ function App() {
 
   const handleReplayOnboarding = () => {
     hasCompletedPostOnboardingInit.current = false;
+    setOnboardingPartnerKey(null);
+    setHasPartnerKey(false);
+    setOnboardingStep("partnerKey");
+  };
+  const handleAccessibilityBack = () => {
+    setOnboardingStep("partnerKey");
+  };
+
+  const handleBootBack = () => {
     if (platform() === "macos") {
       setOnboardingStep("accessibility");
       return;
     }
 
-    setOnboardingStep("boot");
+    setOnboardingStep("partnerKey");
   };
+
 
   const handleBootOnboardingComplete = () => {
     setOnboardingStep("done");
@@ -257,12 +303,27 @@ function App() {
     return null;
   }
 
+  if (onboardingStep === "partnerKey") {
+    return <PartnerKeyOnboarding onComplete={handlePartnerKeyComplete} />;
+  }
+
   if (onboardingStep === "accessibility") {
-    return <AccessibilityOnboarding onComplete={handleAccessibilityComplete} />;
+    return (
+      <AccessibilityOnboarding
+        onComplete={handleAccessibilityComplete}
+        onBack={hasPartnerKey ? undefined : handleAccessibilityBack}
+      />
+    );
   }
 
   if (onboardingStep === "boot") {
-    return <BootGate onComplete={handleBootOnboardingComplete} />;
+    return (
+      <BootGate
+        apiKey={onboardingPartnerKey}
+        onComplete={handleBootOnboardingComplete}
+        onBack={platform() === "macos" || !hasPartnerKey ? handleBootBack : undefined}
+      />
+    );
   }
 
   return (
@@ -291,7 +352,7 @@ function App() {
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">
-            {isNotesSection ? (
+            {isFullWidthSection ? (
               renderSettingsContent(currentSection, settings)
             ) : (
               <div className="flex flex-col items-center p-4 gap-4">

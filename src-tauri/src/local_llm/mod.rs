@@ -1,5 +1,7 @@
 mod qa;
 #[cfg(feature = "internal-llm")]
+mod runtime;
+#[cfg(feature = "internal-llm")]
 mod runner;
 #[cfg(not(feature = "internal-llm"))]
 mod runner_stub;
@@ -37,6 +39,9 @@ pub use server_stub::prewarm_llama_server;
 pub use server::shutdown_llama_server_on_exit;
 #[cfg(not(feature = "internal-llm"))]
 pub use server_stub::shutdown_llama_server_on_exit;
+
+#[cfg(feature = "internal-llm")]
+pub use runtime::prepare_llama_server_binary_for_spawn;
 
 #[cfg(all(test, feature = "internal-llm"))]
 mod tests;

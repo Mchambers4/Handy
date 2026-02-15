@@ -82,7 +82,7 @@ describe("BootGate failure handling", () => {
   });
 
   it("shows failure details and diagnostics location", async () => {
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     fireEvent.click(screen.getByText("bootProvisioning.viewDetails"));
 
@@ -97,7 +97,7 @@ describe("BootGate failure handling", () => {
   });
 
   it("triggers retry action from CTA", async () => {
-    render(<BootGate onComplete={vi.fn()} />);
+    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     fireEvent.click(screen.getByText("bootProvisioning.retry"));
 

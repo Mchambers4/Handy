@@ -1,14 +1,18 @@
 use crate::audio_toolkit::{apply_custom_words, filter_transcription_output};
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use crate::managers::model::{EngineType, ModelManager};
 use crate::settings::{get_settings, ModelUnloadTimeout};
 use anyhow::Result;
 use log::{debug, error, info, warn};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use transcribe_rs::{
     engines::{
         moonshine::{ModelVariant, MoonshineEngine, MoonshineModelParams},
@@ -134,9 +138,44 @@ impl TranscriptionManager {
         engine.is_some()
     }
 
+    fn emit_telemetry(
+        &self,
+        outcome: TelemetryOutcome,
+        level: DebugLogSeverity,
+        message: &str,
+        duration_ms: Option<u64>,
+    ) {
+        if let Some(debug_logs_manager) = self.app_handle.try_state::<Arc<DebugLogsManager>>() {
+            let mut safe_context = HashMap::new();
+            safe_context.insert("component".to_string(), "transcription_manager".to_string());
+
+            let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                level,
+                event: "asr.lifecycle".to_string(),
+                stage: TelemetryStage::Asr,
+                outcome,
+                tag: "feature.capture".to_string(),
+                message: message.to_string(),
+                source: Some("transcription.manager".to_string()),
+                context: None,
+                session_id: None,
+                entity_ids: None,
+                duration_ms,
+                error: None,
+                safe_context: Some(safe_context),
+            });
+        }
+    }
+
     pub fn unload_model(&self) -> Result<()> {
         let unload_start = std::time::Instant::now();
         debug!("Starting to unload model");
+        self.emit_telemetry(
+            TelemetryOutcome::Started,
+            DebugLogSeverity::Debug,
+            "Model unload started",
+            None,
+        );
 
         {
             let mut engine = self.engine.lock().unwrap();
@@ -170,6 +209,12 @@ impl TranscriptionManager {
             "Model unloaded manually (took {}ms)",
             unload_duration.as_millis()
         );
+        self.emit_telemetry(
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "Model unload completed",
+            Some(unload_duration.as_millis() as u64),
+        );
         Ok(())
     }
 
@@ -189,6 +234,12 @@ impl TranscriptionManager {
     pub fn load_model(&self, model_id: &str) -> Result<()> {
         let load_start = std::time::Instant::now();
         debug!("Starting to load model: {}", model_id);
+        self.emit_telemetry(
+            TelemetryOutcome::Started,
+            DebugLogSeverity::Info,
+            "Model load started",
+            None,
+        );
 
         // Emit loading started event
         let _ = self.app_handle.emit(
@@ -313,6 +364,12 @@ impl TranscriptionManager {
             model_id,
             load_duration.as_millis()
         );
+        self.emit_telemetry(
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "Model load completed",
+            Some(load_duration.as_millis() as u64),
+        );
         Ok(())
     }
 
@@ -352,12 +409,24 @@ impl TranscriptionManager {
         );
 
         let st = std::time::Instant::now();
+        self.emit_telemetry(
+            TelemetryOutcome::Started,
+            DebugLogSeverity::Debug,
+            "Transcription started",
+            None,
+        );
 
         debug!("Audio vector length: {}", audio.len());
 
         if audio.is_empty() {
             debug!("Empty audio vector");
             self.maybe_unload_immediately("empty audio");
+            self.emit_telemetry(
+                TelemetryOutcome::Cancelled,
+                DebugLogSeverity::Warn,
+                "Transcription skipped because audio was empty",
+                None,
+            );
             return Ok(String::new());
         }
 
@@ -453,6 +522,12 @@ impl TranscriptionManager {
             "Transcription completed in {}ms{}",
             (et - st).as_millis(),
             translation_note
+        );
+        self.emit_telemetry(
+            TelemetryOutcome::Success,
+            DebugLogSeverity::Info,
+            "Transcription completed",
+            Some((et - st).as_millis() as u64),
         );
 
         let final_result = filtered_result;

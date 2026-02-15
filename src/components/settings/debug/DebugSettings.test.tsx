@@ -12,6 +12,9 @@ import { REPLAY_ONBOARDING_EVENT } from "@/lib/constants/uiEvents";
 const mockGetTtsProviderSettings = vi.fn();
 const mockUpdateTtsProviderSettings = vi.fn();
 const mockRefreshSettings = vi.fn();
+const mockUpdateSetting = vi.fn();
+const mockUpdateBinding = vi.fn();
+const mockSetPostProcessProvider = vi.fn();
 let mockProviderMode: "internal" | "external" = "internal";
 
 vi.mock("@tauri-apps/plugin-os", () => ({
@@ -41,6 +44,10 @@ vi.mock("../../../hooks/useSettings", () => ({
     getTtsProviderSettings: mockGetTtsProviderSettings,
     updateTtsProviderSettings: mockUpdateTtsProviderSettings,
     refreshSettings: mockRefreshSettings,
+    updateSetting: mockUpdateSetting,
+    updateBinding: mockUpdateBinding,
+    setPostProcessProvider: mockSetPostProcessProvider,
+    settings: null,
   }),
 }));
 
@@ -86,6 +93,9 @@ describe("DebugSettings TTS provider selector", () => {
     mockGetTtsProviderSettings.mockReset();
     mockUpdateTtsProviderSettings.mockReset();
     mockRefreshSettings.mockReset();
+    mockUpdateSetting.mockReset();
+    mockUpdateBinding.mockReset();
+    mockSetPostProcessProvider.mockReset();
 
     mockGetTtsProviderSettings.mockResolvedValue({
       mode: "internal",
@@ -160,5 +170,25 @@ describe("DebugSettings TTS provider selector", () => {
     const lastCall = dispatchSpy.mock.calls[dispatchSpy.mock.calls.length - 1];
     const eventArg = lastCall?.[0];
     expect(eventArg?.type).toBe(REPLAY_ONBOARDING_EVENT);
+  });
+
+  it("renders settings transfer actions", () => {
+    render(<DebugSettings />);
+
+    expect(
+      screen.getByRole("button", {
+        name: "settings.debug.settingsTransfer.exportButton",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "settings.debug.settingsTransfer.importButton",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "settings.debug.settingsTransfer.syncButton",
+      }),
+    ).toBeInTheDocument();
   });
 });

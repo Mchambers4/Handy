@@ -1,4 +1,5 @@
 use crate::llm_inference::acquire_llm_inference_permit;
+use crate::local_llm::prepare_llama_server_binary_for_spawn;
 use crate::managers::llm_models::LlmModelManager;
 use crate::local_llm::LocalLlmHelloSettings;
 use log::{info, warn};
@@ -303,8 +304,11 @@ async fn ensure_server_running(
 
         if guard.is_none() {
             let server_binary = resolve_llama_server_binary(app)?;
-            validate_llama_server_runtime(&server_binary)?;
-            let mut command = Command::new(server_binary);
+            let runtime_binary = prepare_llama_server_binary_for_spawn(app, &server_binary)?;
+            let mut command = Command::new(&runtime_binary);
+            if let Some(runtime_dir) = runtime_binary.parent() {
+                command.current_dir(runtime_dir);
+            }
             apply_llama_server_spawn_config(&mut command, model_path, server_url);
 
             let child = command
@@ -370,43 +374,6 @@ async fn ensure_server_running(
     } else {
         Err("llama-server did not become ready".to_string())
     }
-}
-
-fn validate_llama_server_runtime(server_binary: &Path) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        if cfg!(debug_assertions) {
-            return Ok(());
-        }
-
-        let required = ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"];
-
-        let mut missing = Vec::new();
-        for dll in required {
-            let dll_exists = server_binary
-                .parent()
-                .map(|parent| parent.join(dll).exists())
-                .unwrap_or(false);
-
-            if !dll_exists {
-                missing.push(dll);
-            }
-        }
-
-        if !missing.is_empty() {
-            let server_dir = server_binary
-                .parent()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "<unknown>".to_string());
-            return Err(format!(
-                "llama-server runtime dependency missing: {}. Ensure these DLLs are bundled next to llama-server.exe in {}.",
-                missing.join(", "),
-                server_dir
-            ));
-        }
-    }
-
-    Ok(())
 }
 
 async fn check_server_ready(http_client: &Client, base_url: &str) -> bool {

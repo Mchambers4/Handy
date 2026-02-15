@@ -13,6 +13,46 @@ fn main() {
     tauri_build::build()
 }
 
+fn is_debug_build() -> bool {
+    std::env::var("PROFILE").ok().as_deref() == Some("debug")
+        || std::env::var("CARGO_CFG_DEBUG_ASSERTIONS").ok().is_some()
+}
+
+fn env_truthy(name: &str) -> bool {
+    std::env::var(name)
+        .ok()
+        .map(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+        .unwrap_or(false)
+}
+
+fn should_fail_fast_on_dll_copy_error() -> bool {
+    is_debug_build() && env_truthy("HANDY_DLL_COPY_FAIL_FAST")
+}
+
+#[cfg(target_os = "windows")]
+fn report_windows_dll_copy_error(source: &std::path::Path, destination: &std::path::Path, err: &std::io::Error) {
+    println!(
+        "cargo:warning=ERROR: DLL copy failed: {} -> {} ({})",
+        source.display(),
+        destination.display(),
+        err
+    );
+
+    if should_fail_fast_on_dll_copy_error() {
+        panic!(
+            "HANDY_DLL_COPY_FAIL_FAST=1 set and DLL copy failed: {} -> {} ({})",
+            source.display(),
+            destination.display(),
+            err
+        );
+    }
+}
+
 fn copy_bundled_piper_binary() {
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -166,10 +206,12 @@ fn copy_bundled_piper_binary() {
         return;
     }
 
-    println!(
-        "cargo:warning=Bundled Piper binary from {}",
-        source_binary.display()
-    );
+    if env_truthy("HANDY_VERBOSE_BUILD") {
+        eprintln!(
+            "Bundled Piper binary from {}",
+            source_binary.display()
+        );
+    }
 
     copy_piper_runtime_assets(&source_binary, &resources_dir);
 
@@ -419,15 +461,55 @@ fn build_llama_cpp() {
         let profile = std::env::var("PROFILE").unwrap_or_else(|_| "debug".to_string());
         let output_dir = target_dir.join(&profile);
 
+        if let Err(err) = std::fs::create_dir_all(&output_dir) {
+            println!(
+                "cargo:warning=ERROR: Failed to create target output directory for DLL copies {}: {}",
+                output_dir.display(),
+                err
+            );
+            if should_fail_fast_on_dll_copy_error() {
+                panic!(
+                    "HANDY_DLL_COPY_FAIL_FAST=1 set and output directory creation failed: {}",
+                    err
+                );
+            }
+        }
+
         let candidate_dirs = [dst.join("bin"), dst.join("lib")];
+        let mut missing_dlls: Vec<&str> = Vec::new();
+        let mut failed_dll_copies = 0usize;
         for dll_name in ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"] {
+            let mut found_path = None;
             for dir in &candidate_dirs {
                 let candidate = dir.join(dll_name);
                 if candidate.exists() {
-                    let _ = std::fs::copy(&candidate, output_dir.join(dll_name));
+                    found_path = Some(candidate);
                     break;
                 }
             }
+
+            let Some(source_path) = found_path else {
+                missing_dlls.push(dll_name);
+                println!(
+                    "cargo:warning=ERROR: Missing expected llama runtime DLL in build output: {}",
+                    dll_name
+                );
+                continue;
+            };
+
+            let destination_path = output_dir.join(dll_name);
+            if let Err(err) = std::fs::copy(&source_path, &destination_path) {
+                failed_dll_copies += 1;
+                report_windows_dll_copy_error(&source_path, &destination_path, &err);
+            }
+        }
+
+        if is_debug_build() && (!missing_dlls.is_empty() || failed_dll_copies > 0) {
+            println!(
+                "cargo:warning=DEBUG lock-probe hint: llama DLL staging had issues (missing: {}, copy failures: {}). Set HANDY_DLL_COPY_FAIL_FAST=1 to fail immediately.",
+                missing_dlls.len(),
+                failed_dll_copies
+            );
         }
     }
 
@@ -527,6 +609,9 @@ fn copy_llama_server_runtime_dlls(server_path: &std::path::Path, resources_dir: 
         return;
     };
 
+    let mut attempted_copies = 0usize;
+    let mut failed_copies = 0usize;
+
     for entry in entries.flatten() {
         let path = entry.path();
         if path
@@ -539,13 +624,20 @@ fn copy_llama_server_runtime_dlls(server_path: &std::path::Path, resources_dir: 
                 continue;
             };
             let output_path = resources_dir.join(file_name);
+            attempted_copies += 1;
             if let Err(err) = fs::copy(&path, &output_path) {
-                println!(
-                    "cargo:warning=Failed to copy llama-server dependency {}: {err}",
-                    path.display()
-                );
+                failed_copies += 1;
+                report_windows_dll_copy_error(&path, &output_path, &err);
             }
         }
+    }
+
+    if failed_copies > 0 {
+        println!(
+            "cargo:warning=ERROR: llama-server runtime DLL copy completed with failures (attempted: {}, failed: {}).",
+            attempted_copies,
+            failed_copies
+        );
     }
 }
 

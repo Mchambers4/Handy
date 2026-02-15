@@ -1,0 +1,174 @@
+openapi: 3.0.3
+info:
+  title: Handy Debug Logs Contract
+  version: 0.1.0
+  description: |
+    Contract for debug-mode in-app diagnostic log visibility.
+    This contract models backend interfaces consumed by the Logs view.
+servers:
+  - url: tauri://localhost
+paths:
+  /debug/logs/snapshot:
+    get:
+      summary: Get initial logs feed snapshot
+      operationId: getDebugLogsSnapshot
+      parameters:
+        - in: query
+          name: severity
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Severity'
+            style: form
+            explode: true
+        - in: query
+          name: tag
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            style: form
+            explode: true
+      responses:
+        '200':
+          description: Snapshot returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogsFeedSnapshot'
+  /debug/logs/stream:
+    get:
+      summary: Subscribe to live debug log events
+      operationId: subscribeDebugLogs
+      description: |
+        Represents an event-stream subscription (mapped to Tauri event/listener mechanics).
+      responses:
+        '200':
+          description: Event stream established
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/DiagnosticEvent'
+  /debug/logs/taxonomy:
+    get:
+      summary: Get current flat tag taxonomy
+      operationId: getDebugLogTaxonomy
+      responses:
+        '200':
+          description: Taxonomy returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagTaxonomy'
+components:
+  schemas:
+    Severity:
+      type: string
+      enum: [debug, info, warn, error]
+    DiagnosticEvent:
+      type: object
+      required: [id, timestamp, severity, tag, message]
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: integer
+          format: int64
+          description: Epoch milliseconds
+        severity:
+          $ref: '#/components/schemas/Severity'
+        tag:
+          type: string
+          description: Taxonomy-approved tag value; unknown source tags are normalized to uncategorized.
+          example: architectural.manager
+        message:
+          type: string
+        source:
+          type: string
+          nullable: true
+        context:
+          type: string
+          nullable: true
+      example:
+        id: evt-42
+        timestamp: 1739642462000
+        severity: info
+        tag: uncategorized
+        message: Unknown tag normalized to fallback taxonomy tag
+        source: core
+        context: null
+    TagTaxonomy:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+        version:
+          type: string
+          nullable: true
+      example:
+        tags:
+          - feature.capture
+          - feature.history
+          - feature.notes
+          - operational.sync
+          - operational.audio
+          - operational.shortcut
+          - architectural.command
+          - architectural.manager
+          - uncategorized
+        version: v1
+    LogsFeedSnapshot:
+      type: object
+      required:
+        - events
+        - available_severities
+        - available_tags
+        - buffer_capacity
+        - dropped_count
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiagnosticEvent'
+        available_severities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Severity'
+        available_tags:
+          type: array
+          items:
+            type: string
+        buffer_capacity:
+          type: integer
+          minimum: 1
+        dropped_count:
+          type: integer
+          minimum: 0
+      example:
+        events:
+          - id: evt-1
+            timestamp: 1739642462000
+            severity: info
+            tag: architectural.manager
+            message: Debug log manager initialized
+            source: core
+            context: null
+        available_severities: [debug, info, warn, error]
+        available_tags:
+          - feature.capture
+          - feature.history
+          - feature.notes
+          - operational.sync
+          - operational.audio
+          - operational.shortcut
+          - architectural.command
+          - architectural.manager
+          - uncategorized
+        buffer_capacity: 5000
+        dropped_count: 0

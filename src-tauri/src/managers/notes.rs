@@ -1,4 +1,7 @@
 use anyhow::Result;
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use chrono::{TimeZone, Utc};
 use log::{debug, error, info};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -6,6 +9,7 @@ use rusqlite_migration::{Migrations, M};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
@@ -242,6 +246,11 @@ impl NotesManager {
         }
 
         info!("Starting notes sync attempt");
+        self.emit_debug_log(
+            DebugLogSeverity::Info,
+            "operational.sync",
+            "Starting notes sync attempt".to_string(),
+        );
 
         let notes_to_sync = self.get_notes_to_sync()?;
         debug!("Found {} notes to sync", notes_to_sync.len());
@@ -251,6 +260,11 @@ impl NotesManager {
         }
 
         info!("Notes sync attempt completed");
+        self.emit_debug_log(
+            DebugLogSeverity::Info,
+            "operational.sync",
+            "Notes sync attempt completed".to_string(),
+        );
         Ok(())
     }
 
@@ -282,11 +296,21 @@ impl NotesManager {
             Ok(()) => {
                 self.update_sync_status(&note.id, "synced", None)?;
                 info!("Successfully synced note {}", note.id);
+                self.emit_debug_log(
+                    DebugLogSeverity::Info,
+                    "operational.sync",
+                    format!("Successfully synced note {}", note.id),
+                );
             }
             Err(e) => {
                 let error_msg = e.to_string();
                 self.update_sync_status(&note.id, "failed", Some(&error_msg))?;
                 error!("Failed to sync note {}: {}", note.id, error_msg);
+                self.emit_debug_log(
+                    DebugLogSeverity::Error,
+                    "operational.sync",
+                    format!("Failed to sync note {}: {}", note.id, error_msg),
+                );
             }
         }
 
@@ -356,6 +380,33 @@ impl NotesManager {
             params![note_id],
         )?;
         Ok(())
+    }
+
+    fn emit_debug_log(&self, severity: DebugLogSeverity, tag: &str, message: String) {
+        if let Some(debug_logs_manager) = self.app_handle.try_state::<Arc<DebugLogsManager>>() {
+            let outcome = match severity {
+                DebugLogSeverity::Error => TelemetryOutcome::Error,
+                DebugLogSeverity::Warn => TelemetryOutcome::Cancelled,
+                DebugLogSeverity::Info => TelemetryOutcome::Success,
+                DebugLogSeverity::Debug => TelemetryOutcome::Progress,
+            };
+
+            let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                level: severity,
+                event: "notes.lifecycle".to_string(),
+                stage: TelemetryStage::Sync,
+                outcome,
+                tag: tag.to_string(),
+                message,
+                source: Some("notes.manager".to_string()),
+                context: None,
+                session_id: None,
+                entity_ids: None,
+                duration_ms: None,
+                error: None,
+                safe_context: None,
+            });
+        }
     }
 
     fn update_sync_status(&self, note_id: &str, status: &str, error: Option<&str>) -> Result<()> {

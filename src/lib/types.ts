@@ -60,6 +60,62 @@ export interface ProvisioningState {
   canRetry: boolean;
 }
 
+export type ModelBundlePhase =
+  | "idle"
+  | "requesting_url"
+  | "downloading"
+  | "extracting"
+  | "validating"
+  | "success"
+  | "error";
+
+export interface InstallModelBundleRequest {
+  apiKey: string;
+  version: string;
+  packageFilename?: string;
+}
+
+export interface InstalledModelBundleFolders {
+  models: string;
+  ttsModels: string;
+  llmModels: string;
+}
+
+export interface InstallModelBundleResponse {
+  correlationId: string;
+  version: string;
+  appDataDir: string;
+  folders: InstalledModelBundleFolders;
+  cleanupDeleted?: boolean | null;
+}
+
+export interface ModelBundleProgressEvent {
+  phase: "download" | "extract";
+  downloadedBytes?: number;
+  totalBytes?: number;
+  percent?: number;
+  speedBps?: number;
+  etaSeconds?: number;
+  currentFile?: string;
+  extractedCount?: number;
+  totalCount?: number;
+}
+
+export interface ModelBundleErrorEvent {
+  phase: "requesting_url" | "downloading" | "extracting" | "validating" | "cleanup";
+  errorCode: string;
+  message: string;
+  retryable?: boolean;
+  correlationId?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface ModelBundleInstalledEvent {
+  version: string;
+  appDataDir: string;
+  folders: InstalledModelBundleFolders;
+}
+
 export type TtsProviderMode = "internal" | "external";
 
 export interface ExternalTtsSettings {

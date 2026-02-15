@@ -4,7 +4,13 @@ import { Input } from "@/components/ui/Input";
 import { SettingContainer } from "@/components/ui";
 import { useSettings } from "../../hooks/useSettings";
 
-export const UserIdentitySettings: React.FC = () => {
+interface UserIdentitySettingsProps {
+  tooltipInTabOrder?: boolean;
+}
+
+export const UserIdentitySettings: React.FC<UserIdentitySettingsProps> = ({
+  tooltipInTabOrder = true,
+}) => {
   const { t } = useTranslation();
   const { getSetting, updateSetting, isUpdating } = useSettings();
   const username = getSetting("username") || "";
@@ -40,6 +46,7 @@ export const UserIdentitySettings: React.FC = () => {
         descriptionMode="tooltip"
         layout="horizontal"
         grouped={true}
+        tooltipInTabOrder={tooltipInTabOrder}
       >
         <Input
           type="text"
@@ -63,6 +70,7 @@ export const UserIdentitySettings: React.FC = () => {
         descriptionMode="tooltip"
         layout="horizontal"
         grouped={true}
+        tooltipInTabOrder={tooltipInTabOrder}
       >
         <Input
           type="text"
@@ -86,6 +94,7 @@ export const UserIdentitySettings: React.FC = () => {
         descriptionMode="tooltip"
         layout="horizontal"
         grouped={true}
+        tooltipInTabOrder={tooltipInTabOrder}
       >
         <Input
           type="text"
@@ -109,6 +118,7 @@ export const UserIdentitySettings: React.FC = () => {
         descriptionMode="tooltip"
         layout="horizontal"
         grouped={true}
+        tooltipInTabOrder={tooltipInTabOrder}
       >
         <Input
           type="text"

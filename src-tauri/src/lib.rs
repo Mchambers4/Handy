@@ -25,9 +25,13 @@ use tauri_specta::{collect_commands, Builder};
 
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
+use managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::model_bundle::ModelBundleManager;
 use managers::model_boot::ModelBootManager;
 use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
@@ -197,6 +201,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let model_manager =
         Arc::new(ModelManager::new(app_handle).expect("Failed to initialize model manager"));
+    let model_bundle_manager = Arc::new(ModelBundleManager::new(app_handle));
     let llm_model_manager = Arc::new(
         LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"),
     );
@@ -207,6 +212,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
     let _ = history_manager.get_first_needs_attention_entry();
+    let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
@@ -227,15 +233,33 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
+    app_handle.manage(model_bundle_manager.clone());
     app_handle.manage(llm_model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(debug_logs_manager.clone());
     app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
     app_handle.manage(tts_manager.clone());
     app_handle.manage(model_boot_manager.clone());
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
+
+    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+        level: DebugLogSeverity::Info,
+        event: "system.bootstrap".to_string(),
+        stage: TelemetryStage::System,
+        outcome: TelemetryOutcome::Success,
+        tag: "architectural.manager".to_string(),
+        message: "Core managers initialized".to_string(),
+        source: Some("lib.initialize_core_logic".to_string()),
+        context: None,
+        session_id: None,
+        entity_ids: None,
+        duration_ms: None,
+        error: None,
+        safe_context: None,
+    });
 
     {
         let app_handle_clone = app_handle.clone();
@@ -244,12 +268,46 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             match crate::local_llm::prewarm_llama_server(&app_handle_clone).await {
                 Ok(()) => {
                     log::info!("Local llama-server prewarm complete");
+                    if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                        let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                            level: DebugLogSeverity::Info,
+                            event: "system.prewarm".to_string(),
+                            stage: TelemetryStage::System,
+                            outcome: TelemetryOutcome::Success,
+                            tag: "operational.sync".to_string(),
+                            message: "Local llama-server prewarm complete".to_string(),
+                            source: Some("lib.prewarm".to_string()),
+                            context: None,
+                            session_id: None,
+                            entity_ids: None,
+                            duration_ms: None,
+                            error: None,
+                            safe_context: None,
+                        });
+                    }
                 }
                 Err(err) => {
                     if err.contains("No downloaded local LLM model available for prewarm") {
                         log::info!("Local llama-server prewarm skipped: {}", err);
                     } else {
                         log::warn!("Local llama-server prewarm skipped: {}", err);
+                    }
+                    if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                        let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                            level: DebugLogSeverity::Warn,
+                            event: "system.prewarm".to_string(),
+                            stage: TelemetryStage::System,
+                            outcome: TelemetryOutcome::Error,
+                            tag: "operational.sync".to_string(),
+                            message: "Local llama-server prewarm skipped".to_string(),
+                            source: Some("lib.prewarm".to_string()),
+                            context: None,
+                            session_id: None,
+                            entity_ids: None,
+                            duration_ms: None,
+                            error: None,
+                            safe_context: None,
+                        });
                     }
                 }
             }
@@ -269,9 +327,43 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
             if let Err(e) = history_manager_clone.trigger_sync().await {
                 log::error!("Initial history sync failed: {}", e);
+                if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                        level: DebugLogSeverity::Warn,
+                        event: "sync.history".to_string(),
+                        stage: TelemetryStage::Sync,
+                        outcome: TelemetryOutcome::Error,
+                        tag: "operational.sync".to_string(),
+                        message: "Initial history sync failed".to_string(),
+                        source: Some("lib.periodic_sync".to_string()),
+                        context: None,
+                        session_id: None,
+                        entity_ids: None,
+                        duration_ms: None,
+                        error: None,
+                        safe_context: None,
+                    });
+                }
             }
             if let Err(e) = notes_manager_clone.trigger_sync().await {
                 log::error!("Initial notes sync failed: {}", e);
+                if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                        level: DebugLogSeverity::Warn,
+                        event: "sync.notes".to_string(),
+                        stage: TelemetryStage::Sync,
+                        outcome: TelemetryOutcome::Error,
+                        tag: "operational.sync".to_string(),
+                        message: "Initial notes sync failed".to_string(),
+                        source: Some("lib.periodic_sync".to_string()),
+                        context: None,
+                        session_id: None,
+                        entity_ids: None,
+                        duration_ms: None,
+                        error: None,
+                        safe_context: None,
+                    });
+                }
             }
 
             // Set up periodic sync every 5 minutes
@@ -464,6 +556,7 @@ pub fn run() {
         commands::open_recordings_folder,
         commands::open_log_dir,
         commands::open_app_data_dir,
+        commands::fetch_server_default_settings,
         commands::check_apple_intelligence_available,
         commands::initialize_enigo,
         commands::initialize_shortcuts,
@@ -471,6 +564,7 @@ pub fn run() {
         commands::model_boot::start_model_provisioning,
         commands::model_boot::get_model_provisioning_state,
         commands::model_boot::retry_failed_model_provisioning,
+        commands::model_bundle::install_model_bundle,
         commands::local_llm::run_local_llm_hello,
         commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,
@@ -523,6 +617,12 @@ pub fn run() {
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
         commands::history::trigger_sync_now,
+        commands::debug_logs::get_debug_logs_snapshot,
+        commands::debug_logs::get_debug_log_taxonomy,
+        commands::debug_logs::subscribe_debug_logs,
+        commands::debug_logs::telemetry_get_events,
+        commands::debug_logs::telemetry_clear_events,
+        commands::debug_logs::telemetry_export_session,
         commands::qa::list_qa_threads,
         commands::qa::get_qa_thread,
         commands::qa::start_qa_answer_recording,
@@ -544,12 +644,20 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     {
-        if std::env::var("HANDY_EXPORT_BINDINGS").is_ok() {
+        let export_bindings = std::env::var("HANDY_EXPORT_BINDINGS").is_ok();
+        let export_only = std::env::var("HANDY_EXPORT_BINDINGS_ONLY").is_ok();
+
+        if export_bindings {
             if let Err(err) = specta_builder.export(
                 Typescript::default().bigint(BigIntExportBehavior::Number),
                 "../src/bindings.ts",
             ) {
                 log::warn!("Skipping TypeScript bindings export: {err}");
+            }
+
+            if export_only {
+                log::info!("HANDY_EXPORT_BINDINGS_ONLY set; exiting after bindings export");
+                return;
             }
         }
     }
