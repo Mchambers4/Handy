@@ -15,6 +15,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 - In-memory session buffer only (no persistent log storage) (022-debug-log-view)
 - Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, serde/specta bindings, existing backend managers, Zustand store, i18next UI localization (023-telemetry-v1-signals)
 - Bounded local telemetry store persisted across app restarts (ring-buffer semantics) (023-telemetry-v1-signals)
+- Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, reqwest networking, zip archive handling in backend, serde/specta bindings, Zustand onboarding state, i18next UI localization (024-model-bundle-onboarding)
+- Filesystem under Tauri app-data directory (`models/`, `tts_models/`, `llm_models/`, temporary downloads) (024-model-bundle-onboarding)
 
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
@@ -63,9 +65,9 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 024-model-bundle-onboarding: Added Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, reqwest networking, zip archive handling in backend, serde/specta bindings, Zustand onboarding state, i18next UI localization
 - 023-telemetry-v1-signals: Added Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, serde/specta bindings, existing backend managers, Zustand store, i18next UI localization
 - 022-debug-log-view: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/event system, existing Rust managers, React + Zustand stores, i18next, existing Tailwind/component primitives
-- 021-archive-list-view: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, `rusqlite` + `rusqlite_migration`, Specta-generated command bindings, React + Zustand UI state, i18next translations
 
 
 <!-- MANUAL ADDITIONS START -->
