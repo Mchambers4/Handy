@@ -86,7 +86,7 @@ export interface InstallModelBundleResponse {
   version: string;
   appDataDir: string;
   folders: InstalledModelBundleFolders;
-  cleanupDeleted?: boolean;
+  cleanupDeleted?: boolean | null;
 }
 
 export interface ModelBundleProgressEvent {
