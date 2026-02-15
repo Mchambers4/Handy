@@ -9,6 +9,7 @@ import {
   Cog,
   FileText,
   Inbox,
+  ScrollText,
 } from "lucide-react";
 import appIcon from "../assets/icon.png";
 import { useSettings } from "../hooks/useSettings";
@@ -23,6 +24,7 @@ import {
 } from "./settings";
 import NotesView from "./notes/NotesView";
 import InboxView from "./inbox/InboxView";
+import { LogsView } from "./settings/debug/LogsView";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -82,6 +84,14 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.debug",
     icon: FlaskConical,
     component: DebugSettings,
+    enabled: (settings) =>
+      (settings?.debug_mode ?? false) &&
+      (import.meta.env.DEV || FEATURE_FLAGS.debug),
+  },
+  logs: {
+    labelKey: "sidebar.logs",
+    icon: ScrollText,
+    component: LogsView,
     enabled: (settings) =>
       (settings?.debug_mode ?? false) &&
       (import.meta.env.DEV || FEATURE_FLAGS.debug),

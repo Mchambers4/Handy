@@ -25,6 +25,7 @@ use tauri_specta::{collect_commands, Builder};
 
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
+use managers::debug_logs::{DebugLogSeverity, DebugLogsManager};
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
@@ -207,6 +208,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
     let _ = history_manager.get_first_needs_attention_entry();
+    let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
     let notes_manager =
         Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
@@ -230,12 +232,21 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(llm_model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(debug_logs_manager.clone());
     app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
     app_handle.manage(tts_manager.clone());
     app_handle.manage(model_boot_manager.clone());
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
+
+    let _ = debug_logs_manager.push_event(
+        "Debug log manager initialized".to_string(),
+        DebugLogSeverity::Info,
+        "architectural.manager".to_string(),
+        Some("core".to_string()),
+        None,
+    );
 
     {
         let app_handle_clone = app_handle.clone();
@@ -523,6 +534,9 @@ pub fn run() {
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
         commands::history::trigger_sync_now,
+        commands::debug_logs::get_debug_logs_snapshot,
+        commands::debug_logs::get_debug_log_taxonomy,
+        commands::debug_logs::subscribe_debug_logs,
         commands::qa::list_qa_threads,
         commands::qa::get_qa_thread,
         commands::qa::start_qa_answer_recording,

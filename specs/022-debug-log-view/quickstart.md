@@ -59,3 +59,18 @@ Expected result:
 - Frontend tests: `bun run test`
 - Frontend lint: `bun run lint`
 - Build validation: `bun run tauri build`
+
+## Validation Record (2026-02-15)
+
+- `cargo check --manifest-path src-tauri/Cargo.toml`: PASS
+- `bunx tsc --noEmit`: PASS
+- Bindings verification in `src/bindings.ts`:
+	- `getDebugLogsSnapshot`: present
+	- `getDebugLogTaxonomy`: present
+	- `subscribeDebugLogs`: present
+	- `DebugLogsSnapshot`/`DiagnosticEvent` types: present
+
+## Known Limitations
+
+- Phase 6 verification in this pass used compile/type and bindings checks; full end-to-end UI validation still requires interactive run-through in debug mode.
+- Quickstart command list still includes broader test/lint/build commands that were not all executed in this implementation pass.

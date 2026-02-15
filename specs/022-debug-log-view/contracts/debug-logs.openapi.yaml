@@ -81,15 +81,24 @@ components:
           $ref: '#/components/schemas/Severity'
         tag:
           type: string
+          description: Taxonomy-approved tag value; unknown source tags are normalized to uncategorized.
+          example: architectural.manager
         message:
           type: string
         source:
           type: string
           nullable: true
         context:
-          type: object
-          additionalProperties: true
+          type: string
           nullable: true
+      example:
+        id: evt-42
+        timestamp: 1739642462000
+        severity: info
+        tag: uncategorized
+        message: Unknown tag normalized to fallback taxonomy tag
+        source: core
+        context: null
     TagTaxonomy:
       type: object
       required: [tags]
@@ -102,30 +111,64 @@ components:
         version:
           type: string
           nullable: true
+      example:
+        tags:
+          - feature.capture
+          - feature.history
+          - feature.notes
+          - operational.sync
+          - operational.audio
+          - operational.shortcut
+          - architectural.command
+          - architectural.manager
+          - uncategorized
+        version: v1
     LogsFeedSnapshot:
       type: object
       required:
         - events
-        - availableSeverities
-        - availableTags
-        - bufferCapacity
-        - droppedCount
+        - available_severities
+        - available_tags
+        - buffer_capacity
+        - dropped_count
       properties:
         events:
           type: array
           items:
             $ref: '#/components/schemas/DiagnosticEvent'
-        availableSeverities:
+        available_severities:
           type: array
           items:
             $ref: '#/components/schemas/Severity'
-        availableTags:
+        available_tags:
           type: array
           items:
             type: string
-        bufferCapacity:
+        buffer_capacity:
           type: integer
           minimum: 1
-        droppedCount:
+        dropped_count:
           type: integer
           minimum: 0
+      example:
+        events:
+          - id: evt-1
+            timestamp: 1739642462000
+            severity: info
+            tag: architectural.manager
+            message: Debug log manager initialized
+            source: core
+            context: null
+        available_severities: [debug, info, warn, error]
+        available_tags:
+          - feature.capture
+          - feature.history
+          - feature.notes
+          - operational.sync
+          - operational.audio
+          - operational.shortcut
+          - architectural.command
+          - architectural.manager
+          - uncategorized
+        buffer_capacity: 5000
+        dropped_count: 0

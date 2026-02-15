@@ -15,6 +15,7 @@
     "postProcessing": "Post Process",
     "history": "Recordings",
     "archive": "Archive",
+    "logs": "Logs",
     "debug": "Debug",
     "about": "About"
   },
@@ -452,6 +453,22 @@
       "unarchive": "Unarchive",
       "previous": "Previous",
       "next": "Next"
+    },
+    "logs": {
+      "title": "Logs",
+      "loading": "Loading logs...",
+      "empty": "No logs yet for this session.",
+      "dropped": "Dropped: {{count}}",
+      "noMatches": "No logs match the current filters.",
+      "filters": {
+        "severity": "Severity",
+        "tag": "Tag",
+        "results": "Showing {{shown}} of {{total}}",
+        "reset": "Reset Filters"
+      },
+      "tags": {
+        "uncategorized": "Uncategorized"
+      }
     },
     "debug": {
       "title": "Debug",

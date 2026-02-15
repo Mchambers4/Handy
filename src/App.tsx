@@ -52,7 +52,8 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
-  const isNotesSection = currentSection === "notes";
+  const isFullWidthSection =
+    currentSection === "notes" || currentSection === "logs";
 
   useEffect(() => {
     if (!isSectionEnabled(currentSection, settings)) {
@@ -291,7 +292,7 @@ function App() {
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">
-            {isNotesSection ? (
+            {isFullWidthSection ? (
               renderSettingsContent(currentSection, settings)
             ) : (
               <div className="flex flex-col items-center p-4 gap-4">

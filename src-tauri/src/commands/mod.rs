@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod debug_logs;
 pub mod history;
 pub mod llm_models;
 pub mod local_llm;

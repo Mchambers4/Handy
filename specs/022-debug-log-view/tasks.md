@@ -29,15 +29,15 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T004 Define `DiagnosticEvent`, `Severity`, and `LogsFeedSnapshot` backend types in src-tauri/src/managers/debug_logs.rs
-- [ ] T005 Implement bounded in-memory `LogSessionBuffer` with oldest-first eviction in src-tauri/src/managers/debug_logs.rs
-- [ ] T006 Implement flat tag taxonomy source and fallback-tag normalization in src-tauri/src/managers/debug_logs.rs
-- [ ] T007 Implement severity normalization to `debug|info|warn|error` in src-tauri/src/managers/debug_logs.rs
-- [ ] T008 Add manager APIs for snapshot retrieval and stream subscription in src-tauri/src/managers/debug_logs.rs
-- [ ] T009 Expose debug-log commands (`get_snapshot`, `get_taxonomy`, `subscribe`) in src-tauri/src/commands/debug_logs.rs
-- [ ] T010 Register debug-log manager and command handlers in src-tauri/src/lib.rs
-- [ ] T011 Regenerate frontend command bindings for debug-log commands in src/bindings.ts
-- [ ] T012 Add frontend `DebugLogStore` state model for events/filter selections in src/stores/debugLogStore.ts
+- [x] T004 Define `DiagnosticEvent`, `Severity`, and `LogsFeedSnapshot` backend types in src-tauri/src/managers/debug_logs.rs
+- [x] T005 Implement bounded in-memory `LogSessionBuffer` with oldest-first eviction in src-tauri/src/managers/debug_logs.rs
+- [x] T006 Implement flat tag taxonomy source and fallback-tag normalization in src-tauri/src/managers/debug_logs.rs
+- [x] T007 Implement severity normalization to `debug|info|warn|error` in src-tauri/src/managers/debug_logs.rs
+- [x] T008 Add manager APIs for snapshot retrieval and stream subscription in src-tauri/src/managers/debug_logs.rs
+- [x] T009 Expose debug-log commands (`get_snapshot`, `get_taxonomy`, `subscribe`) in src-tauri/src/commands/debug_logs.rs
+- [x] T010 Register debug-log manager and command handlers in src-tauri/src/lib.rs
+- [x] T011 Regenerate frontend command bindings for debug-log commands in src/bindings.ts
+- [x] T012 Add frontend `DebugLogStore` state model for events/filter selections in src/stores/debugLogStore.ts
 
 **Checkpoint**: Foundation ready - user story implementation can begin.
 
@@ -51,14 +51,14 @@
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] Add debug-mode-gated Logs sidebar entry in src/components/Sidebar.tsx
-- [ ] T014 [US1] Wire Logs route/view registration in src/App.tsx
-- [ ] T015 [P] [US1] Create Logs view shell with live feed container in src/components/settings/debug/LogsView.tsx
-- [ ] T016 [P] [US1] Implement hook for snapshot load + live stream subscription in src/hooks/useDebugLogs.ts
-- [ ] T017 [US1] Connect `useDebugLogs` to `debugLogStore` append/update behavior in src/stores/debugLogStore.ts
-- [ ] T018 [US1] Implement chronological scrolling feed rendering with empty state in src/components/settings/debug/LogsView.tsx
-- [ ] T019 [US1] Add i18n labels for Logs nav/view/empty-state text in src/i18n/locales/en/translation.json
-- [ ] T020 [US1] Ensure Logs destination is hidden when debug mode is disabled in src/components/Sidebar.tsx
+- [x] T013 [US1] Add debug-mode-gated Logs sidebar entry in src/components/Sidebar.tsx
+- [x] T014 [US1] Wire Logs route/view registration in src/App.tsx
+- [x] T015 [P] [US1] Create Logs view shell with live feed container in src/components/settings/debug/LogsView.tsx
+- [x] T016 [P] [US1] Implement hook for snapshot load + live stream subscription in src/hooks/useDebugLogs.ts
+- [x] T017 [US1] Connect `useDebugLogs` to `debugLogStore` append/update behavior in src/stores/debugLogStore.ts
+- [x] T018 [US1] Implement chronological scrolling feed rendering with empty state in src/components/settings/debug/LogsView.tsx
+- [x] T019 [US1] Add i18n labels for Logs nav/view/empty-state text in src/i18n/locales/en/translation.json
+- [x] T020 [US1] Ensure Logs destination is hidden when debug mode is disabled in src/components/Sidebar.tsx
 
 **Checkpoint**: User Story 1 is independently functional and shippable as MVP.
 
@@ -72,14 +72,14 @@
 
 ### Implementation for User Story 2
 
-- [ ] T021 [US2] Add `LogFilterState` selectors/actions in src/stores/debugLogStore.ts
-- [ ] T022 [US2] Implement filtered feed derivation with OR-severity, OR-tag, AND-between logic in src/stores/debugLogStore.ts
-- [ ] T023 [P] [US2] Add multi-select severity filter UI controls in src/components/settings/debug/LogsView.tsx
-- [ ] T024 [P] [US2] Add multi-select tag filter UI controls in src/components/settings/debug/LogsView.tsx
-- [ ] T025 [US2] Populate filter option lists from snapshot taxonomy/severity in src/hooks/useDebugLogs.ts
-- [ ] T026 [US2] Bind filter controls to store actions and filtered feed rendering in src/components/settings/debug/LogsView.tsx
-- [ ] T027 [US2] Implement explicit no-match state and reset-filters action in src/components/settings/debug/LogsView.tsx
-- [ ] T028 [US2] Add i18n labels for filter controls and no-match state in src/i18n/locales/en/translation.json
+- [x] T021 [US2] Add `LogFilterState` selectors/actions in src/stores/debugLogStore.ts
+- [x] T022 [US2] Implement filtered feed derivation with OR-severity, OR-tag, AND-between logic in src/stores/debugLogStore.ts
+- [x] T023 [P] [US2] Add multi-select severity filter UI controls in src/components/settings/debug/LogsView.tsx
+- [x] T024 [P] [US2] Add multi-select tag filter UI controls in src/components/settings/debug/LogsView.tsx
+- [x] T025 [US2] Populate filter option lists from snapshot taxonomy/severity in src/hooks/useDebugLogs.ts
+- [x] T026 [US2] Bind filter controls to store actions and filtered feed rendering in src/components/settings/debug/LogsView.tsx
+- [x] T027 [US2] Implement explicit no-match state and reset-filters action in src/components/settings/debug/LogsView.tsx
+- [x] T028 [US2] Add i18n labels for filter controls and no-match state in src/i18n/locales/en/translation.json
 
 **Checkpoint**: User Stories 1 and 2 both work independently.
 
@@ -93,12 +93,12 @@
 
 ### Implementation for User Story 3
 
-- [ ] T029 [US3] Define initial approved flat taxonomy list covering feature/operational/architectural concerns in src-tauri/src/managers/debug_logs.rs
-- [ ] T030 [US3] Normalize incoming non-taxonomy tags to fallback tag during event ingestion in src-tauri/src/managers/debug_logs.rs
-- [ ] T031 [US3] Return taxonomy values via `getDebugLogTaxonomy` command payload in src-tauri/src/commands/debug_logs.rs
-- [ ] T032 [US3] Display taxonomy-derived flat tag options in one list in src/components/settings/debug/LogsView.tsx
-- [ ] T033 [US3] Add taxonomy/fallback labels for UI display text in src/i18n/locales/en/translation.json
-- [ ] T034 [US3] Update feature contract examples for taxonomy and fallback behavior in specs/022-debug-log-view/contracts/debug-logs.openapi.yaml
+- [x] T029 [US3] Define initial approved flat taxonomy list covering feature/operational/architectural concerns in src-tauri/src/managers/debug_logs.rs
+- [x] T030 [US3] Normalize incoming non-taxonomy tags to fallback tag during event ingestion in src-tauri/src/managers/debug_logs.rs
+- [x] T031 [US3] Return taxonomy values via `getDebugLogTaxonomy` command payload in src-tauri/src/commands/debug_logs.rs
+- [x] T032 [US3] Display taxonomy-derived flat tag options in one list in src/components/settings/debug/LogsView.tsx
+- [x] T033 [US3] Add taxonomy/fallback labels for UI display text in src/i18n/locales/en/translation.json
+- [x] T034 [US3] Update feature contract examples for taxonomy and fallback behavior in specs/022-debug-log-view/contracts/debug-logs.openapi.yaml
 
 **Checkpoint**: All user stories are independently functional.
 
@@ -108,10 +108,10 @@
 
 **Purpose**: Final consistency, quality validation, and readiness checks across all stories.
 
-- [ ] T035 [P] Run backend verification for debug-log manager/commands and record notes in specs/022-debug-log-view/quickstart.md
-- [ ] T036 [P] Run frontend verification for Logs view/filter behaviors and record notes in specs/022-debug-log-view/quickstart.md
-- [ ] T037 Verify generated bindings and imports remain consistent with debug-log commands in src/bindings.ts
-- [ ] T038 Update quickstart with final validation outcomes and known limitations in specs/022-debug-log-view/quickstart.md
+- [x] T035 [P] Run backend verification for debug-log manager/commands and record notes in specs/022-debug-log-view/quickstart.md
+- [x] T036 [P] Run frontend verification for Logs view/filter behaviors and record notes in specs/022-debug-log-view/quickstart.md
+- [x] T037 Verify generated bindings and imports remain consistent with debug-log commands in src/bindings.ts
+- [x] T038 Update quickstart with final validation outcomes and known limitations in specs/022-debug-log-view/quickstart.md
 
 ---
 
