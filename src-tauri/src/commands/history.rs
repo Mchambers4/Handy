@@ -1,7 +1,50 @@
-use crate::managers::history::{HistoryEntry, HistoryManager};
+use crate::managers::history::{ArchivedListQuery, HistoryEntry, HistoryManager};
 use crate::tray::set_idle_like_tray_icon;
+use serde::{Deserialize, Serialize};
+use specta::Type;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
+
+fn build_archive_mutation_result(id: i64, state: &str, changed: bool) -> ArchiveMutationResult {
+    ArchiveMutationResult {
+        id,
+        state: state.to_string(),
+        changed,
+    }
+}
+
+fn validate_archived_list_query(
+    query: &ArchivedListQuery,
+) -> Result<(usize, usize, bool), String> {
+    if let (Some(date_from), Some(date_to)) = (query.date_from, query.date_to) {
+        if date_from > date_to {
+            return Err("Invalid date range: date_from must be <= date_to".to_string());
+        }
+    }
+
+    let limit = query.limit.unwrap_or(50).clamp(1, 50);
+    let offset = query.offset;
+    let has_previous = offset > 0;
+
+    Ok((limit, offset, has_previous))
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct ArchiveMutationResult {
+    pub id: i64,
+    pub state: String,
+    pub changed: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct ArchivedHistoryEntriesResponse {
+    pub items: Vec<HistoryEntry>,
+    pub offset: usize,
+    pub limit: usize,
+    pub has_previous: bool,
+    pub has_next: bool,
+    pub total: Option<usize>,
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -13,6 +56,30 @@ pub async fn get_history_entries(
         .get_history_entries()
         .await
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_archived_history_entries(
+    _app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    query: ArchivedListQuery,
+) -> Result<ArchivedHistoryEntriesResponse, String> {
+    let (limit, offset, has_previous) = validate_archived_list_query(&query)?;
+
+    let (items, has_next) = history_manager
+        .list_archived_entries(query)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(ArchivedHistoryEntriesResponse {
+        items,
+        offset,
+        limit,
+        has_previous,
+        has_next,
+        total: None,
+    })
 }
 
 #[tauri::command]
@@ -43,18 +110,34 @@ pub async fn get_audio_file_path(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn delete_history_entry(
+pub async fn archive_history_entry(
     app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
     id: i64,
-) -> Result<(), String> {
-    history_manager
-        .delete_entry(id)
+) -> Result<ArchiveMutationResult, String> {
+    let changed = history_manager
+        .archive_entry(id)
         .await
         .map_err(|e| e.to_string())?;
 
     set_idle_like_tray_icon(&app);
-    Ok(())
+    Ok(build_archive_mutation_result(id, "archived", changed))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn unarchive_history_entry(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    id: i64,
+) -> Result<ArchiveMutationResult, String> {
+    let changed = history_manager
+        .unarchive_entry(id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    set_idle_like_tray_icon(&app);
+    Ok(build_archive_mutation_result(id, "active", changed))
 }
 
 #[tauri::command]
@@ -116,4 +199,56 @@ pub async fn trigger_sync_now(
         .trigger_sync()
         .await
         .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validate_archived_query_rejects_invalid_date_range() {
+        let query = ArchivedListQuery {
+            limit: Some(50),
+            offset: 0,
+            query: None,
+            date_from: Some(20),
+            date_to: Some(10),
+        };
+
+        let result = validate_archived_list_query(&query);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn validate_archived_query_clamps_limit_and_flags_previous_page() {
+        let query = ArchivedListQuery {
+            limit: Some(99),
+            offset: 50,
+            query: None,
+            date_from: None,
+            date_to: None,
+        };
+
+        let (limit, offset, has_previous) =
+            validate_archived_list_query(&query).expect("valid query");
+        assert_eq!(limit, 50);
+        assert_eq!(offset, 50);
+        assert!(has_previous);
+    }
+
+    #[test]
+    fn build_archive_mutation_result_returns_archive_payload_shape() {
+        let result = build_archive_mutation_result(42, "archived", true);
+        assert_eq!(result.id, 42);
+        assert_eq!(result.state, "archived");
+        assert!(result.changed);
+    }
+
+    #[test]
+    fn build_archive_mutation_result_returns_unarchive_payload_shape() {
+        let result = build_archive_mutation_result(42, "active", false);
+        assert_eq!(result.id, 42);
+        assert_eq!(result.state, "active");
+        assert!(!result.changed);
+    }
 }

@@ -13,14 +13,6 @@ paths:
     get:
       summary: Get active history entries (archived excluded by default)
       operationId: get_history_entries
-      parameters:
-        - in: query
-          name: include_archived
-          schema:
-            type: boolean
-            default: false
-          required: false
-          description: Reserved for internal callers; this feature does not expose a History UI toggle.
       responses:
         '200':
           description: Active history entries
@@ -109,6 +101,7 @@ components:
         - id
         - file_name
         - timestamp
+        - updated_at
         - saved
         - title
         - transcription_text
@@ -126,7 +119,6 @@ components:
         updated_at:
           type: integer
           format: int64
-          nullable: true
         archived_at:
           type: integer
           format: int64

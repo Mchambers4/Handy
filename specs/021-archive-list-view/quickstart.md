@@ -63,3 +63,10 @@ Migration-specific checks:
 - Fresh install: schema includes `archived_at` and `updated_at` plus archive indexes.
 - Upgrade install: migration applies without data loss; existing transcripts remain visible in History unless newly archived.
 - Large list sanity: seed/simulate ~5k archived rows and verify Archive pagination remains responsive.
+
+## Validation Record (2026-02-14)
+
+- `cargo check --manifest-path src-tauri/Cargo.toml`: PASS
+- `bunx vitest run src/components/settings/history/ArchiveSettings.test.tsx src/components/settings/history/HistorySettings.archive.test.tsx`: PASS
+- `cargo test --manifest-path src-tauri/Cargo.toml history::tests -- --nocapture`: BLOCKED in this environment (`STATUS_ENTRYPOINT_NOT_FOUND` at test binary startup)
+- `bun run tauri build`: PASS (MSI + NSIS bundles generated)

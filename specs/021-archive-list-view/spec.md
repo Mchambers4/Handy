@@ -16,13 +16,13 @@
 
 ## User Scenarios & Testing _(mandatory)_
 
-### User Story 1 - Archive instead of delete (Priority: P1)
+### User Story 1 - Archive from History flows (Priority: P1)
 
 As a BP Notes user, I can archive a transcript from normal history workflows so that it is retained locally but removed from default history results.
 
-**Why this priority**: Replacing deletion is the core product behavior change and policy requirement; without it, the feature objective is not met.
+**Why this priority**: Archive-first behavior is the core product and policy change; without it, the feature objective is not met.
 
-**Independent Test**: Can be fully tested by taking an existing transcript, using the archive action in place of delete, and verifying it no longer appears in default history while still existing in storage.
+**Independent Test**: Can be fully tested by taking an existing transcript, archiving it from History, and verifying it no longer appears in default history while still existing in storage.
 
 **Acceptance Scenarios**:
 
@@ -36,7 +36,7 @@ As a BP Notes user, I can archive a transcript from normal history workflows so 
 
 As a BP Notes user, I can open a top-level Archive view and browse archived transcripts in pages so I can find retained items without overloading the interface.
 
-**Why this priority**: Discoverability and recoverability of archived content are essential for usability once delete is removed.
+**Why this priority**: Discoverability and recoverability of archived content are essential for usability once archive becomes the only removal behavior.
 
 **Independent Test**: Can be tested by navigating to Archive from top-level navigation and verifying list rendering, ordering, search behavior, empty state behavior, and page controls.
 
@@ -76,7 +76,7 @@ As a BP Notes user, I can unarchive an item from Archive so it returns to defaul
 
 ### Functional Requirements
 
-- **FR-001**: System MUST remove transcript deletion as a user-facing action and replace it with Archive in all transcript management flows.
+- **FR-001**: System MUST expose Archive as the only transcript-removal action in all user-facing transcript management flows.
 - **FR-002**: System MUST provide a top-level navigation item labeled Archive.
 - **FR-003**: System MUST allow users to archive a transcript from history-related surfaces.
 - **FR-004**: System MUST represent archived state on each transcript using a nullable archive timestamp where null means not archived.

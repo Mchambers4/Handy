@@ -17,9 +17,9 @@
 
 **Purpose**: Prepare feature documentation scaffolding and test placeholders for implementation.
 
-- [ ] T001 Create archive feature task scaffold references in specs/021-archive-list-view/tasks.md
-- [ ] T002 [P] Add archive feature contract placeholder notes in specs/021-archive-list-view/contracts/archive-history.openapi.yaml
-- [ ] T003 [P] Add archive validation checklist notes in specs/021-archive-list-view/quickstart.md
+- [x] T001 Create archive feature task scaffold references in specs/021-archive-list-view/tasks.md
+- [x] T002 [P] Add archive feature contract placeholder notes in specs/021-archive-list-view/contracts/archive-history.openapi.yaml
+- [x] T003 [P] Add archive validation checklist notes in specs/021-archive-list-view/quickstart.md
 
 ---
 
@@ -29,14 +29,14 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T004 Add migration for `archived_at` and `updated_at` columns in src-tauri/src/managers/history.rs
-- [ ] T005 Add archive query indexes (`archived_at`, `archived_at + updated_at`) in src-tauri/src/managers/history.rs
-- [ ] T006 Backfill `updated_at` for existing rows during migration in src-tauri/src/managers/history.rs
-- [ ] T007 Extend `HistoryEntry` model with archive/update fields in src-tauri/src/managers/history.rs
-- [ ] T008 Add shared archive list query/result structs in src-tauri/src/commands/history.rs
-- [ ] T009 Register new archive commands in invoke handler in src-tauri/src/lib.rs
-- [ ] T010 Regenerate command bindings for new history APIs in src/bindings.ts
-- [ ] T011 Add backend migration/unit safety tests for new schema fields in src-tauri/src/managers/history.rs
+- [x] T004 Add migration for `archived_at` and `updated_at` columns in src-tauri/src/managers/history.rs
+- [x] T005 Add archive query indexes (`archived_at`, `archived_at + updated_at`) in src-tauri/src/managers/history.rs
+- [x] T006 Backfill `updated_at` for existing rows during migration in src-tauri/src/managers/history.rs
+- [x] T007 Extend `HistoryEntry` model with archive/update fields in src-tauri/src/managers/history.rs
+- [x] T008 Add shared archive list query/result structs in src-tauri/src/commands/history.rs
+- [x] T009 Register new archive commands in invoke handler in src-tauri/src/lib.rs
+- [x] T010 Regenerate command bindings for new history APIs in src/bindings.ts
+- [x] T011 Add backend migration/unit safety tests for new schema fields in src-tauri/src/managers/history.rs
 
 **Checkpoint**: Foundation ready - user story implementation can now begin.
 
@@ -50,20 +50,20 @@
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Add manager unit tests for archive idempotency and missing-ID errors in src-tauri/src/managers/history.rs
-- [ ] T013 [P] [US1] Add command-layer tests for archive command responses in src-tauri/src/commands/history.rs
-- [ ] T014 [P] [US1] Add History UI integration test for archive replacing delete in src/components/settings/history/HistorySettings.archive.test.tsx
+- [x] T012 [P] [US1] Add manager unit tests for archive idempotency and missing-ID errors in src-tauri/src/managers/history.rs
+- [x] T013 [P] [US1] Add command-layer tests for archive command responses in src-tauri/src/commands/history.rs
+- [x] T014 [P] [US1] Add History UI integration test for archive replacing delete in src/components/settings/history/HistorySettings.archive.test.tsx
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] Implement `archive_entry` manager method with idempotent behavior in src-tauri/src/managers/history.rs
-- [ ] T016 [US1] Update `get_history_entries` query to exclude archived by default in src-tauri/src/managers/history.rs
-- [ ] T017 [US1] Replace `delete_history_entry` command with `archive_history_entry` in src-tauri/src/commands/history.rs
-- [ ] T018 [US1] Remove delete command registration and add archive command registration in src-tauri/src/lib.rs
-- [ ] T019 [US1] Replace History row delete action with Archive action in src/components/settings/history/HistorySettings.tsx
-- [ ] T020 [US1] Update event-driven reload path after archive mutation in src/components/settings/history/HistorySettings.tsx
-- [ ] T021 [US1] Update i18n keys from delete wording to archive wording in src/i18n/locales/en/translation.json
-- [ ] T022 [US1] Update transcript typeahead history source to default active-only behavior in src/hooks/useTranscriptTypeaheadProvider.ts
+- [x] T015 [US1] Implement `archive_entry` manager method with idempotent behavior in src-tauri/src/managers/history.rs
+- [x] T016 [US1] Update `get_history_entries` query to exclude archived by default in src-tauri/src/managers/history.rs
+- [x] T017 [US1] Replace `delete_history_entry` command with `archive_history_entry` in src-tauri/src/commands/history.rs
+- [x] T018 [US1] Remove delete command registration and add archive command registration in src-tauri/src/lib.rs
+- [x] T019 [US1] Replace History row delete action with Archive action in src/components/settings/history/HistorySettings.tsx
+- [x] T020 [US1] Update event-driven reload path after archive mutation in src/components/settings/history/HistorySettings.tsx
+- [x] T021 [US1] Update i18n keys from delete wording to archive wording in src/i18n/locales/en/translation.json
+- [x] T022 [US1] Update transcript typeahead history source to default active-only behavior in src/hooks/useTranscriptTypeaheadProvider.ts
 
 **Checkpoint**: User Story 1 is independently functional and shippable as MVP.
 
@@ -77,19 +77,19 @@
 
 ### Tests for User Story 2
 
-- [ ] T023 [P] [US2] Add manager query tests for archived paging/sorting/search behavior in src-tauri/src/managers/history.rs
-- [ ] T024 [P] [US2] Add command tests for `list_archived_history_entries` validation in src-tauri/src/commands/history.rs
-- [ ] T025 [P] [US2] Add Archive view UI test for pagination and empty state in src/components/settings/history/ArchiveSettings.test.tsx
+- [x] T023 [P] [US2] Add manager query tests for archived paging/sorting/search behavior in src-tauri/src/managers/history.rs
+- [x] T024 [P] [US2] Add command tests for `list_archived_history_entries` validation in src-tauri/src/commands/history.rs
+- [x] T025 [P] [US2] Add Archive view UI test for pagination and empty state in src/components/settings/history/ArchiveSettings.test.tsx
 
 ### Implementation for User Story 2
 
-- [ ] T026 [US2] Implement archived list query method with fixed limit and deterministic order in src-tauri/src/managers/history.rs
-- [ ] T027 [US2] Implement `list_archived_history_entries` command with offset/query/date filters in src-tauri/src/commands/history.rs
-- [ ] T028 [US2] Add Archive section to sidebar configuration in src/components/Sidebar.tsx
-- [ ] T029 [US2] Wire Archive section rendering route in src/App.tsx
-- [ ] T030 [US2] Create Archive list component with loading state and prev/next controls in src/components/settings/history/ArchiveSettings.tsx
-- [ ] T031 [US2] Add Archive list commands and types to bindings wrapper usage in src/bindings.ts
-- [ ] T032 [US2] Add new sidebar and archive view translation keys in src/i18n/locales/en/translation.json
+- [x] T026 [US2] Implement archived list query method with fixed limit and deterministic order in src-tauri/src/managers/history.rs
+- [x] T027 [US2] Implement `list_archived_history_entries` command with offset/query/date filters in src-tauri/src/commands/history.rs
+- [x] T028 [US2] Add Archive section to sidebar configuration in src/components/Sidebar.tsx
+- [x] T029 [US2] Wire Archive section rendering route in src/App.tsx
+- [x] T030 [US2] Create Archive list component with loading state and prev/next controls in src/components/settings/history/ArchiveSettings.tsx
+- [x] T031 [US2] Add Archive list commands and types to bindings wrapper usage in src/bindings.ts
+- [x] T032 [US2] Add new sidebar and archive view translation keys in src/i18n/locales/en/translation.json
 
 **Checkpoint**: User Stories 1 and 2 both work independently.
 
@@ -103,17 +103,17 @@
 
 ### Tests for User Story 3
 
-- [ ] T033 [P] [US3] Add manager unit tests for unarchive idempotency and missing-ID handling in src-tauri/src/managers/history.rs
-- [ ] T034 [P] [US3] Add command tests for `unarchive_history_entry` responses in src-tauri/src/commands/history.rs
-- [ ] T035 [P] [US3] Add Archive UI integration test for unarchive list movement in src/components/settings/history/ArchiveSettings.test.tsx
+- [x] T033 [P] [US3] Add manager unit tests for unarchive idempotency and missing-ID handling in src-tauri/src/managers/history.rs
+- [x] T034 [P] [US3] Add command tests for `unarchive_history_entry` responses in src-tauri/src/commands/history.rs
+- [x] T035 [P] [US3] Add Archive UI integration test for unarchive list movement in src/components/settings/history/ArchiveSettings.test.tsx
 
 ### Implementation for User Story 3
 
-- [ ] T036 [US3] Implement `unarchive_entry` manager method and history-updated emission in src-tauri/src/managers/history.rs
-- [ ] T037 [US3] Implement `unarchive_history_entry` command in src-tauri/src/commands/history.rs
-- [ ] T038 [US3] Add row-level Unarchive action handler in src/components/settings/history/ArchiveSettings.tsx
-- [ ] T039 [US3] Reconcile History and Archive refresh logic after unarchive in src/components/settings/history/HistorySettings.tsx
-- [ ] T040 [US3] Update quickstart verification steps for unarchive flow in specs/021-archive-list-view/quickstart.md
+- [x] T036 [US3] Implement `unarchive_entry` manager method and history-updated emission in src-tauri/src/managers/history.rs
+- [x] T037 [US3] Implement `unarchive_history_entry` command in src-tauri/src/commands/history.rs
+- [x] T038 [US3] Add row-level Unarchive action handler in src/components/settings/history/ArchiveSettings.tsx
+- [x] T039 [US3] Reconcile History and Archive refresh logic after unarchive in src/components/settings/history/HistorySettings.tsx
+- [x] T040 [US3] Update quickstart verification steps for unarchive flow in specs/021-archive-list-view/quickstart.md
 
 **Checkpoint**: All user stories are independently functional.
 
@@ -123,12 +123,12 @@
 
 **Purpose**: Final consistency, contracts, and regression validation across all stories.
 
-- [ ] T041 [P] Align contract examples with implemented command payloads in specs/021-archive-list-view/contracts/archive-history.openapi.yaml
-- [ ] T042 Remove obsolete delete wording from related docs in specs/021-archive-list-view/spec.md
-- [ ] T043 [P] Run backend regression tests for history manager/commands in src-tauri/src/managers/history.rs
-- [ ] T044 [P] Run frontend regression tests for History and Archive views in src/components/settings/history/
-- [ ] T045 Verify generated bindings compile with new archive commands in src/bindings.ts
-- [ ] T046 Run end-to-end quickstart validation and record results in specs/021-archive-list-view/quickstart.md
+- [x] T041 [P] Align contract examples with implemented command payloads in specs/021-archive-list-view/contracts/archive-history.openapi.yaml
+- [x] T042 Remove obsolete delete wording from related docs in specs/021-archive-list-view/spec.md
+- [x] T043 [P] Run backend regression tests for history manager/commands in src-tauri/src/managers/history.rs
+- [x] T044 [P] Run frontend regression tests for History and Archive views in src/components/settings/history/
+- [x] T045 Verify generated bindings compile with new archive commands in src/bindings.ts
+- [x] T046 Run end-to-end quickstart validation and record results in specs/021-archive-list-view/quickstart.md
 
 ---
 
