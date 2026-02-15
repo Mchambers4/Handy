@@ -1,0 +1,209 @@
+openapi: 3.0.3
+info:
+  title: Handy Telemetry v1 Contract
+  version: 1.0.0
+  description: |
+    Contract for querying structured Telemetry v1 diagnostic events
+    and retrieving grouped/session-oriented data for in-app logs tooling.
+servers:
+  - url: tauri://localhost
+paths:
+  /telemetry/events:
+    get:
+      summary: Query telemetry events
+      operationId: telemetryGetEvents
+      parameters:
+        - in: query
+          name: since_ts
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: level
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Level'
+            style: form
+            explode: true
+        - in: query
+          name: stage
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Stage'
+            style: form
+            explode: true
+        - in: query
+          name: session_id
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Filtered telemetry events in deterministic order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryQueryResult'
+  /telemetry/sessions/{session_id}/export:
+    get:
+      summary: Export one session timeline
+      operationId: telemetryExportSession
+      parameters:
+        - in: path
+          name: session_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pretty-printed JSON array payload for selected session
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryEvent'
+        '404':
+          description: Session not found
+  /telemetry/events/clear:
+    post:
+      summary: Clear telemetry events
+      operationId: telemetryClearEvents
+      responses:
+        '204':
+          description: Telemetry store cleared
+components:
+  schemas:
+    Level:
+      type: string
+      enum: [debug, info, warn, error]
+    Stage:
+      type: string
+      enum: [ui, audio, asr, post_process, persistence, llm, tts, sync, system]
+    Outcome:
+      type: string
+      enum: [started, progress, success, error, cancelled, timeout]
+    TelemetryEntityIds:
+      type: object
+      additionalProperties: false
+      properties:
+        history_entry_id:
+          type: string
+        qa_thread_id:
+          type: string
+        note_id:
+          type: string
+        download_id:
+          type: string
+    TelemetryError:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          example: persistence_write_failed
+        message_sanitized:
+          type: string
+        code:
+          type: string
+        retryable:
+          type: boolean
+    SafeContext:
+      type: object
+      description: |
+        Safe allowlisted scalar context entries only.
+        Unknown keys are dropped and long values are truncated before storage.
+      additionalProperties:
+        oneOf:
+          - type: string
+          - type: number
+          - type: boolean
+          - type: 'null'
+    TelemetryEvent:
+      type: object
+      required:
+        - ts
+        - seq
+        - level
+        - event
+        - stage
+        - outcome
+      additionalProperties: false
+      properties:
+        ts:
+          type: integer
+          format: int64
+          description: Epoch milliseconds
+        seq:
+          type: integer
+          format: int64
+          description: Ingestion sequence for deterministic tie-break ordering
+        level:
+          $ref: '#/components/schemas/Level'
+        event:
+          type: string
+          example: session_started
+        stage:
+          $ref: '#/components/schemas/Stage'
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+        session_id:
+          type: string
+          nullable: true
+        entity_ids:
+          $ref: '#/components/schemas/TelemetryEntityIds'
+        duration_ms:
+          type: integer
+        error:
+          $ref: '#/components/schemas/TelemetryError'
+        context:
+          $ref: '#/components/schemas/SafeContext'
+    TelemetryQueryResult:
+      type: object
+      required:
+        - events
+        - total
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelemetryEvent'
+        total:
+          type: integer
+          minimum: 0
+        dropped_count:
+          type: integer
+          minimum: 0
+      example:
+        events:
+          - ts: 1739642462000
+            seq: 100
+            level: info
+            event: session_started
+            stage: ui
+            outcome: started
+            session_id: sess-123
+            context:
+              trigger: hotkey
+          - ts: 1739642462500
+            seq: 101
+            level: info
+            event: asr_transcription_completed
+            stage: asr
+            outcome: success
+            session_id: sess-123
+            duration_ms: 482
+        total: 2
+        dropped_count: 0

@@ -13,6 +13,8 @@ Auto-generated from all feature plans. Last updated: 2026-02-05
 - Local SQLite database (`history.db`, table `transcription_history`) and local recording files (021-archive-list-view)
 - Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/event system, existing Rust managers, React + Zustand stores, i18next, existing Tailwind/component primitives (022-debug-log-view)
 - In-memory session buffer only (no persistent log storage) (022-debug-log-view)
+- Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, serde/specta bindings, existing backend managers, Zustand store, i18next UI localization (023-telemetry-v1-signals)
+- Bounded local telemetry store persisted across app restarts (ring-buffer semantics) (023-telemetry-v1-signals)
 
 - Rust 2021 (Rust 1.93), TypeScript (Vite/React) + Tauri 2.x, tauri-plugin-store, tauri-plugin-log, Bun (013-build-flag-disable)
 - Tauri store (local file-backed settings) (013-build-flag-disable)
@@ -61,9 +63,9 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+- 023-telemetry-v1-signals: Added Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, serde/specta bindings, existing backend managers, Zustand store, i18next UI localization
 - 022-debug-log-view: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/event system, existing Rust managers, React + Zustand stores, i18next, existing Tailwind/component primitives
 - 021-archive-list-view: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, `rusqlite` + `rusqlite_migration`, Specta-generated command bindings, React + Zustand UI state, i18next translations
-- 020-azure-external-tts: Added Rust (edition 2021, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri command/state system, existing `TtsManager`, settings store (`tauri-plugin-store`), HTTP client (`reqwest`), existing QA playback hooks in `actions.rs`
 
 
 <!-- MANUAL ADDITIONS START -->
