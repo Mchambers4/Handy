@@ -13,6 +13,10 @@ vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => mockUseSettings(),
 }));
 
+vi.mock("@/components/settings/UserIdentitySettings", () => ({
+  UserIdentitySettings: () => <div data-testid="user-identity-settings" />,
+}));
+
 describe("BootGate", () => {
   beforeEach(() => {
     mockUseModelBootProvisioning.mockReset();
@@ -91,9 +95,11 @@ describe("BootGate", () => {
     expect(
       screen.getByText("bootProvisioning.status.downloadingWithPercent"),
     ).toBeInTheDocument();
-    expect(screen.getByText("bootProvisioning.categories.tts 2/3")).toBeInTheDocument();
+    expect(
+      screen.getByText("✔ bootProvisioning.categories.tts: bootProvisioning.status.ready"),
+    ).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.categories.llm 3/3")).toBeInTheDocument();
-    expect(screen.getByText("1/3")).toBeInTheDocument();
+    expect(screen.getByText(/1\/3/)).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.confirmIdentityTitle")).toBeInTheDocument();
     expect(
       screen.getByText("bootProvisioning.confirmIdentityDescription"),

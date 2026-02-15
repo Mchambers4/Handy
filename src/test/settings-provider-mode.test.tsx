@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TtsProviderModeSelector } from "@/components/settings/debug/TtsProviderModeSelector";
 
@@ -40,8 +40,9 @@ describe("TTS provider mode persistence", () => {
     render(<TtsProviderModeSelector grouped={true} />);
 
     const select = await screen.findByTestId("tts-provider-mode-select");
+    const trigger = within(select).getByRole("button");
     await waitFor(() => {
-      expect((select as HTMLSelectElement).value).toBe("external");
+      expect(trigger).toHaveTextContent(/external/i);
     });
   });
 
@@ -59,7 +60,9 @@ describe("TTS provider mode persistence", () => {
     render(<TtsProviderModeSelector grouped={true} />);
 
     const select = await screen.findByTestId("tts-provider-mode-select");
-    fireEvent.change(select, { target: { value: "external" } });
+    const trigger = within(select).getByRole("button");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /external/i }));
 
     await waitFor(() => {
       expect(mockUpdateTtsProviderSettings).toHaveBeenCalledWith({

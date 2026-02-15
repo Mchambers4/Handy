@@ -14,6 +14,10 @@ vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => mockUseSettings(),
 }));
 
+vi.mock("@/components/settings/UserIdentitySettings", () => ({
+  UserIdentitySettings: () => <div data-testid="user-identity-settings" />,
+}));
+
 vi.mock("@/bindings", () => ({
   commands: {
     getAppDirPath: vi.fn().mockResolvedValue({

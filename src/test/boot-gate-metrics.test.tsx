@@ -3,9 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import BootGate from "@/components/onboarding/BootGate";
 
 const mockUseModelBootProvisioning = vi.fn();
+const mockUseSettings = vi.fn();
 
 vi.mock("@/hooks/useModelBootProvisioning", () => ({
   useModelBootProvisioning: () => mockUseModelBootProvisioning(),
+}));
+
+vi.mock("@/hooks/useSettings", () => ({
+  useSettings: () => mockUseSettings(),
+}));
+
+vi.mock("@/components/settings/UserIdentitySettings", () => ({
+  UserIdentitySettings: () => <div data-testid="user-identity-settings" />,
 }));
 
 vi.mock("@/bindings", () => ({
@@ -49,6 +58,15 @@ function createCategoryState(statuses: [string, string, string], errorMessage?: 
 describe("BootGate metrics outcome matrix", () => {
   beforeEach(() => {
     mockUseModelBootProvisioning.mockReset();
+    mockUseSettings.mockReset();
+    mockUseSettings.mockReturnValue({
+      settings: {
+        username: "Jane Doe",
+        rank: "Sergeant",
+        agency: "Metro PD",
+        jurisdiction: "Downtown",
+      },
+    });
   });
 
   it.each([

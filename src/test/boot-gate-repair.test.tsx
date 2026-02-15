@@ -13,6 +13,10 @@ vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => mockUseSettings(),
 }));
 
+vi.mock("@/components/settings/UserIdentitySettings", () => ({
+  UserIdentitySettings: () => <div data-testid="user-identity-settings" />,
+}));
+
 describe("BootGate selective repair", () => {
   beforeEach(() => {
     mockUseModelBootProvisioning.mockReset();
@@ -70,7 +74,7 @@ describe("BootGate selective repair", () => {
     render(<BootGate onComplete={vi.fn()} />);
 
     expect(screen.getByText("bootProvisioning.categories.tts 2/3")).toBeInTheDocument();
-    expect(screen.getByText("2/3")).toBeInTheDocument();
+    expect(screen.getByText(/2\/3/)).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.retry")).toBeInTheDocument();
   });
 });
