@@ -3,6 +3,7 @@ use crate::settings::LocalTypeaheadPerformanceMode;
 use crate::llm_inference::acquire_llm_inference_permit;
 use crate::local_llm::{
     mark_llama_server_active, mark_llama_server_idle, mark_llama_server_none,
+    prepare_llama_server_binary_for_spawn,
 };
 use log::{debug, info, warn};
 use reqwest::Client;
@@ -307,6 +308,8 @@ impl LlmManager {
         let mut guard = self.server_process.lock().await;
         if guard.as_ref().is_none() {
             let server_binary = self.resolve_llama_server_binary()?;
+            let runtime_binary =
+                prepare_llama_server_binary_for_spawn(&self.app_handle, &server_binary)?;
 
             let ctx_size = performance_mode
                 .unwrap_or(LocalTypeaheadPerformanceMode::Quality);
@@ -326,7 +329,10 @@ impl LlmManager {
                         .min(4)
                 });
 
-            let mut command = Command::new(server_binary);
+            let mut command = Command::new(&runtime_binary);
+            if let Some(runtime_dir) = runtime_binary.parent() {
+                command.current_dir(runtime_dir);
+            }
             command
                 .arg("-m")
                 .arg(model_path)
