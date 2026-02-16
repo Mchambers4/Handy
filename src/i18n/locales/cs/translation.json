@@ -8,24 +8,11 @@
   },
   "sidebar": {
     "general": "Obecné",
-    "inbox": "Inbox",
     "advanced": "Pokročilé",
     "postProcessing": "Následné zpracování",
     "history": "Historie",
     "debug": "Ladění",
     "about": "O aplikaci"
-  },
-  "inbox": {
-    "title": "Inbox",
-    "loading": "Loading inbox...",
-    "empty": "No threads yet",
-    "selectPrompt": "Select a thread to view details",
-    "statusLabel": "Status",
-    "recordAnswer": "Record Answer",
-    "recording": "Recording...",
-    "rerunPrompt": "Run Question",
-    "draftLabel": "Draft Narrative",
-    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "Pro začátek vyberte model pro přepis",

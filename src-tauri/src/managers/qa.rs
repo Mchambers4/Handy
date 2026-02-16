@@ -96,17 +96,6 @@ pub struct QaPendingQuestion {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
-pub struct QaThreadSummary {
-    pub thread_id: String,
-    pub transcript_id: i64,
-    pub title: String,
-    pub status: QaThreadStatus,
-    pub step_index: i64,
-    pub current_question: Option<String>,
-    pub updated_at: String,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct QaEntry {
     pub thread_id: String,
     pub step_index: i64,
@@ -443,42 +432,6 @@ impl QAManager {
         );
 
         Ok(())
-    }
-
-    pub fn list_threads(&self) -> Result<Vec<QaThreadSummary>> {
-        let conn = self.get_connection()?;
-        let mut stmt = conn.prepare(
-            "SELECT t.id as thread_id, t.transcript_id, h.title, t.status, t.step_index, t.current_question, t.updated_at
-             FROM qa_threads t
-             JOIN transcription_history h ON h.id = t.transcript_id
-             ORDER BY t.updated_at DESC",
-        )?;
-
-        let rows = stmt.query_map([], |row| {
-            let status_raw: String = row.get("status")?;
-            Ok(QaThreadSummary {
-                thread_id: row.get("thread_id")?,
-                transcript_id: row.get("transcript_id")?,
-                title: row.get("title")?,
-                status: QaThreadStatus::try_from(status_raw.as_str()).map_err(|e| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        0,
-                        rusqlite::types::Type::Text,
-                        e.into(),
-                    )
-                })?,
-                step_index: row.get("step_index")?,
-                current_question: row.get("current_question")?,
-                updated_at: Self::timestamp_to_string(row.get::<_, i64>("updated_at")?),
-            })
-        })?;
-
-        let mut entries = Vec::new();
-        for row in rows {
-            entries.push(row?);
-        }
-
-        Ok(entries)
     }
 
     pub fn get_thread_detail(&self, thread_id: &str) -> Result<Option<QaThreadDetail>> {

@@ -8,24 +8,11 @@
   },
   "sidebar": {
     "general": "Genel",
-    "inbox": "Inbox",
     "advanced": "Gelişmiş",
     "postProcessing": "Son İşlem",
     "history": "Geçmiş",
     "debug": "Hata Ayıklama",
     "about": "Hakkında"
-  },
-  "inbox": {
-    "title": "Inbox",
-    "loading": "Loading inbox...",
-    "empty": "No threads yet",
-    "selectPrompt": "Select a thread to view details",
-    "statusLabel": "Status",
-    "recordAnswer": "Record Answer",
-    "recording": "Recording...",
-    "rerunPrompt": "Run Question",
-    "draftLabel": "Draft Narrative",
-    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "Başlamak için bir transkripsiyon modeli seçin",

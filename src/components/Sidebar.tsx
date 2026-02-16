@@ -7,7 +7,6 @@ import {
   Mic,
   Archive,
   Cog,
-  Inbox,
   ScrollText,
 } from "lucide-react";
 import appIcon from "../assets/icon.png";
@@ -21,7 +20,6 @@ import {
   AboutSettings,
   PostProcessingSettings,
 } from "./settings";
-import InboxView from "./inbox/InboxView";
 import { LogsView } from "./settings/debug/LogsView";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
@@ -42,12 +40,6 @@ interface SectionConfig {
 }
 
 export const SECTIONS_CONFIG = {
-  inbox: {
-    labelKey: "sidebar.inbox",
-    icon: Inbox,
-    component: InboxView,
-    enabled: () => FEATURE_FLAGS.inbox,
-  },
   history: {
     labelKey: "sidebar.history",
     icon: Mic,

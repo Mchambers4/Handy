@@ -9,7 +9,6 @@
   "sidebar": {
     "appName": "Blue Partner",
     "general": "Settings",
-    "inbox": "Inbox",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
     "history": "Recordings",
@@ -17,18 +16,6 @@
     "logs": "Logs",
     "debug": "Debug",
     "about": "About"
-  },
-  "inbox": {
-    "title": "Inbox",
-    "loading": "Loading inbox...",
-    "empty": "No threads yet",
-    "selectPrompt": "Select a thread to view details",
-    "statusLabel": "Status",
-    "recordAnswer": "Record Answer",
-    "recording": "Recording...",
-    "rerunPrompt": "Run Question",
-    "draftLabel": "Draft Narrative",
-    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "To get started, choose a transcription model",

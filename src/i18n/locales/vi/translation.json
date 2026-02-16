@@ -9,24 +9,11 @@
   },
   "sidebar": {
     "general": "Chung",
-    "inbox": "Inbox",
     "advanced": "Nâng cao",
     "postProcessing": "Xử lý sau",
     "history": "Lịch sử",
     "debug": "Gỡ lỗi",
     "about": "Giới thiệu"
-  },
-  "inbox": {
-    "title": "Inbox",
-    "loading": "Loading inbox...",
-    "empty": "No threads yet",
-    "selectPrompt": "Select a thread to view details",
-    "statusLabel": "Status",
-    "recordAnswer": "Record Answer",
-    "recording": "Recording...",
-    "rerunPrompt": "Run Question",
-    "draftLabel": "Draft Narrative",
-    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "Để bắt đầu, hãy chọn một mô hình chuyển đổi giọng nói",

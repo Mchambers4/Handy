@@ -8,24 +8,11 @@
   },
   "sidebar": {
     "general": "一般",
-    "inbox": "Inbox",
     "advanced": "詳細設定",
     "postProcessing": "後処理",
     "history": "履歴",
     "debug": "デバッグ",
     "about": "概要"
-  },
-  "inbox": {
-    "title": "Inbox",
-    "loading": "Loading inbox...",
-    "empty": "No threads yet",
-    "selectPrompt": "Select a thread to view details",
-    "statusLabel": "Status",
-    "recordAnswer": "Record Answer",
-    "recording": "Recording...",
-    "rerunPrompt": "Run Question",
-    "draftLabel": "Draft Narrative",
-    "draftEmpty": "Draft narrative pending"
   },
   "onboarding": {
     "subtitle": "開始するには、文字起こしモデルを選択してください",

@@ -1,12 +1,10 @@
 use crate::actions::{
     ensure_thread_audio_mode_initialized, run_cleanup_step, run_question_step, run_report_step,
 };
-use crate::managers::audio::AudioRecordingManager;
 use crate::managers::qa::{
-    ActiveThreadState, QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus, QaThreadSummary,
+    ActiveThreadState, QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus,
 };
 use crate::settings::get_settings;
-use crate::shortcut::handle_shortcut_event;
 use crate::tray::set_idle_like_tray_icon;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -15,25 +13,10 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
-pub struct StartQaAnswerRecordingResponse {
-    pub thread_id: String,
-    pub recording: bool,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct QuickHotkeyInterviewActivationPayload {
     pub recording_id: i64,
     pub qa_thread_id: String,
     pub source: String,
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn list_qa_threads(
-    _app: AppHandle,
-    qa_manager: State<'_, Arc<QAManager>>,
-) -> Result<Vec<QaThreadSummary>, String> {
-    qa_manager.list_threads().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -49,39 +32,6 @@ pub async fn get_qa_thread(
         .ok_or_else(|| "QA thread not found".to_string())
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn start_qa_answer_recording(
-    app: AppHandle,
-    qa_manager: State<'_, Arc<QAManager>>,
-    thread_id: String,
-) -> Result<StartQaAnswerRecordingResponse, String> {
-    let thread = qa_manager
-        .get_thread_detail(&thread_id)
-        .map_err(|e| e.to_string())?;
-
-    if thread.is_none() {
-        return Err("QA thread not found".to_string());
-    }
-
-    let qa_state = app.state::<QaAnswerState>();
-    qa_state.set_active(thread_id.clone());
-
-    let audio_manager = app.state::<Arc<AudioRecordingManager>>();
-    let is_recording = audio_manager.is_recording();
-    let settings = get_settings(&app);
-
-    if settings.push_to_talk {
-        handle_shortcut_event(&app, "transcribe", "qa-inbox", !is_recording);
-    } else {
-        handle_shortcut_event(&app, "transcribe", "qa-inbox", true);
-    }
-
-    Ok(StartQaAnswerRecordingResponse {
-        thread_id,
-        recording: !is_recording,
-    })
-}
 
 #[tauri::command]
 #[specta::specta]

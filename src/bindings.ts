@@ -997,25 +997,9 @@ async telemetryExportSession(sessionId: string) : Promise<Result<TelemetryExport
     else return { status: "error", error: e  as any };
 }
 },
-async listQaThreads() : Promise<Result<QaThreadSummary[], string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("list_qa_threads") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 async getQaThread(threadId: string) : Promise<Result<QaThreadDetail, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_qa_thread", { threadId }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async startQaAnswerRecording(threadId: string) : Promise<Result<StartQaAnswerRecordingResponse, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("start_qa_answer_recording", { threadId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1150,13 +1134,11 @@ export type QaPendingQuestion = { id: number; thread_id: string; field: string; 
 export type QaPendingQuestionStatus = "unanswered" | "answered"
 export type QaThreadDetail = { thread_id: string; transcript_id: number; status: QaThreadStatus; step_index: number; current_question: string | null; draft_narrative: string | null; last_error: string | null; qa_entries: QaEntry[]; pending_questions: QaPendingQuestion[] }
 export type QaThreadStatus = "captured" | "needs_answer" | "ready_for_final" | "draft_ready" | "error"
-export type QaThreadSummary = { thread_id: string; transcript_id: number; title: string; status: QaThreadStatus; step_index: number; current_question: string | null; updated_at: string }
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type ServerDefaultSettingsPayload = { default_json_url: string; settings_json: string }
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
 export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }
-export type StartQaAnswerRecordingResponse = { thread_id: string; recording: boolean }
 export type TelemetryEntityIds = { history_entry_id: string | null; qa_thread_id: string | null; note_id: string | null; download_id: string | null }
 export type TelemetryError = { kind: string; message_sanitized: string | null; code: string | null; retryable: boolean | null }
 export type TelemetryExportResult = { session_id: string; events: DiagnosticEvent[]; pretty_json: string }

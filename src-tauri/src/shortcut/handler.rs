@@ -196,8 +196,7 @@ pub fn handle_shortcut_event(
         return;
     };
 
-    let uses_ptt_gesture_routing =
-        settings.push_to_talk && binding_id == "transcribe" && hotkey_string != "qa-inbox";
+    let uses_ptt_gesture_routing = settings.push_to_talk && binding_id == "transcribe";
 
     if uses_ptt_gesture_routing {
         if is_pressed {
