@@ -464,7 +464,7 @@ impl DebugLogsManager {
         if tag.contains("capture") {
             return TelemetryStage::Asr;
         }
-        if tag.contains("history") || tag.contains("notes") {
+        if tag.contains("history") {
             return TelemetryStage::Persistence;
         }
         TelemetryStage::System
@@ -663,7 +663,6 @@ impl DebugLogsManager {
             "feature.capture".to_string(),
             "feature.history".to_string(),
             "feature.llm".to_string(),
-            "feature.notes".to_string(),
             "operational.sync".to_string(),
             "operational.audio".to_string(),
             "operational.shortcut".to_string(),

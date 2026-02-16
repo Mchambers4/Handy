@@ -7,7 +7,6 @@ import {
   Mic,
   Archive,
   Cog,
-  FileText,
   Inbox,
   ScrollText,
 } from "lucide-react";
@@ -22,7 +21,6 @@ import {
   AboutSettings,
   PostProcessingSettings,
 } from "./settings";
-import NotesView from "./notes/NotesView";
 import InboxView from "./inbox/InboxView";
 import { LogsView } from "./settings/debug/LogsView";
 
@@ -44,12 +42,6 @@ interface SectionConfig {
 }
 
 export const SECTIONS_CONFIG = {
-  notes: {
-    labelKey: "sidebar.notes",
-    icon: FileText,
-    component: NotesView,
-    enabled: () => FEATURE_FLAGS.notes,
-  },
   inbox: {
     labelKey: "sidebar.inbox",
     icon: Inbox,

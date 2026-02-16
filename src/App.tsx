@@ -61,8 +61,7 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
-  const isFullWidthSection =
-    currentSection === "notes" || currentSection === "logs";
+  const isFullWidthSection = currentSection === "logs";
 
   useEffect(() => {
     if (!isSectionEnabled(currentSection, settings)) {
@@ -191,16 +190,6 @@ function App() {
       const historyUi = useHistoryUiStore.getState();
       historyUi.setInterviewMode(false);
       historyUi.disarmActiveIncident("unknown");
-    });
-
-    return () => {
-      unlistenPromise.then((unlisten) => unlisten());
-    };
-  }, []);
-
-  useEffect(() => {
-    const unlistenPromise = listen("tray-open-recording-history", () => {
-      setCurrentSection("history");
     });
 
     return () => {

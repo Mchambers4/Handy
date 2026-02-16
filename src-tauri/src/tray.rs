@@ -134,14 +134,14 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
     let (settings_accelerator, quit_accelerator) = (Some("Ctrl+,"), Some("Ctrl+Q"));
 
     // Create common menu items
-    let open_notes_i = MenuItem::with_id(
+    let open_settings_i = MenuItem::with_id(
         app,
-        "open_notes",
+        "open_settings",
         &strings.settings,
         true,
         settings_accelerator,
     )
-    .expect("failed to create open notes item");
+    .expect("failed to create open settings item");
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)
         .expect("failed to create quit item");
     let separator = || PredefinedMenuItem::separator(app).expect("failed to create separator");
@@ -155,7 +155,7 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
                 &[
                     &cancel_i,
                     &separator(),
-                    &open_notes_i,
+                    &open_settings_i,
                     &separator(),
                     &quit_i,
                 ],
@@ -163,7 +163,7 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
             .expect("failed to create menu")
         }
         TrayIconState::Idle | TrayIconState::NeedsAttention => {
-            Menu::with_items(app, &[&open_notes_i, &separator(), &quit_i])
+            Menu::with_items(app, &[&open_settings_i, &separator(), &quit_i])
                 .expect("failed to create menu")
         }
     };

@@ -473,6 +473,14 @@ async openAppDataDir() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async fetchServerDefaultSettings(metadataUrl: string) : Promise<Result<ServerDefaultSettingsPayload, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_server_default_settings", { metadataUrl }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Check if Apple Intelligence is available on this device.
  * Called by the frontend when the user selects Apple Intelligence provider.
@@ -1069,54 +1077,6 @@ async rerunQaThread(threadId: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async listNotes() : Promise<Result<Note[], string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("list_notes") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async createNote(body: string, title: string | null) : Promise<Result<Note, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("create_note", { body, title }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async getNote(id: string) : Promise<Result<Note, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("get_note", { id }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async updateNote(id: string, body: string, title: string | null) : Promise<Result<Note, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("update_note", { id, body, title }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async deleteNote(id: string) : Promise<Result<null, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_note", { id }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async retryNoteSync(id: string) : Promise<Result<null, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("retry_note_sync", { id }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 /**
  * Stub implementation for non-macOS platforms
  * Always returns false since laptop detection is macOS-specific
@@ -1181,7 +1141,6 @@ export type ModelCategory = "stt" | "llm" | "tts"
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_5"
-export type Note = { id: string; title: string | null; body: string; created_at: string; updated_at: string; deleted_at: string | null; sync_status: string; sync_attempts: number; last_sync_at: string | null; last_sync_error: string | null }
 export type OverlayPosition = "none" | "top" | "bottom"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; available?: boolean; reason_unavailable?: string | null }
@@ -1193,6 +1152,7 @@ export type QaThreadDetail = { thread_id: string; transcript_id: number; status:
 export type QaThreadStatus = "captured" | "needs_answer" | "ready_for_final" | "draft_ready" | "error"
 export type QaThreadSummary = { thread_id: string; transcript_id: number; title: string; status: QaThreadStatus; step_index: number; current_question: string | null; updated_at: string }
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
+export type ServerDefaultSettingsPayload = { default_json_url: string; settings_json: string }
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
 export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }

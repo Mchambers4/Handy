@@ -1361,7 +1361,7 @@ export const HistoryEntryComponent = React.forwardRef<
     const entryStateLabel = needsAttention
       ? "Needs attention"
       : isFinalizing
-        ? "Checking notes"
+        ? "Finalizing report"
         : "Report is ready";
     const attentionSublabel = needsAttention ? "" : null;
     const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;

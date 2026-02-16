@@ -33,7 +33,6 @@ use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
 use managers::model_boot::ModelBootManager;
 use managers::model_bundle::ModelBundleManager;
-use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
 use managers::transcription::TranscriptionManager;
 use managers::tts::TtsManager;
@@ -218,8 +217,6 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
     let _ = history_manager.get_first_needs_attention_entry();
     let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
-    let notes_manager =
-        Arc::new(NotesManager::new(app_handle).expect("Failed to initialize notes manager"));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
     let tts_manager =
         Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
@@ -244,7 +241,6 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
     app_handle.manage(debug_logs_manager.clone());
-    app_handle.manage(notes_manager.clone());
     app_handle.manage(qa_manager.clone());
     app_handle.manage(tts_manager.clone());
     app_handle.manage(model_boot_manager.clone());
@@ -333,10 +329,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         });
     }
 
-    // Schedule periodic sync for history entries and notes
+    // Schedule periodic sync for history entries
     {
         let history_manager_clone = history_manager.clone();
-        let notes_manager_clone = notes_manager.clone();
         let app_handle_clone = app_handle.clone();
 
         // Trigger initial sync on startup
@@ -366,29 +361,6 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     });
                 }
             }
-            if let Err(e) = notes_manager_clone.trigger_sync().await {
-                log::error!("Initial notes sync failed: {}", e);
-                if let Some(debug_logs_manager) =
-                    app_handle_clone.try_state::<Arc<DebugLogsManager>>()
-                {
-                    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
-                        level: DebugLogSeverity::Warn,
-                        event: "sync.notes".to_string(),
-                        stage: TelemetryStage::Sync,
-                        outcome: TelemetryOutcome::Error,
-                        tag: "operational.sync".to_string(),
-                        message: "Initial notes sync failed".to_string(),
-                        source: Some("lib.periodic_sync".to_string()),
-                        context: None,
-                        session_id: None,
-                        entity_ids: None,
-                        duration_ms: None,
-                        error: None,
-                        safe_context: None,
-                    });
-                }
-            }
-
             // Set up periodic sync every 5 minutes
             let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(300));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -400,9 +372,6 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 if crate::settings::get_sync_enabled(&app_handle_clone) {
                     if let Err(e) = history_manager_clone.trigger_sync().await {
                         log::error!("Periodic history sync failed: {}", e);
-                    }
-                    if let Err(e) = notes_manager_clone.trigger_sync().await {
-                        log::error!("Periodic notes sync failed: {}", e);
                     }
                 }
             }
@@ -462,11 +431,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .show_menu_on_left_click(true)
         .icon_as_template(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "open_notes" => {
+            "open_settings" => {
                 show_main_window(app);
-                if let Err(e) = app.emit("tray-open-recording-history", ()) {
-                    log::error!("Failed to emit tray-open-recording-history event: {}", e);
-                }
             }
             "cancel" => {
                 use crate::utils::cancel_current_operation;
@@ -656,12 +622,6 @@ pub fn run() {
         commands::qa::regenerate_qa_questions,
         commands::qa::regenerate_qa_narrative,
         commands::qa::rerun_qa_thread,
-        commands::notes::list_notes,
-        commands::notes::create_note,
-        commands::notes::get_note,
-        commands::notes::update_note,
-        commands::notes::delete_note,
-        commands::notes::retry_note_sync,
         helpers::clamshell::is_laptop,
     ]);
 

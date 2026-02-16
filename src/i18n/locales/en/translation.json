@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Open Notes",
+    "settings": "Open Settings",
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
     "quit": "Quit",
@@ -9,7 +9,6 @@
   "sidebar": {
     "appName": "Blue Partner",
     "general": "Settings",
-    "notes": "Notes",
     "inbox": "Inbox",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
@@ -30,18 +29,6 @@
     "rerunPrompt": "Run Question",
     "draftLabel": "Draft Narrative",
     "draftEmpty": "Draft narrative pending"
-  },
-  "notes": {
-    "localNotes": "Local Notes",
-    "newNote": "New Note",
-    "listTitle": "Notes",
-    "empty": "Start a new note",
-    "saving": "Saving...",
-    "saveFailed": "Save failed",
-    "untitled": "Untitled",
-    "delete": "Delete note",
-    "typeaheadCopyTitle": "Copy typeahead index",
-    "typeaheadIndex": "Typeahead index: {{count}}"
   },
   "onboarding": {
     "subtitle": "To get started, choose a transcription model",
