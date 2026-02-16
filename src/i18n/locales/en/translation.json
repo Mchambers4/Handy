@@ -162,6 +162,8 @@
     "title": "Preparing Blue Partner",
     "subtitle": "Blue Partner runs securely on this device.",
     "preparingTools": "Preparing reporting tools…",
+    "download": "Download",
+    "downloadModels": "Download local models",
     "continue": "Continue",
     "confirmIdentityTitle": "Confirm Identity",
     "confirmIdentityDescription": "This information is included in your reports.",

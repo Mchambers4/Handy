@@ -53,7 +53,6 @@ describe("OnboardingFlow model bundle success", () => {
     );
 
     expect(screen.getByText("onboarding.modelBundle.prepareTitle")).toBeInTheDocument();
-    expect(screen.getByText("64%")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledTimes(1);

@@ -17,33 +17,6 @@ interface ModelBundleStepProps {
   onBackToKey?: () => void;
 }
 
-const formatBytes = (value?: number): string | null => {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    return null;
-  }
-
-  const units = ["B", "KB", "MB", "GB"];
-  let amount = value;
-  let unitIndex = 0;
-  while (amount >= 1024 && unitIndex < units.length - 1) {
-    amount /= 1024;
-    unitIndex += 1;
-  }
-
-  const precision = amount >= 100 || unitIndex === 0 ? 0 : 1;
-  return `${amount.toFixed(precision)} ${units[unitIndex]}`;
-};
-
-const formatFileName = (value?: string): string | null => {
-  if (!value) {
-    return null;
-  }
-
-  const normalized = value.replace(/\\/g, "/");
-  const segments = normalized.split("/").filter(Boolean);
-  return segments.length > 0 ? segments[segments.length - 1] : value;
-};
-
 const statusKeyForPhase = (phase: ModelBundlePhase): string => {
   if (phase === "idle") return "idle";
   if (phase === "requesting_url") return "requestingUrl";
@@ -105,11 +78,6 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
   const progressPercentValue = resolveProgressPercent(progress);
   const progressPercent =
     progressPercentValue !== null ? `${progressPercentValue}%` : percentText(progress);
-  const downloadedBytesText = formatBytes(progress?.downloadedBytes);
-  const totalBytesText = formatBytes(progress?.totalBytes);
-  const currentFileName = formatFileName(progress?.currentFile);
-  const stalledSeconds =
-    typeof stalledForMs === "number" ? Math.max(1, Math.round(stalledForMs / 1000)) : null;
 
   const statusText = (() => {
     if (phase === "downloading") {
@@ -154,28 +122,6 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
           </div>
         </div>
       ) : null}
-
-      <div className="mt-2 space-y-1 text-xs text-text/60">
-        <p>
-          {t("onboarding.modelBundle.diagnostics.correlation")} {correlationId ?? t("onboarding.modelBundle.diagnostics.pending")}
-        </p>
-        {downloadedBytesText ? (
-          <p>
-            {t("onboarding.modelBundle.diagnostics.downloaded", {
-              downloaded: downloadedBytesText,
-              total: totalBytesText ?? t("onboarding.modelBundle.diagnostics.unknown"),
-            })}
-          </p>
-        ) : null}
-        {currentFileName ? (
-          <p>{t("onboarding.modelBundle.diagnostics.currentFile", { file: currentFileName })}</p>
-        ) : null}
-        {stalledSeconds ? (
-          <p className="text-yellow-300">
-            {t("onboarding.modelBundle.diagnostics.stalled", { seconds: stalledSeconds })}
-          </p>
-        ) : null}
-      </div>
 
       {error ? (
         <div className="mt-3 rounded border border-red-500/20 bg-red-500/10 p-3">

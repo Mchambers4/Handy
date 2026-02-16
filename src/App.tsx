@@ -45,10 +45,11 @@ function App() {
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(
     null,
   );
-  const [hasPartnerKey, setHasPartnerKey] = useState(false);
+  const [hasRequiredApiKeys, setHasRequiredApiKeys] = useState(false);
   const [onboardingPartnerKey, setOnboardingPartnerKey] = useState<string | null>(
     null,
   );
+  const [bootRequiresProvisioning, setBootRequiresProvisioning] = useState(false);
   const [currentSection, setCurrentSection] =
     useState<SidebarSection>("general");
   const { settings, updateSetting, getTtsProviderSettings } = useSettings();
@@ -197,20 +198,42 @@ function App() {
 
   const checkOnboardingStatus = async () => {
     try {
-      let hasExistingPartnerKey = false;
+      let hasBluePartnerKey = false;
+      let hasAgencyApiKey = false;
+      let hasRequiredIdentity = false;
 
       try {
-        const providerSettings = await getTtsProviderSettings();
-        hasExistingPartnerKey = Boolean(
+        const [providerSettings, appSettingsResult] = await Promise.all([
+          getTtsProviderSettings(),
+          commands.getAppSettings(),
+        ]);
+
+        hasBluePartnerKey = Boolean(
           providerSettings.external?.tokenApiKeyMasked?.trim(),
         );
+
+        if (appSettingsResult.status === "ok") {
+          const customApiKey =
+            appSettingsResult.data.post_process_api_keys?.custom?.trim() ?? "";
+          hasAgencyApiKey = customApiKey.length > 0;
+
+          hasRequiredIdentity = [
+            appSettingsResult.data.username,
+            appSettingsResult.data.rank,
+            appSettingsResult.data.agency,
+            appSettingsResult.data.jurisdiction,
+          ].every(
+            (value) => typeof value === "string" && value.trim().length > 0,
+          );
+        }
       } catch (keyError) {
         console.warn("Failed to check TTS provider key state:", keyError);
       }
 
-      setHasPartnerKey(hasExistingPartnerKey);
+      const hasKeys = hasBluePartnerKey && hasAgencyApiKey;
+      setHasRequiredApiKeys(hasKeys);
 
-      if (!hasExistingPartnerKey) {
+      if (!hasKeys) {
         setOnboardingStep("partnerKey");
         return;
       }
@@ -231,9 +254,18 @@ function App() {
       }
 
       const bootStatus = await commands.modelBootStatus();
-      if (bootStatus.status === "ok" && bootStatus.data.requiresProvisioning) {
-        setOnboardingStep("boot");
-        return;
+      if (bootStatus.status === "ok") {
+        setBootRequiresProvisioning(bootStatus.data.requiresProvisioning);
+
+        if (!hasRequiredIdentity) {
+          setOnboardingStep("boot");
+          return;
+        }
+
+        if (bootStatus.data.requiresProvisioning && !hasKeys) {
+          setOnboardingStep("boot");
+          return;
+        }
       }
 
       setOnboardingStep("done");
@@ -245,7 +277,7 @@ function App() {
 
   const handlePartnerKeyComplete = (apiKey: string) => {
     setOnboardingPartnerKey(apiKey);
-    setHasPartnerKey(true);
+    setHasRequiredApiKeys(true);
     checkOnboardingStatus().catch((error) => {
       console.error("Failed to refresh onboarding status:", error);
       setOnboardingStep("partnerKey");
@@ -262,7 +294,8 @@ function App() {
   const handleReplayOnboarding = () => {
     hasCompletedPostOnboardingInit.current = false;
     setOnboardingPartnerKey(null);
-    setHasPartnerKey(false);
+    setHasRequiredApiKeys(false);
+    setBootRequiresProvisioning(false);
     setOnboardingStep("partnerKey");
   };
   const handleAccessibilityBack = () => {
@@ -311,7 +344,7 @@ function App() {
     return (
       <AccessibilityOnboarding
         onComplete={handleAccessibilityComplete}
-        onBack={hasPartnerKey ? undefined : handleAccessibilityBack}
+        onBack={hasRequiredApiKeys ? undefined : handleAccessibilityBack}
       />
     );
   }
@@ -320,8 +353,10 @@ function App() {
     return (
       <BootGate
         apiKey={onboardingPartnerKey}
+        requiresProvisioning={bootRequiresProvisioning}
+        allowProvisioningSkip={hasRequiredApiKeys}
         onComplete={handleBootOnboardingComplete}
-        onBack={platform() === "macos" || !hasPartnerKey ? handleBootBack : undefined}
+        onBack={platform() === "macos" || !hasRequiredApiKeys ? handleBootBack : undefined}
       />
     );
   }

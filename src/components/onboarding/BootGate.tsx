@@ -48,13 +48,22 @@ interface BootGateProps {
   onComplete: () => void;
   onBack?: () => void;
   apiKey: string | null;
+  requiresProvisioning?: boolean;
+  allowProvisioningSkip?: boolean;
 }
 
-const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
+const BootGate: React.FC<BootGateProps> = ({
+  onComplete,
+  onBack,
+  apiKey,
+  requiresProvisioning = false,
+  allowProvisioningSkip = false,
+}) => {
   const { t } = useTranslation();
   const [bundleInstalled, setBundleInstalled] = useState(false);
   const [bundleResponse, setBundleResponse] = useState<InstallModelBundleResponse | null>(null);
   const [isFinishingOnboarding, setIsFinishingOnboarding] = useState(false);
+  const [installRequested, setInstallRequested] = useState(false);
   const { settings } = useSettings();
 
   const hasRequiredIdentity = [
@@ -63,7 +72,13 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
     settings?.agency,
     settings?.jurisdiction,
   ].every((value) => typeof value === "string" && value.trim().length > 0);
-  const canAdvance = bundleInstalled && hasRequiredIdentity && !isFinishingOnboarding;
+  const mustInstallBundle = requiresProvisioning && !allowProvisioningSkip;
+  const shouldRenderModelBundleStep =
+    requiresProvisioning && (mustInstallBundle || installRequested);
+  const showOptionalDownloadButton =
+    requiresProvisioning && allowProvisioningSkip && !installRequested && !bundleInstalled;
+  const bundleInstallInFlight = installRequested && !bundleInstalled;
+  const canAdvance = hasRequiredIdentity && !isFinishingOnboarding && !bundleInstallInFlight;
 
   const logSyncInfo = useCallback(
     (message: string, extra?: Record<string, unknown>) => {
@@ -222,14 +237,19 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
   }, [applyImportedSettings, logSyncInfo, t]);
 
   const handleContinue = useCallback(async () => {
+    if (!hasRequiredIdentity || isFinishingOnboarding) {
+      return;
+    }
+
+    if (mustInstallBundle && !bundleInstalled) {
+      setInstallRequested(true);
+      return;
+    }
+
     setIsFinishingOnboarding(true);
 
     try {
-      if (bundleResponse) {
-        await syncSettingsWithServer();
-      } else {
-        logSyncInfo("sync skipped: no installed bundle response");
-      }
+      await syncSettingsWithServer();
       onComplete();
     } catch (error) {
       logSyncError("sync failed", {
@@ -254,7 +274,16 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
     } finally {
       setIsFinishingOnboarding(false);
     }
-  }, [bundleResponse, logSyncError, logSyncInfo, onComplete, syncSettingsWithServer, t]);
+  }, [
+    bundleInstalled,
+    hasRequiredIdentity,
+    isFinishingOnboarding,
+    logSyncError,
+    mustInstallBundle,
+    onComplete,
+    syncSettingsWithServer,
+    t,
+  ]);
 
   return (
     <div className="h-screen w-screen flex flex-col items-center justify-center p-6 gap-6">
@@ -266,19 +295,6 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
           <p className="mt-2 text-text/70">{t("bootProvisioning.subtitle")}</p>
           <p className="mt-1 text-text/70">{t("bootProvisioning.preparingTools")}</p>
         </div>
-
-        <OnboardingFlow
-          enabled={!bundleInstalled}
-          apiKey={apiKey}
-          onBackToKey={onBack}
-          onSuccess={handleBundleSuccess}
-        />
-
-        {bundleResponse ? (
-          <p className="text-xs text-text/60">
-            {bundleResponse.version}
-          </p>
-        ) : null}
 
         <SettingsGroup title={t("bootProvisioning.confirmIdentityTitle")}>
           <p className="text-sm text-text/70 px-3 pt-1 pb-2">
@@ -295,17 +311,37 @@ const BootGate: React.FC<BootGateProps> = ({ onComplete, onBack, apiKey }) => {
               </Button>
             ) : null}
           </div>
-          <Button
-            size="md"
-            variant="primary"
-            onClick={() => {
-              void handleContinue();
-            }}
-            disabled={!canAdvance}
-          >
-            {t("bootProvisioning.continue")}
-          </Button>
+          <div className="flex items-center gap-2">
+            {showOptionalDownloadButton ? (
+              <Button
+                size="md"
+                variant="secondary"
+                onClick={() => setInstallRequested(true)}
+              >
+                {t("bootProvisioning.download")}
+              </Button>
+            ) : null}
+            <Button
+              size="md"
+              variant="primary"
+              onClick={() => {
+                void handleContinue();
+              }}
+              disabled={!canAdvance}
+            >
+              {t("bootProvisioning.continue")}
+            </Button>
+          </div>
         </div>
+
+        {shouldRenderModelBundleStep ? (
+          <OnboardingFlow
+            enabled={installRequested && !bundleInstalled}
+            apiKey={apiKey}
+            onBackToKey={onBack}
+            onSuccess={handleBundleSuccess}
+          />
+        ) : null}
       </div>
     </div>
   );
