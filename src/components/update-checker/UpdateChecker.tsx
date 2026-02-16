@@ -8,9 +8,13 @@ import { useSettings } from "../../hooks/useSettings";
 
 interface UpdateCheckerProps {
   className?: string;
+  variant?: "default" | "availableOnly";
 }
 
-const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
+const UpdateChecker: React.FC<UpdateCheckerProps> = ({
+  className = "",
+  variant = "default",
+}) => {
   const { t } = useTranslation();
   // Update checking state
   const [isChecking, setIsChecking] = useState(false);
@@ -170,6 +174,14 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
   const isUpdateDisabled = !updateChecksEnabled || isChecking || isInstalling;
   const isUpdateClickable =
     !isUpdateDisabled && (updateAvailable || (!isChecking && !showUpToDate));
+  const shouldHideInAvailableOnlyMode =
+    variant === "availableOnly"
+    && !updateAvailable
+    && !isInstalling;
+
+  if (shouldHideInAvailableOnlyMode) {
+    return null;
+  }
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
@@ -183,7 +195,9 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({ className = "" }) => {
               : "text-text/60 hover:text-text/80"
           }`}
         >
-          {getUpdateStatusText()}
+          {variant === "availableOnly" && updateAvailable && !isInstalling
+            ? t("footer.downloadUpdate")
+            : getUpdateStatusText()}
         </button>
       ) : (
         <span className="text-text/60 tabular-nums">

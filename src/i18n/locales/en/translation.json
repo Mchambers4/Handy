@@ -740,7 +740,10 @@
     "downloading": "Downloading... {{progress}}%",
     "installing": "Installing...",
     "preparing": "Preparing...",
-    "checkForUpdates": "Check for updates"
+    "checkForUpdates": "Check for updates",
+    "stt": "STT",
+    "llm": "LLM",
+    "tts": "TTS"
   },
   "common": {
     "loading": "Loading...",
