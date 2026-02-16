@@ -305,6 +305,7 @@ jobs:
         env:
           BP_MODELS_METADATA_URL: ${{ vars.BP_MODELS_METADATA_URL != '' && vars.BP_MODELS_METADATA_URL || secrets.BP_MODELS_METADATA_URL }}
           BP_PROMPTS_METADATA_URL: ${{ vars.BP_PROMPTS_METADATA_URL != '' && vars.BP_PROMPTS_METADATA_URL || secrets.BP_PROMPTS_METADATA_URL }}
+          BP_HEALTH_URL: ${{ vars.BP_HEALTH_URL != '' && vars.BP_HEALTH_URL || secrets.BP_HEALTH_URL }}
         run: |
           if [[ -z "${BP_MODELS_METADATA_URL}" ]]; then
             echo "Missing BP_MODELS_METADATA_URL in repository variables or secrets"

@@ -50,6 +50,9 @@ const SAFE_CONTEXT_KEYS: &[&str] = &[
     "attempt",
     "retry",
     "reason",
+    "request_id",
+    "queue_wait_ms",
+    "in_flight_count",
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]

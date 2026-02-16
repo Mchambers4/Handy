@@ -17,6 +17,7 @@ vi.mock("react-i18next", () => ({
 
 describe("LogsView grouping and filters", () => {
   it("renders grouped sessions and allows collapse toggle", () => {
+    const now = Date.now();
     const toggleSessionCollapsed = vi.fn();
 
     mockUseDebugLogs.mockReturnValue({
@@ -26,7 +27,7 @@ describe("LogsView grouping and filters", () => {
         "session-1": [
           {
             id: "1",
-            ts: 1,
+            ts: now,
             level: "info",
             stage: "ui",
             outcome: "started",

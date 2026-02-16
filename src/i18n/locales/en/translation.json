@@ -515,12 +515,27 @@
       "noMatches": "No logs match the current filters.",
       "filters": {
         "severity": "Severity",
+        "legacySeverity": "Severity (chips)",
+        "timeRange": "Time Range",
+        "subsystem": "Subsystem",
+        "search": "Search",
+        "searchPlaceholder": "Search logs",
+        "advanced": "Advanced",
         "stage": "Stage",
         "outcome": "Outcome",
         "tag": "Tag",
         "results": "Showing {{shown}} of {{total}}",
-        "reset": "Reset Filters"
+        "reset": "Reset Filters",
+        "options": {
+          "all": "All",
+          "allTime": "All time",
+          "last15m": "Last 15m",
+          "last1h": "Last 1h",
+          "last6h": "Last 6h",
+          "last24h": "Last 24h"
+        }
       },
+      "streamLabel": "Log Stream",
       "groups": {
         "session": "Session",
         "noSession": "No Session",
@@ -532,7 +547,8 @@
         "refresh": "Refresh",
         "clear": "Clear",
         "copyEntry": "Copy entry",
-        "copyVisible": "Copy visible logs"
+        "copyVisible": "Copy visible logs",
+        "scrollBottom": "Scroll to bottom"
       },
       "tags": {
         "uncategorized": "Uncategorized"
