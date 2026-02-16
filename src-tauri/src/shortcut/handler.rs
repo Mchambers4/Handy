@@ -7,17 +7,17 @@ use log::{debug, warn};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
-use crate::actions::ACTION_MAP;
-use crate::actions::maybe_speak_current_question_for_thread;
 use crate::actions::mark_thread_audio_mode_hotkey;
-use crate::managers::audio::AudioRecordingManager;
-use crate::managers::history::HistoryManager;
-use crate::settings::get_settings;
+use crate::actions::maybe_speak_current_question_for_thread;
+use crate::actions::ACTION_MAP;
 use crate::commands::qa::QuickHotkeyInterviewActivationPayload;
 use crate::emit_quick_hotkey_interview_activate;
 use crate::emit_quick_hotkey_interview_deactivate;
 use crate::focus_main_window;
+use crate::managers::audio::AudioRecordingManager;
+use crate::managers::history::HistoryManager;
 use crate::managers::qa::{ActiveThreadState, QaAnswerState};
+use crate::settings::get_settings;
 use crate::ManagedShortcutPressState;
 use crate::ManagedToggleState;
 
@@ -112,7 +112,10 @@ fn handle_quick_tap_interview_activation(app: &AppHandle) {
     let is_visible = main_window.is_visible().unwrap_or(true);
     if is_visible {
         if let Err(error) = main_window.hide() {
-            debug!("Quick-tap close skipped: failed to hide main window: {}", error);
+            debug!(
+                "Quick-tap close skipped: failed to hide main window: {}",
+                error
+            );
             return;
         }
 

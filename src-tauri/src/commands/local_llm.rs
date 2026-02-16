@@ -1,7 +1,7 @@
 #[cfg(feature = "internal-llm")]
-use crate::local_llm::{run_llama_server_completion, LocalLlmHelloSettings};
-#[cfg(feature = "internal-llm")]
 use crate::local_llm::get_llama_server_status;
+#[cfg(feature = "internal-llm")]
+use crate::local_llm::{run_llama_server_completion, LocalLlmHelloSettings};
 #[cfg(feature = "internal-llm")]
 use crate::managers::llm_models::LlmModelManager;
 use crate::settings::get_settings;

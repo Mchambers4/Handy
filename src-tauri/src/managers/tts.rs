@@ -88,6 +88,7 @@ pub struct TtsManager {
     available_models: Mutex<HashMap<String, TtsModelInfo>>,
     speaking_lock: Mutex<()>,
     active_playback_request_id: Mutex<Option<String>>,
+    playback_cancel_generation: AtomicU64,
     playback_request_counter: AtomicU64,
     qa_audio_cache_dir: PathBuf,
     qa_prefetch_queue: Mutex<VecDeque<QaQuestionAudioPrefetchJob>>,
@@ -133,22 +134,35 @@ impl TtsManager {
 
     fn finish_as_canceled(&self, request_id: &str) {
         self.complete_playback_request(request_id);
-        let _ = self
-            .app_handle
-            .emit("tts-playback-canceled", serde_json::json!({ "requestId": request_id }));
+        self.signal_playback_cancel();
+        let _ = self.app_handle.emit(
+            "tts-playback-canceled",
+            serde_json::json!({ "requestId": request_id }),
+        );
     }
 
-    pub fn cancel_in_flight_playback_for_provider_switch(&self) {
+    fn signal_playback_cancel(&self) {
+        self.playback_cancel_generation.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn cancel_in_flight_playback(&self) {
         let canceled = {
             let mut active = self.active_playback_request_id.lock().unwrap();
             active.take()
         };
 
+        self.signal_playback_cancel();
+
         if let Some(request_id) = canceled {
-            let _ = self
-                .app_handle
-                .emit("tts-playback-canceled", serde_json::json!({ "requestId": request_id }));
+            let _ = self.app_handle.emit(
+                "tts-playback-canceled",
+                serde_json::json!({ "requestId": request_id }),
+            );
         }
+    }
+
+    pub fn cancel_in_flight_playback_for_provider_switch(&self) {
+        self.cancel_in_flight_playback();
     }
 
     pub(crate) fn normalize_external_synthesis_payload(
@@ -209,7 +223,9 @@ impl TtsManager {
                     })
                     .map(str::trim)
                     .filter(|candidate| !candidate.is_empty())
-                    .ok_or_else(|| anyhow::anyhow!("synthesis: missing audio URL in response payload"))?
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("synthesis: missing audio URL in response payload")
+                    })?
                     .to_string();
 
                 return Ok(ExternalSynthesisResponse::FileUrl(file_url));
@@ -292,9 +308,14 @@ impl TtsManager {
                 .body(ssml)
         } else {
             let mut payload = serde_json::Map::new();
-            payload.insert("text".to_string(), serde_json::Value::String(text.to_string()));
+            payload.insert(
+                "text".to_string(),
+                serde_json::Value::String(text.to_string()),
+            );
 
-            if let Some(selected_voice) = voice_name.map(str::trim).filter(|value| !value.is_empty()) {
+            if let Some(selected_voice) =
+                voice_name.map(str::trim).filter(|value| !value.is_empty())
+            {
                 payload.insert(
                     "voiceName".to_string(),
                     serde_json::Value::String(selected_voice.to_string()),
@@ -334,11 +355,10 @@ impl TtsManager {
         match Self::normalize_external_synthesis_payload(content_type.as_deref(), &body)? {
             ExternalSynthesisResponse::StreamWav(bytes) => Ok(bytes),
             ExternalSynthesisResponse::FileUrl(url) => {
-                let file_response = client
-                    .get(url)
-                    .send()
-                    .await
-                    .map_err(|err| anyhow::anyhow!("synthesis: file download failed ({})", err))?;
+                let file_response =
+                    client.get(url).send().await.map_err(|err| {
+                        anyhow::anyhow!("synthesis: file download failed ({})", err)
+                    })?;
 
                 let file_status = file_response.status();
                 if !file_status.is_success() {
@@ -352,7 +372,9 @@ impl TtsManager {
                     .bytes()
                     .await
                     .map(|bytes| bytes.to_vec())
-                    .map_err(|err| anyhow::anyhow!("synthesis: failed reading downloaded audio ({})", err))
+                    .map_err(|err| {
+                        anyhow::anyhow!("synthesis: failed reading downloaded audio ({})", err)
+                    })
             }
         }
     }
@@ -596,7 +618,12 @@ impl TtsManager {
         let _ = self
             .app_handle
             .emit("tts-error", serde_json::json!({ "message": message }));
-        self.emit_tts_telemetry(TelemetryOutcome::Error, DebugLogSeverity::Error, message, None);
+        self.emit_tts_telemetry(
+            TelemetryOutcome::Error,
+            DebugLogSeverity::Error,
+            message,
+            None,
+        );
     }
 
     fn emit_tts_telemetry(
@@ -760,7 +787,8 @@ impl TtsManager {
             }
         }
 
-        self.qa_prefetch_worker_active.store(false, Ordering::SeqCst);
+        self.qa_prefetch_worker_active
+            .store(false, Ordering::SeqCst);
 
         if !self.qa_prefetch_queue.lock().unwrap().is_empty() {
             self.start_qa_prefetch_worker();
@@ -821,7 +849,8 @@ impl TtsManager {
             if !cache_path.exists() {
                 if self.mark_qa_audio_in_progress(&cache_key) {
                     let synthesis_result = tauri::async_runtime::block_on(async {
-                        self.synthesize_external_question_audio_for_prefetch(trimmed).await
+                        self.synthesize_external_question_audio_for_prefetch(trimmed)
+                            .await
                     });
                     self.clear_qa_audio_in_progress(&cache_key);
 
@@ -882,14 +911,10 @@ impl TtsManager {
         reqwest::Url::parse(tts_endpoint)
             .map_err(|err| anyhow::anyhow!("preflight: invalid external TTS endpoint ({})", err))?;
 
-        let key = api_key
-            .map(str::trim)
-            .filter(|value| !value.is_empty());
+        let key = api_key.map(str::trim).filter(|value| !value.is_empty());
 
         if key.is_none() {
-            return Err(anyhow::anyhow!(
-                "preflight: external API key is missing"
-            ));
+            return Err(anyhow::anyhow!("preflight: external API key is missing"));
         }
 
         Ok(())
@@ -947,6 +972,7 @@ impl TtsManager {
             available_models: Mutex::new(available_models),
             speaking_lock: Mutex::new(()),
             active_playback_request_id: Mutex::new(None),
+            playback_cancel_generation: AtomicU64::new(0),
             playback_request_counter: AtomicU64::new(1),
             qa_audio_cache_dir,
             qa_prefetch_queue: Mutex::new(VecDeque::new()),
@@ -963,6 +989,7 @@ impl TtsManager {
             available_models: manager.available_models,
             speaking_lock: manager.speaking_lock,
             active_playback_request_id: manager.active_playback_request_id,
+            playback_cancel_generation: manager.playback_cancel_generation,
             playback_request_counter: manager.playback_request_counter,
             qa_audio_cache_dir: manager.qa_audio_cache_dir,
             qa_prefetch_queue: manager.qa_prefetch_queue,
@@ -973,7 +1000,9 @@ impl TtsManager {
     }
 
     pub(crate) fn next_playback_request_id(&self) -> String {
-        let seq = self.playback_request_counter.fetch_add(1, Ordering::Relaxed);
+        let seq = self
+            .playback_request_counter
+            .fetch_add(1, Ordering::Relaxed);
         format!("tts-request-{}", seq)
     }
 
@@ -1025,13 +1054,11 @@ impl TtsManager {
             let marker_ok = self.has_valid_model_identity_marker(&model.id);
 
             model.installed = (model_path.exists() && config_path.exists() && marker_ok)
-                || Self::model_id_aliases(&model.id)
-                    .iter()
-                    .any(|alias| {
-                        self.model_file_path(alias).exists()
-                            && self.model_config_path(alias).exists()
-                            && self.has_valid_model_identity_marker(alias)
-                    });
+                || Self::model_id_aliases(&model.id).iter().any(|alias| {
+                    self.model_file_path(alias).exists()
+                        && self.model_config_path(alias).exists()
+                        && self.has_valid_model_identity_marker(alias)
+                });
             model.downloading = false;
             model.partial_size = if partial_path.exists() {
                 partial_path.metadata().map(|m| m.len()).unwrap_or(0)
@@ -1279,7 +1306,8 @@ impl TtsManager {
                 .unwrap_or_default();
             let voice_name = settings.tts_external_voice_name.as_deref();
 
-            let api_key = self.read_external_api_key(settings.tts_external_token_api_key.as_deref())?;
+            let api_key =
+                self.read_external_api_key(settings.tts_external_token_api_key.as_deref())?;
             let external_wav = tauri::async_runtime::block_on(async {
                 self.synthesize_external_wav(text, tts_endpoint, &api_key, voice_name)
                     .await
@@ -1317,7 +1345,9 @@ impl TtsManager {
 
             let _ = fs::remove_file(&temp_wav_path);
             self.complete_playback_request(&request_id);
-            let _ = self.app_handle.emit("tts-speaking-finished", serde_json::json!({}));
+            let _ = self
+                .app_handle
+                .emit("tts-speaking-finished", serde_json::json!({}));
             self.emit_tts_telemetry(
                 TelemetryOutcome::Success,
                 DebugLogSeverity::Info,
@@ -1387,7 +1417,8 @@ impl TtsManager {
             chrono::Utc::now().timestamp_millis()
         ));
 
-        if let Err(err) = self.run_piper_to_wav(text, &model_path, &model_config_path, &temp_wav_path)
+        if let Err(err) =
+            self.run_piper_to_wav(text, &model_path, &model_config_path, &temp_wav_path)
         {
             self.emit_tts_error(&err.to_string());
             let _ = fs::remove_file(&temp_wav_path);
@@ -1432,7 +1463,8 @@ impl TtsManager {
             return Ok(());
         }
 
-        if let Err(err) = self.play_audio_file(&temp_wav_path, settings.selected_output_device.clone(), 1.0)
+        if let Err(err) =
+            self.play_audio_file(&temp_wav_path, settings.selected_output_device.clone(), 1.0)
         {
             let message = format!("playback: {}", err);
             self.emit_tts_error(&message);
@@ -1444,7 +1476,9 @@ impl TtsManager {
         let _ = fs::remove_file(&temp_wav_path);
         self.complete_playback_request(&request_id);
 
-        let _ = self.app_handle.emit("tts-speaking-finished", serde_json::json!({}));
+        let _ = self
+            .app_handle
+            .emit("tts-speaking-finished", serde_json::json!({}));
 
         self.emit_tts_telemetry(
             TelemetryOutcome::Success,
@@ -1614,7 +1648,15 @@ impl TtsManager {
         let reader = BufReader::new(file);
         let sink = rodio::play(mixer, reader)?;
         sink.set_volume(volume);
-        sink.sleep_until_end();
+
+        let playback_generation = self.playback_cancel_generation.load(Ordering::SeqCst);
+        while !sink.empty() {
+            if self.playback_cancel_generation.load(Ordering::SeqCst) != playback_generation {
+                sink.stop();
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
 
         Ok(())
     }

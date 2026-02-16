@@ -122,9 +122,7 @@ impl LlmModelManager {
 
         for model in models.values_mut() {
             let model_path = self.models_dir.join(&model.filename);
-            let partial_path = self
-                .models_dir
-                .join(format!("{}.partial", &model.filename));
+            let partial_path = self.models_dir.join(format!("{}.partial", &model.filename));
 
             model.is_downloaded = model_path.exists();
             model.is_downloading = false;
@@ -375,7 +373,9 @@ impl LlmModelManager {
                 percentage,
             };
 
-            let _ = self.app_handle.emit("llm-model-download-progress", &progress);
+            let _ = self
+                .app_handle
+                .emit("llm-model-download-progress", &progress);
         }
 
         file.flush()?;

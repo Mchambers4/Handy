@@ -46,7 +46,10 @@ fn get_tts_settings_state_maps_from_app_settings() {
     let state = build_tts_settings_state(&settings);
 
     assert!(state.tts_enabled);
-    assert_eq!(state.selected_model_id.as_deref(), Some("piper-en-us-amy-low"));
+    assert_eq!(
+        state.selected_model_id.as_deref(),
+        Some("piper-en-us-amy-low")
+    );
     assert_eq!(state.model_unload_timeout_seconds, Some(90));
 }
 

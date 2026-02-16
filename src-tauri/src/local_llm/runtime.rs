@@ -109,8 +109,12 @@ fn stage_windows_runtime(app: &AppHandle, server_binary: &Path) -> Result<PathBu
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir for llama runtime: {e}"))?
         .join("llama-runtime");
-    fs::create_dir_all(&runtime_root)
-        .map_err(|e| format!("Failed to create llama runtime root {}: {e}", runtime_root.display()))?;
+    fs::create_dir_all(&runtime_root).map_err(|e| {
+        format!(
+            "Failed to create llama runtime root {}: {e}",
+            runtime_root.display()
+        )
+    })?;
 
     let version_dir = runtime_root.join(format!("runtime-{stamp}"));
     if !version_dir.exists() {
@@ -178,8 +182,12 @@ fn stage_windows_runtime_for_dev(app: &AppHandle, server_binary: &Path) -> Resul
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir for llama runtime: {e}"))?
         .join("llama-runtime");
-    fs::create_dir_all(&runtime_root)
-        .map_err(|e| format!("Failed to create llama runtime root {}: {e}", runtime_root.display()))?;
+    fs::create_dir_all(&runtime_root).map_err(|e| {
+        format!(
+            "Failed to create llama runtime root {}: {e}",
+            runtime_root.display()
+        )
+    })?;
 
     cleanup_dev_runtime_dirs(&runtime_root, 4);
 
@@ -191,8 +199,12 @@ fn stage_windows_runtime_for_dev(app: &AppHandle, server_binary: &Path) -> Resul
         .unwrap_or(0);
     let dev_dir = runtime_root.join(format!("runtime-{stamp}-dev-{pid}-{nanos}"));
 
-    fs::create_dir_all(&dev_dir)
-        .map_err(|e| format!("Failed to create dev runtime dir {}: {e}", dev_dir.display()))?;
+    fs::create_dir_all(&dev_dir).map_err(|e| {
+        format!(
+            "Failed to create dev runtime dir {}: {e}",
+            dev_dir.display()
+        )
+    })?;
 
     for file_name in &files_to_stage {
         let src = source_dir.join(file_name);
@@ -267,8 +279,12 @@ fn collect_runtime_files(source_dir: &Path) -> Result<Vec<String>, String> {
     }
     files.push(server_name.to_string());
 
-    let entries = fs::read_dir(source_dir)
-        .map_err(|e| format!("Failed to read llama runtime source dir {}: {e}", source_dir.display()))?;
+    let entries = fs::read_dir(source_dir).map_err(|e| {
+        format!(
+            "Failed to read llama runtime source dir {}: {e}",
+            source_dir.display()
+        )
+    })?;
 
     for entry in entries {
         let entry = entry.map_err(|e| format!("Failed to read llama runtime entry: {e}"))?;

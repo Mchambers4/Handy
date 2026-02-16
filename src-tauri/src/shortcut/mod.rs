@@ -877,7 +877,10 @@ fn validate_provider_exists(
             .reason_unavailable
             .clone()
             .unwrap_or_else(|| "Provider is not available".to_string());
-        return Err(format!("Provider '{}' is unavailable: {}", provider_id, reason));
+        return Err(format!(
+            "Provider '{}' is unavailable: {}",
+            provider_id, reason
+        ));
     }
     Ok(())
 }

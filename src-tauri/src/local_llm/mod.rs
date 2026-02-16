@@ -1,19 +1,18 @@
 mod qa;
 #[cfg(feature = "internal-llm")]
-mod runtime;
-#[cfg(feature = "internal-llm")]
 mod runner;
 #[cfg(not(feature = "internal-llm"))]
 mod runner_stub;
+#[cfg(feature = "internal-llm")]
+mod runtime;
 #[cfg(feature = "internal-llm")]
 mod server;
 #[cfg(not(feature = "internal-llm"))]
 mod server_stub;
 
 pub use qa::{
-    parse_questions_batch, render_qa_block, render_prompt_template, LlmQuestionItem,
-    LlmQuestionsBatch, run_cleanup_prompt_server, run_final_prompt_server,
-    run_question_prompt_server,
+    parse_questions_batch, render_prompt_template, render_qa_block, run_cleanup_prompt_server,
+    run_final_prompt_server, run_question_prompt_server, LlmQuestionItem, LlmQuestionsBatch,
 };
 #[cfg(feature = "internal-llm")]
 pub use runner::{LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner};

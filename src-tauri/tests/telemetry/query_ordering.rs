@@ -4,7 +4,9 @@ mod debug_logs;
 
 use std::collections::HashMap;
 
-use debug_logs::{DebugLogSeverity, DiagnosticEvent, TelemetryOutcome, TelemetryQuery, TelemetryStage};
+use debug_logs::{
+    DebugLogSeverity, DiagnosticEvent, TelemetryOutcome, TelemetryQuery, TelemetryStage,
+};
 
 fn make_event(
     ts: i64,
@@ -38,9 +40,27 @@ fn make_event(
 #[test]
 fn deterministic_order_uses_ts_then_seq() {
     let events = vec![
-        make_event(1000, 3, DebugLogSeverity::Info, TelemetryStage::Ui, Some("s1")),
-        make_event(900, 9, DebugLogSeverity::Info, TelemetryStage::Ui, Some("s1")),
-        make_event(1000, 1, DebugLogSeverity::Info, TelemetryStage::Ui, Some("s1")),
+        make_event(
+            1000,
+            3,
+            DebugLogSeverity::Info,
+            TelemetryStage::Ui,
+            Some("s1"),
+        ),
+        make_event(
+            900,
+            9,
+            DebugLogSeverity::Info,
+            TelemetryStage::Ui,
+            Some("s1"),
+        ),
+        make_event(
+            1000,
+            1,
+            DebugLogSeverity::Info,
+            TelemetryStage::Ui,
+            Some("s1"),
+        ),
     ];
 
     let result = debug_logs::DebugLogsManager::query_events_from_slice_for_tests(
@@ -61,9 +81,27 @@ fn deterministic_order_uses_ts_then_seq() {
 #[test]
 fn query_filters_apply_with_and_across_groups() {
     let events = vec![
-        make_event(100, 1, DebugLogSeverity::Info, TelemetryStage::Ui, Some("s1")),
-        make_event(200, 2, DebugLogSeverity::Error, TelemetryStage::Sync, Some("s1")),
-        make_event(300, 3, DebugLogSeverity::Error, TelemetryStage::Ui, Some("s2")),
+        make_event(
+            100,
+            1,
+            DebugLogSeverity::Info,
+            TelemetryStage::Ui,
+            Some("s1"),
+        ),
+        make_event(
+            200,
+            2,
+            DebugLogSeverity::Error,
+            TelemetryStage::Sync,
+            Some("s1"),
+        ),
+        make_event(
+            300,
+            3,
+            DebugLogSeverity::Error,
+            TelemetryStage::Ui,
+            Some("s2"),
+        ),
     ];
 
     let filtered = debug_logs::DebugLogsManager::query_events_from_slice_for_tests(

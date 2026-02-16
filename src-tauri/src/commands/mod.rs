@@ -8,17 +8,17 @@ pub mod model_bundle;
 pub mod models;
 pub mod notes;
 pub mod qa;
-pub mod tts;
 pub mod transcription;
+pub mod tts;
 
 #[cfg(test)]
 mod tts_tests;
 
-use crate::settings::{get_settings, write_settings, AppSettings, LogLevel};
-use crate::utils::cancel_current_operation;
 use crate::managers::debug_logs::{
     DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
 };
+use crate::settings::{get_settings, write_settings, AppSettings, LogLevel};
+use crate::utils::cancel_current_operation;
 use serde::Serialize;
 use serde_json::Value;
 use specta::Type;

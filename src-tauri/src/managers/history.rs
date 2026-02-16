@@ -1,7 +1,7 @@
-use anyhow::Result;
 use crate::managers::debug_logs::{
     DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
 };
+use anyhow::Result;
 use chrono::{DateTime, Local, Utc};
 use log::{debug, error, info};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -295,8 +295,8 @@ impl HistoryManager {
         let file_name = format!("bp-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
         let transcription_text = Self::format_initial_transcript_text(&transcription_text);
-        let post_processed_text = post_processed_text
-            .map(|text| Self::format_initial_transcript_text(&text));
+        let post_processed_text =
+            post_processed_text.map(|text| Self::format_initial_transcript_text(&text));
 
         // Save WAV file
         let file_path = self.recordings_dir.join(&file_name);
@@ -323,11 +323,7 @@ impl HistoryManager {
         Ok(entry_id)
     }
 
-    pub async fn replace_entry_audio(
-        &self,
-        entry_id: i64,
-        audio_samples: Vec<f32>,
-    ) -> Result<()> {
+    pub async fn replace_entry_audio(&self, entry_id: i64, audio_samples: Vec<f32>) -> Result<()> {
         let conn = self.get_connection()?;
         let old_file_name: Option<String> = conn
             .query_row(
@@ -587,7 +583,9 @@ impl HistoryManager {
         Self::get_first_needs_attention_entry_with_conn(&conn)
     }
 
-    fn get_first_needs_attention_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
+    fn get_first_needs_attention_entry_with_conn(
+        conn: &Connection,
+    ) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
             "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
                     h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,

@@ -131,7 +131,10 @@ fn piper_generation_failure_is_non_blocking_and_returns_error() {
         elapsed.as_secs_f32() < 5.0,
         "Expected failure path to be non-blocking"
     );
-    assert!(!wav_path.exists(), "No output file should be created on failure");
+    assert!(
+        !wav_path.exists(),
+        "No output file should be created on failure"
+    );
 }
 
 #[test]
@@ -284,11 +287,9 @@ fn normalize_external_synthesis_payload_accepts_stream_audio() {
 #[test]
 fn normalize_external_synthesis_payload_accepts_file_url_shape() {
     let body = br#"{"file_url":"https://example.test/audio.wav"}"#;
-    let normalized = TtsManager::normalize_external_synthesis_payload(
-        Some("application/json"),
-        body,
-    )
-    .expect("file payload should normalize");
+    let normalized =
+        TtsManager::normalize_external_synthesis_payload(Some("application/json"), body)
+            .expect("file payload should normalize");
 
     match normalized {
         ExternalSynthesisResponse::FileUrl(url) => {
@@ -348,7 +349,10 @@ fn normalize_external_synthesis_payload_accepts_plain_text_url() {
 fn provider_switch_marks_previous_request_as_canceled() {
     let request_id = "tts-request-7";
 
-    assert!(!TtsManager::is_request_canceled(Some(request_id), request_id));
+    assert!(!TtsManager::is_request_canceled(
+        Some(request_id),
+        request_id
+    ));
     assert!(TtsManager::is_request_canceled(None, request_id));
 }
 

@@ -43,8 +43,7 @@ pub fn run_question_prompt(
     rank: &str,
     agency: &str,
     jurisdiction: &str,
-)-> Result<LlmQuestionsBatch, LocalLlmError> {
-
+) -> Result<LlmQuestionsBatch, LocalLlmError> {
     let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(
         prompt_template,
@@ -110,7 +109,6 @@ pub async fn run_question_prompt_server(
     agency: &str,
     jurisdiction: &str,
 ) -> Result<LlmQuestionsBatch, LocalLlmError> {
-
     let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(
         prompt_template,
@@ -147,8 +145,7 @@ pub async fn run_question_prompt_server(
 
     info!(
         "Local LLM QA raw response: thread_id={} prompt_kind=questions_batch text={}",
-        thread_id,
-        result.text
+        thread_id, result.text
     );
 
     Ok(parse_questions_batch(&result.text))
@@ -359,14 +356,10 @@ pub async fn run_cleanup_prompt_server(
         jurisdiction,
     );
     let model_path = resolve_model_path(app, settings).await?;
-    let result = run_llama_server_completion(
-        app,
-        Path::new(&model_path),
-        &prompt,
-        &cleanup_settings,
-    )
-    .await
-    .map_err(|err| LocalLlmError { message: err })?;
+    let result =
+        run_llama_server_completion(app, Path::new(&model_path), &prompt, &cleanup_settings)
+            .await
+            .map_err(|err| LocalLlmError { message: err })?;
 
     info!(
         "Local LLM QA: thread_id={} prompt_kind=cleanup model_path={} tokens_generated={} elapsed_ms={} status=success",
@@ -435,7 +428,9 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
                 "Invalid question batch JSON: missing object. Expected {{\"questions\":[{{\"field\":...,\"question\":...}}]}}. Raw was: {}",
                 raw.trim()
             );
-            return LlmQuestionsBatch { questions: Vec::new() };
+            return LlmQuestionsBatch {
+                questions: Vec::new(),
+            };
         }
     };
 
@@ -445,7 +440,9 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
             warn!(
                 "Invalid question batch JSON: {err}. Expected {{\"questions\":[{{\"field\":...,\"question\":...}}]}}. JSON was: {json}"
             );
-            return LlmQuestionsBatch { questions: Vec::new() };
+            return LlmQuestionsBatch {
+                questions: Vec::new(),
+            };
         }
     };
 
@@ -453,10 +450,10 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
         serde_json::Value::Object(object) => match object.get("questions") {
             Some(questions) => questions,
             None => {
-                warn!(
-                    "Invalid question batch JSON: missing 'questions' array. JSON was: {json}"
-                );
-                return LlmQuestionsBatch { questions: Vec::new() };
+                warn!("Invalid question batch JSON: missing 'questions' array. JSON was: {json}");
+                return LlmQuestionsBatch {
+                    questions: Vec::new(),
+                };
             }
         },
         serde_json::Value::Array(_) => &value,
@@ -464,17 +461,19 @@ pub fn parse_questions_batch(raw: &str) -> LlmQuestionsBatch {
             warn!(
                 "Invalid question batch JSON: expected object or array payload. JSON was: {json}"
             );
-            return LlmQuestionsBatch { questions: Vec::new() };
+            return LlmQuestionsBatch {
+                questions: Vec::new(),
+            };
         }
     };
 
     let items = match questions_value.as_array() {
         Some(items) => items,
         None => {
-            warn!(
-                "Invalid question batch JSON: 'questions' is not an array. JSON was: {json}"
-            );
-            return LlmQuestionsBatch { questions: Vec::new() };
+            warn!("Invalid question batch JSON: 'questions' is not an array. JSON was: {json}");
+            return LlmQuestionsBatch {
+                questions: Vec::new(),
+            };
         }
     };
 

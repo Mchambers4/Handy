@@ -95,7 +95,8 @@ fn parse_questions_batch_allows_array_payload() {
 
 #[test]
 fn parse_questions_batch_allows_additional_item_keys() {
-    let raw = r#"{"questions":[{"field":"people","question":"Who was involved?","priority":"high"}]}"#;
+    let raw =
+        r#"{"questions":[{"field":"people","question":"Who was involved?","priority":"high"}]}"#;
     let batch = parse_questions_batch(raw);
     assert_eq!(batch.questions.len(), 1);
     assert_eq!(batch.questions[0].field, "people");
@@ -131,16 +132,7 @@ fn render_prompt_template_supports_cleaned_transcript_tag() {
 #[test]
 fn render_prompt_template_supports_agency_and_jurisdiction_tags() {
     let template = "Agency: {{agency}}\nJurisdiction: {{jurisdiction}}";
-    let rendered = render_prompt_template(
-        template,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "Metro PD",
-        "District 12",
-    );
+    let rendered = render_prompt_template(template, "", "", "", "", "", "Metro PD", "District 12");
 
     assert!(rendered.contains("Agency: Metro PD"));
     assert!(rendered.contains("Jurisdiction: District 12"));

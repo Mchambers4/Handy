@@ -631,7 +631,7 @@ fn default_post_process_prompts() -> Vec<LLMPrompt> {
         LLMPrompt {
             id: "cleanup".to_string(),
             name: "Cleanup".to_string(),
-                prompt: r#"You are a transcript normalization assistant.
+            prompt: r#"You are a transcript normalization assistant.
 
 Your task is to CLEAN the transcript WITHOUT changing its meaning,
 structure, or word order.
@@ -685,7 +685,7 @@ OUTPUT RULES
 
 Transcript:
 ${output}"#
-                     .to_string(),
+                .to_string(),
         },
         LLMPrompt {
             id: "qa".to_string(),
@@ -811,7 +811,7 @@ pub fn resolve_post_process_prompt(
 }
 
 fn default_qa_question_prompt() -> String {
-     r#"You are a report-quality review assistant for police incident narratives.
+    r#"You are a report-quality review assistant for police incident narratives.
 
 Your job is to identify whether any CRITICAL information is missing that would
 materially weaken the clarity, legality, or completeness of the report.

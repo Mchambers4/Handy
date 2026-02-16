@@ -31,12 +31,12 @@ use managers::debug_logs::{
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
-use managers::model_bundle::ModelBundleManager;
 use managers::model_boot::ModelBootManager;
+use managers::model_bundle::ModelBundleManager;
 use managers::notes::NotesManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
-use managers::tts::TtsManager;
 use managers::transcription::TranscriptionManager;
+use managers::tts::TtsManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
 #[cfg(unix)]
@@ -152,8 +152,7 @@ pub(crate) struct ShortcutPressTimingStates {
 
 pub(crate) type ManagedShortcutPressState = Mutex<ShortcutPressTimingStates>;
 
-pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str =
-    "quick-hotkey-interview-activate";
+pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str = "quick-hotkey-interview-activate";
 pub(crate) const QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT: &str =
     "quick-hotkey-interview-deactivate";
 
@@ -209,9 +208,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let model_manager =
         Arc::new(ModelManager::new(app_handle).expect("Failed to initialize model manager"));
     let model_bundle_manager = Arc::new(ModelBundleManager::new(app_handle));
-    let llm_model_manager = Arc::new(
-        LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"),
-    );
+    let llm_model_manager =
+        Arc::new(LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"));
     let transcription_manager = Arc::new(
         TranscriptionManager::new(app_handle, model_manager.clone())
             .expect("Failed to initialize transcription manager"),
@@ -276,7 +274,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             match crate::local_llm::prewarm_llama_server(&app_handle_clone).await {
                 Ok(()) => {
                     log::info!("Local llama-server prewarm complete");
-                    if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                    if let Some(debug_logs_manager) =
+                        app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                    {
                         let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
                             level: DebugLogSeverity::Info,
                             event: "system.prewarm".to_string(),
@@ -300,7 +300,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     } else {
                         log::warn!("Local llama-server prewarm skipped: {}", err);
                     }
-                    if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                    if let Some(debug_logs_manager) =
+                        app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                    {
                         let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
                             level: DebugLogSeverity::Warn,
                             event: "system.prewarm".to_string(),
@@ -335,7 +337,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
             if let Err(e) = history_manager_clone.trigger_sync().await {
                 log::error!("Initial history sync failed: {}", e);
-                if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                if let Some(debug_logs_manager) =
+                    app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                {
                     let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
                         level: DebugLogSeverity::Warn,
                         event: "sync.history".to_string(),
@@ -355,7 +359,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             if let Err(e) = notes_manager_clone.trigger_sync().await {
                 log::error!("Initial notes sync failed: {}", e);
-                if let Some(debug_logs_manager) = app_handle_clone.try_state::<Arc<DebugLogsManager>>() {
+                if let Some(debug_logs_manager) =
+                    app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                {
                     let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
                         level: DebugLogSeverity::Warn,
                         event: "sync.notes".to_string(),
@@ -762,9 +768,9 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|_app_handle, event| match event {
             tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
-                if let Err(err) =
-                    tauri::async_runtime::block_on(crate::local_llm::shutdown_llama_server_on_exit())
-                {
+                if let Err(err) = tauri::async_runtime::block_on(
+                    crate::local_llm::shutdown_llama_server_on_exit(),
+                ) {
                     log::warn!("llama-server shutdown hook failed: {}", err);
                 }
             }

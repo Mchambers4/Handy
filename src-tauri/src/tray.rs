@@ -155,22 +155,17 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
                 &[
                     &cancel_i,
                     &separator(),
-                        &open_notes_i,
+                    &open_notes_i,
                     &separator(),
                     &quit_i,
                 ],
             )
             .expect("failed to create menu")
         }
-        TrayIconState::Idle | TrayIconState::NeedsAttention => Menu::with_items(
-            app,
-            &[
-                    &open_notes_i,
-                &separator(),
-                &quit_i,
-            ],
-        )
-        .expect("failed to create menu"),
+        TrayIconState::Idle | TrayIconState::NeedsAttention => {
+            Menu::with_items(app, &[&open_notes_i, &separator(), &quit_i])
+                .expect("failed to create menu")
+        }
     };
 
     let tray = app.state::<TrayIcon>();
@@ -180,4 +175,3 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
     #[cfg(not(target_os = "macos"))]
     let _ = tray.set_icon_as_template(false);
 }
-

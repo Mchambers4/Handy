@@ -13,9 +13,7 @@ fn build_archive_mutation_result(id: i64, state: &str, changed: bool) -> Archive
     }
 }
 
-fn validate_archived_list_query(
-    query: &ArchivedListQuery,
-) -> Result<(usize, usize, bool), String> {
+fn validate_archived_list_query(query: &ArchivedListQuery) -> Result<(usize, usize, bool), String> {
     if let (Some(date_from), Some(date_to)) = (query.date_from, query.date_to) {
         if date_from > date_to {
             return Err("Invalid date range: date_from must be <= date_to".to_string());

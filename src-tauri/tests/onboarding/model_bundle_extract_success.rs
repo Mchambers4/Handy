@@ -36,8 +36,8 @@ fn extraction_places_required_folders_and_validation_passes() {
     ModelBundleManager::extract_bundle_zip(&zip_path, &app_data, None, None)
         .expect("extract success");
 
-    let folders = ModelBundleManager::validate_installed_folders(&app_data)
-        .expect("validation success");
+    let folders =
+        ModelBundleManager::validate_installed_folders(&app_data).expect("validation success");
 
     assert!(folders.models.ends_with("models"));
     assert!(folders.tts_models.ends_with("tts_models"));

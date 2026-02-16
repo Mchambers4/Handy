@@ -4,7 +4,9 @@ mod debug_logs;
 
 use std::collections::{HashMap, VecDeque};
 
-use debug_logs::{DebugLogSeverity, DiagnosticEvent, TelemetryOutcome, TelemetryQuery, TelemetryStage};
+use debug_logs::{
+    DebugLogSeverity, DiagnosticEvent, TelemetryOutcome, TelemetryQuery, TelemetryStage,
+};
 
 fn make_event(ts: i64, seq: u64, session_id: Option<&str>) -> DiagnosticEvent {
     DiagnosticEvent {

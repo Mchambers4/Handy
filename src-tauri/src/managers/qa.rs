@@ -11,8 +11,8 @@ use uuid::Uuid;
 
 use crate::local_llm::LlmQuestionItem;
 use crate::managers::debug_logs::{
-    DebugLogSeverity, DebugLogsManager, TelemetryEntityIds, TelemetryEventInput,
-    TelemetryOutcome, TelemetryStage,
+    DebugLogSeverity, DebugLogsManager, TelemetryEntityIds, TelemetryEventInput, TelemetryOutcome,
+    TelemetryStage,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
@@ -75,7 +75,10 @@ impl TryFrom<&str> for QaPendingQuestionStatus {
         match value {
             "unanswered" => Ok(QaPendingQuestionStatus::Unanswered),
             "answered" => Ok(QaPendingQuestionStatus::Answered),
-            _ => Err(anyhow::anyhow!("Unknown pending question status: {}", value)),
+            _ => Err(anyhow::anyhow!(
+                "Unknown pending question status: {}",
+                value
+            )),
         }
     }
 }
@@ -303,7 +306,8 @@ impl QAManager {
             return;
         };
 
-        if let Some(debug_logs_manager) = app_handle.try_state::<std::sync::Arc<DebugLogsManager>>() {
+        if let Some(debug_logs_manager) = app_handle.try_state::<std::sync::Arc<DebugLogsManager>>()
+        {
             let entity_ids = thread_id.map(|id| TelemetryEntityIds {
                 history_entry_id: None,
                 qa_thread_id: Some(id.to_string()),
@@ -360,7 +364,11 @@ impl QAManager {
 
         self.emit_thread_updated(&thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(&thread_id), TelemetryOutcome::Started, "QA thread created");
+        self.emit_qa_telemetry(
+            Some(&thread_id),
+            TelemetryOutcome::Started,
+            "QA thread created",
+        );
 
         Ok(thread_id)
     }
@@ -428,7 +436,11 @@ impl QAManager {
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA thread status updated");
+        self.emit_qa_telemetry(
+            Some(thread_id),
+            TelemetryOutcome::Progress,
+            "QA thread status updated",
+        );
 
         Ok(())
     }
@@ -588,13 +600,15 @@ impl QAManager {
                     thread_id: row.get("thread_id")?,
                     field: row.get("field")?,
                     question: row.get("question")?,
-                    status: QaPendingQuestionStatus::try_from(status_raw.as_str()).map_err(|e| {
-                        rusqlite::Error::FromSqlConversionFailure(
-                            0,
-                            rusqlite::types::Type::Text,
-                            e.into(),
-                        )
-                    })?,
+                    status: QaPendingQuestionStatus::try_from(status_raw.as_str()).map_err(
+                        |e| {
+                            rusqlite::Error::FromSqlConversionFailure(
+                                0,
+                                rusqlite::types::Type::Text,
+                                e.into(),
+                            )
+                        },
+                    )?,
                     order_index: row.get("order_index")?,
                     created_at: Self::timestamp_to_string(row.get::<_, i64>("created_at")?),
                     answered_at: row
@@ -615,7 +629,11 @@ impl QAManager {
         )?;
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA pending questions cleared");
+        self.emit_qa_telemetry(
+            Some(thread_id),
+            TelemetryOutcome::Progress,
+            "QA pending questions cleared",
+        );
         Ok(())
     }
 
@@ -627,7 +645,11 @@ impl QAManager {
         )?;
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA unanswered questions cleared");
+        self.emit_qa_telemetry(
+            Some(thread_id),
+            TelemetryOutcome::Progress,
+            "QA unanswered questions cleared",
+        );
         Ok(())
     }
 
@@ -680,16 +702,16 @@ impl QAManager {
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA pending questions inserted");
+        self.emit_qa_telemetry(
+            Some(thread_id),
+            TelemetryOutcome::Progress,
+            "QA pending questions inserted",
+        );
 
         Ok(inserted)
     }
 
-    pub fn mark_pending_question_answered(
-        &self,
-        thread_id: &str,
-        question_id: i64,
-    ) -> Result<()> {
+    pub fn mark_pending_question_answered(&self, thread_id: &str, question_id: i64) -> Result<()> {
         let conn = self.get_connection()?;
         let now = Utc::now().timestamp();
         conn.execute(
@@ -705,7 +727,11 @@ impl QAManager {
         )?;
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA pending question answered");
+        self.emit_qa_telemetry(
+            Some(thread_id),
+            TelemetryOutcome::Progress,
+            "QA pending question answered",
+        );
         Ok(())
     }
 
@@ -787,7 +813,11 @@ impl QAManager {
             Ok(_) => {
                 self.emit_thread_updated(thread_id);
                 self.emit_history_updated();
-                self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Progress, "QA entry inserted");
+                self.emit_qa_telemetry(
+                    Some(thread_id),
+                    TelemetryOutcome::Progress,
+                    "QA entry inserted",
+                );
                 Ok(true)
             }
             Err(err) => match err {
@@ -852,7 +882,11 @@ impl QAManager {
 
         self.emit_thread_updated(thread_id);
         self.emit_history_updated();
-        self.emit_qa_telemetry(Some(thread_id), TelemetryOutcome::Success, "QA draft narrative updated");
+        self.emit_qa_telemetry(
+            Some(thread_id),
+            TelemetryOutcome::Success,
+            "QA draft narrative updated",
+        );
 
         Ok(())
     }

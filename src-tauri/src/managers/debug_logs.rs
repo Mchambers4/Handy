@@ -431,7 +431,10 @@ impl DebugLogsManager {
         Self::sort_events_deterministic(&mut events);
 
         if events.is_empty() {
-            return Err(format!("No telemetry events found for session_id: {}", session_id));
+            return Err(format!(
+                "No telemetry events found for session_id: {}",
+                session_id
+            ));
         }
 
         let pretty_json = serde_json::to_string_pretty(&events)

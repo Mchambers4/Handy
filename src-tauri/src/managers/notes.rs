@@ -1,7 +1,7 @@
-use anyhow::Result;
 use crate::managers::debug_logs::{
     DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
 };
+use anyhow::Result;
 use chrono::{TimeZone, Utc};
 use log::{debug, error, info};
 use rusqlite::{params, Connection, OptionalExtension};

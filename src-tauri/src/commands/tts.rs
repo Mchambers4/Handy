@@ -1,10 +1,10 @@
-use crate::managers::tts::{TtsModelInfo, TtsSettingsState};
 use crate::managers::tts::TtsManager;
+use crate::managers::tts::{TtsModelInfo, TtsSettingsState};
 use crate::settings::{get_settings, write_settings, AppSettings, TtsProviderMode};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 use specta::Type;
+use std::sync::Arc;
 use tauri::{AppHandle, State};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -125,7 +125,9 @@ pub(crate) fn apply_tts_settings_update(
 pub async fn list_tts_models(
     tts_manager: State<'_, Arc<TtsManager>>,
 ) -> Result<Vec<TtsModelInfo>, String> {
-    Ok(map_tts_models_for_response(tts_manager.get_available_models()))
+    Ok(map_tts_models_for_response(
+        tts_manager.get_available_models(),
+    ))
 }
 
 #[tauri::command]
@@ -173,7 +175,9 @@ pub fn update_tts_settings(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_tts_provider_settings(app_handle: AppHandle) -> Result<TtsProviderSettingsState, String> {
+pub fn get_tts_provider_settings(
+    app_handle: AppHandle,
+) -> Result<TtsProviderSettingsState, String> {
     let settings = get_settings(&app_handle);
     let masked_key = read_masked_provider_secret(&settings);
     Ok(build_tts_provider_settings_state(&settings, masked_key))

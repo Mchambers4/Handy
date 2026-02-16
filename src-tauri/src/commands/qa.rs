@@ -1,6 +1,5 @@
 use crate::actions::{
-    ensure_thread_audio_mode_initialized, run_question_step,
-    run_cleanup_step, run_report_step,
+    ensure_thread_audio_mode_initialized, run_cleanup_step, run_question_step, run_report_step,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::qa::{
@@ -250,7 +249,10 @@ pub async fn rerun_qa_thread(
                 .insert_pending_questions(&thread_id, &output.questions)
                 .map_err(|e| e.to_string())?;
 
-            let tts_manager = app.state::<Arc<crate::managers::tts::TtsManager>>().inner().clone();
+            let tts_manager = app
+                .state::<Arc<crate::managers::tts::TtsManager>>()
+                .inner()
+                .clone();
             for pending in &inserted {
                 tts_manager.enqueue_question_audio_prefetch(&thread_id, &pending.question);
             }
@@ -346,8 +348,7 @@ pub async fn regenerate_qa_questions(
                 .questions
                 .into_iter()
                 .filter(|question| {
-                    !answered_questions
-                        .contains(&question.question.trim().to_ascii_lowercase())
+                    !answered_questions.contains(&question.question.trim().to_ascii_lowercase())
                 })
                 .collect();
 
@@ -368,7 +369,10 @@ pub async fn regenerate_qa_questions(
                 .insert_pending_questions(&thread_id, &filtered_questions)
                 .map_err(|e| e.to_string())?;
 
-            let tts_manager = app.state::<Arc<crate::managers::tts::TtsManager>>().inner().clone();
+            let tts_manager = app
+                .state::<Arc<crate::managers::tts::TtsManager>>()
+                .inner()
+                .clone();
             for question in &filtered_questions {
                 tts_manager.enqueue_question_audio_prefetch(&thread_id, &question.question);
             }

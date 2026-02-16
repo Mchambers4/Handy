@@ -1,4 +1,6 @@
-use crate::managers::model_boot_types::{ManifestCategoryEntry, ModelCategory, ProvisioningManifest};
+use crate::managers::model_boot_types::{
+    ManifestCategoryEntry, ModelCategory, ProvisioningManifest,
+};
 
 pub fn default_provisioning_manifest() -> ProvisioningManifest {
     ProvisioningManifest {

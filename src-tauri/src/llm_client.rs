@@ -216,19 +216,15 @@ pub async fn fetch_models(
 
     let client = create_client(provider, &api_key)?;
 
-    let response = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| {
-            if e.is_timeout() {
-                return format!(
-                    "Fetching post-process models timed out after {}s",
-                    resolve_external_postprocess_timeout_secs()
-                );
-            }
-            format!("Failed to fetch models: {}", e)
-        })?;
+    let response = client.get(&url).send().await.map_err(|e| {
+        if e.is_timeout() {
+            return format!(
+                "Fetching post-process models timed out after {}s",
+                resolve_external_postprocess_timeout_secs()
+            );
+        }
+        format!("Failed to fetch models: {}", e)
+    })?;
 
     let status = response.status();
     if !status.is_success() {

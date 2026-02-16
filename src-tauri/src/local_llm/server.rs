@@ -1,19 +1,19 @@
 use crate::llm_inference::acquire_llm_inference_permit;
 use crate::local_llm::prepare_llama_server_binary_for_spawn;
+use crate::local_llm::LocalLlmHelloSettings;
 use crate::managers::debug_logs::{
     DebugLogSeverity, DebugLogsManager, TelemetryError, TelemetryEventInput, TelemetryOutcome,
     TelemetryStage,
 };
 use crate::managers::llm_models::LlmModelManager;
-use crate::local_llm::LocalLlmHelloSettings;
 use log::{info, warn};
 use once_cell::sync::Lazy;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering};
+use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 use tokio::fs::OpenOptions;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -97,11 +97,11 @@ pub async fn run_llama_server_completion(
         None,
         Some(llama_context_with_request(
             [
-            ("component", "local_llm".to_string()),
-            ("action", "chat_completion".to_string()),
-            ("provider", "llama-server".to_string()),
-            ("model", "local".to_string()),
-            ("status", "started".to_string()),
+                ("component", "local_llm".to_string()),
+                ("action", "chat_completion".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("model", "local".to_string()),
+                ("status", "started".to_string()),
             ],
             Some(request_id.as_str()),
             None,
@@ -186,9 +186,9 @@ pub async fn run_llama_server_completion(
         None,
         Some(llama_context_with_request(
             [
-            ("action", "chat_completion".to_string()),
-            ("provider", "llama-server".to_string()),
-            ("status", "requesting".to_string()),
+                ("action", "chat_completion".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "requesting".to_string()),
             ],
             Some(request_id.as_str()),
             Some(queue_wait_ms),
@@ -214,8 +214,7 @@ pub async fn run_llama_server_completion(
                     gather_llama_timeout_diagnostics(&http_client, &server_url).await;
                 let message = format!(
                     "Local llama-server completion timed out after {}s ({})",
-                    completion_timeout_secs,
-                    timeout_diagnostics
+                    completion_timeout_secs, timeout_diagnostics
                 );
                 emit_llama_telemetry(
                     app,
@@ -226,10 +225,10 @@ pub async fn run_llama_server_completion(
                     Some(start.elapsed().as_millis() as u64),
                     Some(llama_context_with_request(
                         [
-                        ("action", "chat_completion".to_string()),
-                        ("provider", "llama-server".to_string()),
-                        ("reason", "timeout".to_string()),
-                        ("status", "error".to_string()),
+                            ("action", "chat_completion".to_string()),
+                            ("provider", "llama-server".to_string()),
+                            ("reason", "timeout".to_string()),
+                            ("status", "error".to_string()),
                         ],
                         Some(request_id.as_str()),
                         Some(queue_wait_ms),
@@ -258,10 +257,10 @@ pub async fn run_llama_server_completion(
                 Some(start.elapsed().as_millis() as u64),
                 Some(llama_context_with_request(
                     [
-                    ("action", "chat_completion".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("reason", "request_failed".to_string()),
-                    ("status", "error".to_string()),
+                        ("action", "chat_completion".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("reason", "request_failed".to_string()),
+                        ("status", "error".to_string()),
                     ],
                     Some(request_id.as_str()),
                     Some(queue_wait_ms),
@@ -293,9 +292,9 @@ pub async fn run_llama_server_completion(
             Some(elapsed_ms),
             Some(llama_context_with_request(
                 [
-                ("action", "chat_completion".to_string()),
-                ("provider", "llama-server".to_string()),
-                ("status", "http_error".to_string()),
+                    ("action", "chat_completion".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "http_error".to_string()),
                 ],
                 Some(request_id.as_str()),
                 Some(queue_wait_ms),
@@ -311,38 +310,35 @@ pub async fn run_llama_server_completion(
         return Err(message);
     }
 
-    let completion: LlamaChatCompletionResponse = response
-        .json()
-        .await
-        .map_err(|err| {
-            set_server_status_idle();
-            emit_llama_telemetry(
-                app,
-                DebugLogSeverity::Error,
-                "llama.chat.completion",
-                TelemetryOutcome::Error,
-                "Failed to parse llama-server response",
-                Some(elapsed_ms),
-                Some(llama_context_with_request(
-                    [
+    let completion: LlamaChatCompletionResponse = response.json().await.map_err(|err| {
+        set_server_status_idle();
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Error,
+            "llama.chat.completion",
+            TelemetryOutcome::Error,
+            "Failed to parse llama-server response",
+            Some(elapsed_ms),
+            Some(llama_context_with_request(
+                [
                     ("action", "chat_completion".to_string()),
                     ("provider", "llama-server".to_string()),
                     ("reason", "parse_error".to_string()),
                     ("status", "error".to_string()),
-                    ],
-                    Some(request_id.as_str()),
-                    Some(queue_wait_ms),
-                    Some(in_flight_count),
-                )),
-                Some(TelemetryError {
-                    kind: "upstream".to_string(),
-                    message_sanitized: Some("Failed to parse llama-server response".to_string()),
-                    code: Some("parse_error".to_string()),
-                    retryable: Some(false),
-                }),
-            );
-            format!("Failed to parse llama-server response: {err}")
-        })?;
+                ],
+                Some(request_id.as_str()),
+                Some(queue_wait_ms),
+                Some(in_flight_count),
+            )),
+            Some(TelemetryError {
+                kind: "upstream".to_string(),
+                message_sanitized: Some("Failed to parse llama-server response".to_string()),
+                code: Some("parse_error".to_string()),
+                retryable: Some(false),
+            }),
+        );
+        format!("Failed to parse llama-server response: {err}")
+    })?;
 
     let text = completion
         .choices
@@ -361,15 +357,13 @@ pub async fn run_llama_server_completion(
         DebugLogSeverity::Info,
         "llama.chat.completion",
         TelemetryOutcome::Success,
-        format!(
-            "Local llama-server chat completion succeeded (tokens={tokens_generated})"
-        ),
+        format!("Local llama-server chat completion succeeded (tokens={tokens_generated})"),
         Some(elapsed_ms),
         Some(llama_context_with_request(
             [
-            ("action", "chat_completion".to_string()),
-            ("provider", "llama-server".to_string()),
-            ("status", "success".to_string()),
+                ("action", "chat_completion".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "success".to_string()),
             ],
             Some(request_id.as_str()),
             Some(queue_wait_ms),
@@ -525,10 +519,10 @@ async fn ensure_server_running(
         None,
         Some(llama_context_with_request(
             [
-            ("component", "local_llm".to_string()),
-            ("action", "ensure_running".to_string()),
-            ("provider", "llama-server".to_string()),
-            ("status", "started".to_string()),
+                ("component", "local_llm".to_string()),
+                ("action", "ensure_running".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "started".to_string()),
             ],
             request_id,
             queue_wait_ms,
@@ -553,9 +547,9 @@ async fn ensure_server_running(
             None,
             Some(llama_context_with_request(
                 [
-                ("action", "health_check".to_string()),
-                ("provider", "llama-server".to_string()),
-                ("status", "started".to_string()),
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "started".to_string()),
                 ],
                 request_id,
                 queue_wait_ms,
@@ -574,9 +568,9 @@ async fn ensure_server_running(
                 Some(readiness_start.elapsed().as_millis() as u64),
                 Some(llama_context_with_request(
                     [
-                    ("action", "health_check".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("status", "success".to_string()),
+                        ("action", "health_check".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "success".to_string()),
                     ],
                     request_id,
                     queue_wait_ms,
@@ -596,10 +590,10 @@ async fn ensure_server_running(
             Some(readiness_start.elapsed().as_millis() as u64),
             Some(llama_context_with_request(
                 [
-                ("action", "health_check".to_string()),
-                ("provider", "llama-server".to_string()),
-                ("status", "error".to_string()),
-                ("reason", "external_unreachable".to_string()),
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "error".to_string()),
+                    ("reason", "external_unreachable".to_string()),
                 ],
                 request_id,
                 queue_wait_ms,
@@ -626,9 +620,9 @@ async fn ensure_server_running(
             Some(readiness_start.elapsed().as_millis() as u64),
             Some(llama_context_with_request(
                 [
-                ("action", "health_check".to_string()),
-                ("provider", "llama-server".to_string()),
-                ("status", "already_ready".to_string()),
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "already_ready".to_string()),
                 ],
                 request_id,
                 queue_wait_ms,
@@ -660,9 +654,9 @@ async fn ensure_server_running(
                 None,
                 Some(llama_context_with_request(
                     [
-                    ("action", "spawn".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("status", "started".to_string()),
+                        ("action", "spawn".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "started".to_string()),
                     ],
                     request_id,
                     queue_wait_ms,
@@ -697,9 +691,9 @@ async fn ensure_server_running(
                 Some(readiness_start.elapsed().as_millis() as u64),
                 Some(llama_context_with_request(
                     [
-                    ("action", "spawn".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("status", "success".to_string()),
+                        ("action", "spawn".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "success".to_string()),
                     ],
                     request_id,
                     queue_wait_ms,
@@ -730,10 +724,10 @@ async fn ensure_server_running(
                 Some(readiness_start.elapsed().as_millis() as u64),
                 Some(llama_context_with_request(
                     [
-                    ("action", "health_check".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("status", "success".to_string()),
-                    ("attempt", attempt.to_string()),
+                        ("action", "health_check".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "success".to_string()),
+                        ("attempt", attempt.to_string()),
                     ],
                     request_id,
                     queue_wait_ms,
@@ -754,11 +748,11 @@ async fn ensure_server_running(
                 Some(readiness_start.elapsed().as_millis() as u64),
                 Some(llama_context_with_request(
                     [
-                    ("action", "health_check".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("status", "retrying".to_string()),
-                    ("attempt", attempt.to_string()),
-                    ("retry", "true".to_string()),
+                        ("action", "health_check".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "retrying".to_string()),
+                        ("attempt", attempt.to_string()),
+                        ("retry", "true".to_string()),
                     ],
                     request_id,
                     queue_wait_ms,
@@ -789,11 +783,11 @@ async fn ensure_server_running(
                             Some(readiness_start.elapsed().as_millis() as u64),
                             Some(llama_context_with_request(
                                 [
-                                ("action", "spawn".to_string()),
-                                ("provider", "llama-server".to_string()),
-                                ("status", "error".to_string()),
-                                ("reason", "early_exit".to_string()),
-                                ("attempt", attempt.to_string()),
+                                    ("action", "spawn".to_string()),
+                                    ("provider", "llama-server".to_string()),
+                                    ("status", "error".to_string()),
+                                    ("reason", "early_exit".to_string()),
+                                    ("attempt", attempt.to_string()),
                                 ],
                                 request_id,
                                 queue_wait_ms,
@@ -801,7 +795,9 @@ async fn ensure_server_running(
                             )),
                             Some(TelemetryError {
                                 kind: "system".to_string(),
-                                message_sanitized: Some("llama-server exited during startup".to_string()),
+                                message_sanitized: Some(
+                                    "llama-server exited during startup".to_string(),
+                                ),
                                 code: Some("early_exit".to_string()),
                                 retryable: Some(false),
                             }),
@@ -820,11 +816,11 @@ async fn ensure_server_running(
                     Some(readiness_start.elapsed().as_millis() as u64),
                     Some(llama_context_with_request(
                         [
-                        ("action", "spawn".to_string()),
-                        ("provider", "llama-server".to_string()),
-                        ("status", "error".to_string()),
-                        ("reason", "early_exit".to_string()),
-                        ("attempt", attempt.to_string()),
+                            ("action", "spawn".to_string()),
+                            ("provider", "llama-server".to_string()),
+                            ("status", "error".to_string()),
+                            ("reason", "early_exit".to_string()),
+                            ("attempt", attempt.to_string()),
                         ],
                         request_id,
                         queue_wait_ms,
@@ -850,11 +846,11 @@ async fn ensure_server_running(
                 Some(readiness_start.elapsed().as_millis() as u64),
                 Some(llama_context_with_request(
                     [
-                    ("action", "spawn".to_string()),
-                    ("provider", "llama-server".to_string()),
-                    ("status", "error".to_string()),
-                    ("reason", "process_missing".to_string()),
-                    ("attempt", attempt.to_string()),
+                        ("action", "spawn".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "error".to_string()),
+                        ("reason", "process_missing".to_string()),
+                        ("attempt", attempt.to_string()),
                     ],
                     request_id,
                     queue_wait_ms,
@@ -899,10 +895,10 @@ async fn ensure_server_running(
             Some(readiness_start.elapsed().as_millis() as u64),
             Some(llama_context_with_request(
                 [
-                ("action", "health_check".to_string()),
-                ("provider", "llama-server".to_string()),
-                ("status", "timeout".to_string()),
-                ("reason", "startup_timeout".to_string()),
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "timeout".to_string()),
+                    ("reason", "startup_timeout".to_string()),
                 ],
                 request_id,
                 queue_wait_ms,
@@ -929,10 +925,10 @@ async fn ensure_server_running(
             Some(readiness_start.elapsed().as_millis() as u64),
             Some(llama_context_with_request(
                 [
-                ("action", "health_check".to_string()),
-                ("provider", "llama-server".to_string()),
-                ("status", "timeout".to_string()),
-                ("reason", "startup_timeout".to_string()),
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "timeout".to_string()),
+                    ("reason", "startup_timeout".to_string()),
                 ],
                 request_id,
                 queue_wait_ms,
@@ -1364,18 +1360,14 @@ mod tests {
     #[test]
     fn llama_server_inference_smoke_test() {
         if std::env::var("RUN_LLAMA_SMOKE_TEST").ok().as_deref() != Some("1") {
-            eprintln!(
-                "Skipping llama smoke test: set RUN_LLAMA_SMOKE_TEST=1 to enable"
-            );
+            eprintln!("Skipping llama smoke test: set RUN_LLAMA_SMOKE_TEST=1 to enable");
             return;
         }
 
         let server_path = match std::env::var("HANDY_LLAMA_SERVER_PATH") {
             Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
             _ => {
-                eprintln!(
-                    "Skipping llama smoke test: HANDY_LLAMA_SERVER_PATH is not set"
-                );
+                eprintln!("Skipping llama smoke test: HANDY_LLAMA_SERVER_PATH is not set");
                 return;
             }
         };
@@ -1383,9 +1375,7 @@ mod tests {
         let model_path = match std::env::var("HANDY_LLAMA_MODEL_PATH") {
             Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
             _ => {
-                eprintln!(
-                    "Skipping llama smoke test: HANDY_LLAMA_MODEL_PATH is not set"
-                );
+                eprintln!("Skipping llama smoke test: HANDY_LLAMA_MODEL_PATH is not set");
                 return;
             }
         };

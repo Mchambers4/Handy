@@ -118,6 +118,9 @@ fn default_model_selections_do_not_override_existing_values() {
 
     assert!(!changed);
     assert_eq!(settings.selected_model, "custom-stt");
-    assert_eq!(settings.selected_llm_model_id.as_deref(), Some("custom-llm"));
+    assert_eq!(
+        settings.selected_llm_model_id.as_deref(),
+        Some("custom-llm")
+    );
     assert_eq!(settings.selected_tts_model.as_deref(), Some("custom-tts"));
 }

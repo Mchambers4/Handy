@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Result};
 use futures_util::StreamExt;
-use serde_json::json;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use specta::Type;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -106,7 +106,11 @@ impl ModelBundleInstallAttempt {
     #[allow(dead_code)]
     pub fn increment_retry_for_phase(&mut self, phase: ModelBundleInstallPhase) {
         let key = phase.as_str().to_string();
-        let current = self.phase_retry_counts.get(&key).copied().unwrap_or_default();
+        let current = self
+            .phase_retry_counts
+            .get(&key)
+            .copied()
+            .unwrap_or_default();
         self.phase_retry_counts
             .insert(key, current.saturating_add(1));
     }
@@ -193,17 +197,26 @@ impl ModelBundleManager {
         Uuid::new_v4().to_string()
     }
 
-    pub fn new_install_attempt(&self, requested_version_hint: Option<String>) -> ModelBundleInstallAttempt {
+    pub fn new_install_attempt(
+        &self,
+        requested_version_hint: Option<String>,
+    ) -> ModelBundleInstallAttempt {
         ModelBundleInstallAttempt::new(self.new_correlation_id(), requested_version_hint)
     }
 
     #[allow(dead_code)]
-    pub fn classify_error(phase: ModelBundleInstallPhase, message: &str) -> ModelBundleErrorPayload {
+    pub fn classify_error(
+        phase: ModelBundleInstallPhase,
+        message: &str,
+    ) -> ModelBundleErrorPayload {
         let lowered = message.to_ascii_lowercase();
 
         let (error_code, retryable) = match phase {
             ModelBundleInstallPhase::RequestingUrl => {
-                if lowered.contains("invalid") || lowered.contains("expired") || lowered.contains("unauthorized") {
+                if lowered.contains("invalid")
+                    || lowered.contains("expired")
+                    || lowered.contains("unauthorized")
+                {
                     ("auth_invalid_key", false)
                 } else {
                     ("metadata_request_failed", true)
@@ -217,7 +230,10 @@ impl ModelBundleManager {
                 }
             }
             ModelBundleInstallPhase::Extracting => {
-                if lowered.contains("unsafe archive") || lowered.contains("corrupt") || lowered.contains("invalid") {
+                if lowered.contains("unsafe archive")
+                    || lowered.contains("corrupt")
+                    || lowered.contains("invalid")
+                {
                     ("extract_invalid_archive", true)
                 } else {
                     ("extract_failed", true)
@@ -274,8 +290,13 @@ impl ModelBundleManager {
         downloaded_bytes: u64,
         total_bytes: Option<u64>,
     ) -> ModelBundleProgressPayload {
-        let percent = total_bytes
-            .and_then(|total| if total > 0 { Some((downloaded_bytes as f64 / total as f64) * 100.0) } else { None });
+        let percent = total_bytes.and_then(|total| {
+            if total > 0 {
+                Some((downloaded_bytes as f64 / total as f64) * 100.0)
+            } else {
+                None
+            }
+        });
 
         ModelBundleProgressPayload {
             correlation_id: correlation_id.to_string(),
@@ -425,7 +446,7 @@ impl ModelBundleManager {
             Some(request.version.as_str()),
             request.package_filename.as_deref(),
         )
-            .await
+        .await
         {
             Ok(metadata) => metadata,
             Err(error) => {
@@ -453,7 +474,12 @@ impl ModelBundleManager {
             metadata.version
         );
         if let Err(error) = self
-            .download_bundle(&client, &metadata.package.url, &zip_path, &attempt.correlation_id)
+            .download_bundle(
+                &client,
+                &metadata.package.url,
+                &zip_path,
+                &attempt.correlation_id,
+            )
             .await
         {
             let _ = fs::remove_file(&zip_path);
@@ -565,11 +591,17 @@ impl ModelBundleManager {
             .header("x-api-key", api_key)
             .header("authorization", format!("Bearer {api_key}"));
 
-        if let Some(version) = version_hint.map(str::trim).filter(|value| !value.is_empty()) {
+        if let Some(version) = version_hint
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
             request_builder = request_builder.query(&[("version", version)]);
         }
 
-        if let Some(package) = package_hint.map(str::trim).filter(|value| !value.is_empty()) {
+        if let Some(package) = package_hint
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
             request_builder = request_builder.query(&[("package", package)]);
         }
 
@@ -619,10 +651,7 @@ impl ModelBundleManager {
         };
         if !response.status().is_success() {
             let _ = fs::remove_file(destination);
-            return Err(anyhow!(
-                "Download failed with status {}",
-                response.status()
-            ));
+            return Err(anyhow!("Download failed with status {}", response.status()));
         }
 
         if let Some(parent) = destination.parent() {
@@ -649,7 +678,8 @@ impl ModelBundleManager {
             }
             downloaded_bytes += chunk.len() as u64;
 
-            let payload = self.build_download_progress(correlation_id, downloaded_bytes, total_bytes);
+            let payload =
+                self.build_download_progress(correlation_id, downloaded_bytes, total_bytes);
             let _ = self.app_handle.emit("download-progress", payload);
         }
 
@@ -778,7 +808,10 @@ impl ModelBundleManager {
 
         for dir in [&models_dir, &tts_models_dir, &llm_models_dir] {
             if !dir.is_dir() {
-                return Err(anyhow!("Missing required folder: {}", dir.to_string_lossy()));
+                return Err(anyhow!(
+                    "Missing required folder: {}",
+                    dir.to_string_lossy()
+                ));
             }
 
             if !Self::directory_contains_file(dir)? {

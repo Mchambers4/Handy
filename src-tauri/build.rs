@@ -35,7 +35,11 @@ fn should_fail_fast_on_dll_copy_error() -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn report_windows_dll_copy_error(source: &std::path::Path, destination: &std::path::Path, err: &std::io::Error) {
+fn report_windows_dll_copy_error(
+    source: &std::path::Path,
+    destination: &std::path::Path,
+    err: &std::io::Error,
+) {
     println!(
         "cargo:warning=ERROR: DLL copy failed: {} -> {} ({})",
         source.display(),
@@ -158,7 +162,13 @@ fn copy_bundled_piper_binary() {
     let configured = env_configured.or_else(path_from_workspace_venv);
 
     let source_binary = configured
-        .map(|path| if path.is_dir() { path.join(binary_name) } else { path })
+        .map(|path| {
+            if path.is_dir() {
+                path.join(binary_name)
+            } else {
+                path
+            }
+        })
         .filter(|path| path.exists())
         .or_else(path_from_path_env)
         .or_else(path_from_python);
@@ -207,10 +217,7 @@ fn copy_bundled_piper_binary() {
     }
 
     if env_truthy("HANDY_VERBOSE_BUILD") {
-        eprintln!(
-            "Bundled Piper binary from {}",
-            source_binary.display()
-        );
+        eprintln!("Bundled Piper binary from {}", source_binary.display());
     }
 
     copy_piper_runtime_assets(&source_binary, &resources_dir);
@@ -340,13 +347,30 @@ fn copy_piper_runtime_assets(source_binary: &std::path::Path, resources_dir: &st
         if let Some(prefix_dir) = source_dir.parent() {
             #[cfg(target_os = "windows")]
             {
-                candidates.push(prefix_dir.join("Lib").join("site-packages").join("piper").join("espeak-ng-data"));
-                candidates.push(prefix_dir.join("site-packages").join("piper").join("espeak-ng-data"));
+                candidates.push(
+                    prefix_dir
+                        .join("Lib")
+                        .join("site-packages")
+                        .join("piper")
+                        .join("espeak-ng-data"),
+                );
+                candidates.push(
+                    prefix_dir
+                        .join("site-packages")
+                        .join("piper")
+                        .join("espeak-ng-data"),
+                );
             }
 
             #[cfg(not(target_os = "windows"))]
             {
-                candidates.push(prefix_dir.join("lib").join("site-packages").join("piper").join("espeak-ng-data"));
+                candidates.push(
+                    prefix_dir
+                        .join("lib")
+                        .join("site-packages")
+                        .join("piper")
+                        .join("espeak-ng-data"),
+                );
             }
         }
     }

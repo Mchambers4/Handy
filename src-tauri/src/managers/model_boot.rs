@@ -1,12 +1,12 @@
 use crate::managers::llm_models::LlmModelManager;
 use crate::managers::model::ModelManager;
-use crate::managers::model_bundle::{InstallModelBundleRequest, ModelBundleManager};
 use crate::managers::model_boot_defaults::default_provisioning_manifest;
 use crate::managers::model_boot_registry::ModelBootRegistry;
 use crate::managers::model_boot_types::{
     BootPhase, BootStatus, CategoryInstallRecord, CategoryLifecycleStatus, CategoryState,
     ModelCategory, ProvisioningState, StartProvisioningResponse,
 };
+use crate::managers::model_bundle::{InstallModelBundleRequest, ModelBundleManager};
 use crate::managers::tts::TtsManager;
 use crate::settings::{get_settings, write_settings, AppSettings};
 use anyhow::Result;
@@ -170,16 +170,10 @@ impl ModelBootManager {
             seeded_zip_path.to_string_lossy()
         );
 
-        if let Err(error) = ModelBundleManager::extract_bundle_zip(
-            &seeded_zip_path,
-            &app_data_dir,
-            None,
-            None,
-        ) {
-            log::warn!(
-                "model_boot seeded archive extraction failed: {}",
-                error
-            );
+        if let Err(error) =
+            ModelBundleManager::extract_bundle_zip(&seeded_zip_path, &app_data_dir, None, None)
+        {
+            log::warn!("model_boot seeded archive extraction failed: {}", error);
             let _ = fs::remove_file(&seeded_zip_path);
             return;
         }
@@ -187,17 +181,11 @@ impl ModelBootManager {
         match ModelBundleManager::validate_installed_folders(&app_data_dir) {
             Ok(_) => {
                 if let Err(error) = fs::remove_file(&seeded_zip_path) {
-                    log::warn!(
-                        "model_boot seeded archive cleanup failed: {}",
-                        error
-                    );
+                    log::warn!("model_boot seeded archive cleanup failed: {}", error);
                 }
             }
             Err(error) => {
-                log::warn!(
-                    "model_boot seeded archive validation failed: {}",
-                    error
-                );
+                log::warn!("model_boot seeded archive validation failed: {}", error);
                 let _ = fs::remove_file(&seeded_zip_path);
             }
         }
@@ -235,7 +223,10 @@ impl ModelBootManager {
         *emitted = true;
     }
 
-    fn promote_category_install_marker(app_handle: &AppHandle, category: &ModelCategory) -> Result<()> {
+    fn promote_category_install_marker(
+        app_handle: &AppHandle,
+        category: &ModelCategory,
+    ) -> Result<()> {
         let model_dir = app_handle
             .path()
             .app_data_dir()
@@ -430,11 +421,7 @@ impl ModelBootManager {
             can_retry: false,
         };
 
-        Self::persist_and_emit_state(
-            &self.app_handle,
-            &self.active_state,
-            initial_state.clone(),
-        );
+        Self::persist_and_emit_state(&self.app_handle, &self.active_state, initial_state.clone());
 
         let app_handle = self.app_handle.clone();
         let active_state = self.active_state.clone();
@@ -450,16 +437,20 @@ impl ModelBootManager {
 
             let to_provision = categories_to_provision(&state.categories);
 
-            let mut update_category = |category: &ModelCategory,
-                                       status: CategoryLifecycleStatus,
-                                       error_message: Option<String>| {
-                if let Some(entry) = state.categories.iter_mut().find(|entry| &entry.category == category)
-                {
-                    entry.status = status;
-                    entry.error_message = error_message;
-                }
-                Self::persist_and_emit_state(&app_handle, &active_state, state.clone());
-            };
+            let mut update_category =
+                |category: &ModelCategory,
+                 status: CategoryLifecycleStatus,
+                 error_message: Option<String>| {
+                    if let Some(entry) = state
+                        .categories
+                        .iter_mut()
+                        .find(|entry| &entry.category == category)
+                    {
+                        entry.status = status;
+                        entry.error_message = error_message;
+                    }
+                    Self::persist_and_emit_state(&app_handle, &active_state, state.clone());
+                };
 
             for category in to_provision {
                 update_category(&category, CategoryLifecycleStatus::Downloading, None);
@@ -503,15 +494,13 @@ impl ModelBootManager {
                             }
                         })
                     }
-                    ModelCategory::Tts => {
-                        tts_manager.download_model(&tts_id).await.map(|_| {
-                            if !tts_manager.is_model_ready(&tts_id) {
-                                Err(anyhow::anyhow!("TTS model verification failed"))
-                            } else {
-                                Ok(())
-                            }
-                        })
-                    }
+                    ModelCategory::Tts => tts_manager.download_model(&tts_id).await.map(|_| {
+                        if !tts_manager.is_model_ready(&tts_id) {
+                            Err(anyhow::anyhow!("TTS model verification failed"))
+                        } else {
+                            Ok(())
+                        }
+                    }),
                 };
 
                 match category_result {
@@ -621,11 +610,7 @@ impl ModelBootManager {
             can_retry: false,
         };
 
-        Self::persist_and_emit_state(
-            &self.app_handle,
-            &self.active_state,
-            initial_state.clone(),
-        );
+        Self::persist_and_emit_state(&self.app_handle, &self.active_state, initial_state.clone());
 
         let app_handle = self.app_handle.clone();
         let active_state = self.active_state.clone();
@@ -639,16 +624,20 @@ impl ModelBootManager {
         tauri::async_runtime::spawn(async move {
             let mut state = initial_state;
 
-            let mut update_category = |category: &ModelCategory,
-                                       status: CategoryLifecycleStatus,
-                                       error_message: Option<String>| {
-                if let Some(entry) = state.categories.iter_mut().find(|entry| &entry.category == category)
-                {
-                    entry.status = status;
-                    entry.error_message = error_message;
-                }
-                Self::persist_and_emit_state(&app_handle, &active_state, state.clone());
-            };
+            let mut update_category =
+                |category: &ModelCategory,
+                 status: CategoryLifecycleStatus,
+                 error_message: Option<String>| {
+                    if let Some(entry) = state
+                        .categories
+                        .iter_mut()
+                        .find(|entry| &entry.category == category)
+                    {
+                        entry.status = status;
+                        entry.error_message = error_message;
+                    }
+                    Self::persist_and_emit_state(&app_handle, &active_state, state.clone());
+                };
 
             for category in to_retry {
                 update_category(&category, CategoryLifecycleStatus::Downloading, None);
@@ -692,15 +681,13 @@ impl ModelBootManager {
                             }
                         })
                     }
-                    ModelCategory::Tts => {
-                        tts_manager.download_model(&tts_id).await.map(|_| {
-                            if !tts_manager.is_model_ready(&tts_id) {
-                                Err(anyhow::anyhow!("TTS model verification failed"))
-                            } else {
-                                Ok(())
-                            }
-                        })
-                    }
+                    ModelCategory::Tts => tts_manager.download_model(&tts_id).await.map(|_| {
+                        if !tts_manager.is_model_ready(&tts_id) {
+                            Err(anyhow::anyhow!("TTS model verification failed"))
+                        } else {
+                            Ok(())
+                        }
+                    }),
                 };
 
                 match category_result {
@@ -801,5 +788,4 @@ impl ModelBootManager {
             can_retry: !all_ready,
         })
     }
-
 }

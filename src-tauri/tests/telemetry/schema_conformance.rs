@@ -15,8 +15,7 @@ fn telemetry_stage_enum_accepts_only_closed_values() {
 
 #[test]
 fn telemetry_outcome_enum_accepts_only_closed_values() {
-    let parsed: TelemetryOutcome =
-        serde_json::from_str("\"success\"").expect("valid outcome");
+    let parsed: TelemetryOutcome = serde_json::from_str("\"success\"").expect("valid outcome");
     assert!(matches!(parsed, TelemetryOutcome::Success));
 
     let invalid = serde_json::from_str::<TelemetryOutcome>("\"partial_success\"");
@@ -25,8 +24,7 @@ fn telemetry_outcome_enum_accepts_only_closed_values() {
 
 #[test]
 fn debug_log_severity_enum_accepts_only_closed_values() {
-    let parsed: DebugLogSeverity =
-        serde_json::from_str("\"error\"").expect("valid severity");
+    let parsed: DebugLogSeverity = serde_json::from_str("\"error\"").expect("valid severity");
     assert!(matches!(parsed, DebugLogSeverity::Error));
 
     let invalid = serde_json::from_str::<DebugLogSeverity>("\"fatal\"");
