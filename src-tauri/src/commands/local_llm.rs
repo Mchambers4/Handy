@@ -5,6 +5,7 @@ use crate::local_llm::{run_llama_server_completion, LocalLlmHelloSettings};
 #[cfg(feature = "internal-llm")]
 use crate::managers::llm_models::LlmModelManager;
 use crate::settings::get_settings;
+use crate::settings::INTERNAL_POST_PROCESS_PROVIDER_ID;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 #[cfg(feature = "internal-llm")]
@@ -28,6 +29,13 @@ pub async fn run_local_llm_hello(
     prompt: Option<String>,
 ) -> Result<LocalLlmHelloResponse, String> {
     let settings = get_settings(&app);
+    if settings.post_process_provider_id != INTERNAL_POST_PROCESS_PROVIDER_ID {
+        return Err(
+            "Local llama-server is disabled while AI Processing Location is set to Agency"
+                .to_string(),
+        );
+    }
+
     let model_manager = app.state::<Arc<LlmModelManager>>();
     let model_path = model_manager
         .resolve_active_model_path()

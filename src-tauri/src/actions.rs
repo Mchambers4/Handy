@@ -1,7 +1,7 @@
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::apple_intelligence;
 use crate::audio_feedback::{
-    play_feedback_sound, play_feedback_sound_blocking, play_notification_ding, SoundType,
+    play_feedback_sound, play_feedback_sound_blocking, SoundType,
 };
 use crate::local_llm::{
     parse_questions_batch, render_qa_block, render_prompt_template, run_cleanup_prompt_server,
@@ -132,13 +132,6 @@ pub(crate) fn maybe_speak_next_question_for_thread(
             debug!("Next-question TTS playback skipped/failed: {}", err);
         }
     });
-}
-
-fn play_question_notification_in_default_mode(app: &AppHandle) {
-    let qa_state = app.state::<QaAnswerState>();
-    if qa_state.get_active().is_none() {
-        play_notification_ding(app);
-    }
 }
 
 pub(crate) async fn run_cleanup_step(
@@ -732,7 +725,7 @@ impl ShortcutAction for TranscribeAction {
                                         .map(|question| question.question.clone());
 
                                     if thread_status == QaThreadStatus::NeedsAnswer {
-                                        tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+                                        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
                                     }
 
                                     if let Err(e) = qa_clone.update_thread_question(
@@ -752,7 +745,6 @@ impl ShortcutAction for TranscribeAction {
                                             &thread_id,
                                             current_question.as_deref(),
                                         );
-                                        play_question_notification_in_default_mode(&ah_for_qa);
                                     }
 
                                     let settings = get_settings(&ah_for_qa);
@@ -1146,8 +1138,6 @@ impl ShortcutAction for TranscribeAction {
                                                 None,
                                             ) {
                                                 error!("Failed to update QA thread question: {}", e);
-                                            } else {
-                                                play_question_notification_in_default_mode(&ah_for_qa);
                                             }
                                         }
                                     }

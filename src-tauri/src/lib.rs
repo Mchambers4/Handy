@@ -53,7 +53,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_log::{Builder as LogBuilder, RotationStrategy, Target, TargetKind};
 
-use crate::settings::get_settings;
+use crate::settings::{get_settings, INTERNAL_POST_PROCESS_PROVIDER_ID};
 
 // Global atomic to store the file log level filter
 // We use u8 to store the log::LevelFilter as a number
@@ -271,6 +271,15 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         let app_handle_clone = app_handle.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+
+            let settings = get_settings(&app_handle_clone);
+            if settings.post_process_provider_id != INTERNAL_POST_PROCESS_PROVIDER_ID {
+                log::info!(
+                    "Local llama-server prewarm skipped: AI Processing Location is not local"
+                );
+                return;
+            }
+
             match crate::local_llm::prewarm_llama_server(&app_handle_clone).await {
                 Ok(()) => {
                     log::info!("Local llama-server prewarm complete");

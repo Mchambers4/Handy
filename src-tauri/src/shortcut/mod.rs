@@ -22,6 +22,7 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::settings::{
     self, get_settings, ClipboardHandling, KeyboardImplementation, LLMPrompt, OverlayPosition,
     PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_PROVIDER_ID,
+    INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
 use crate::tray;
 
@@ -927,6 +928,13 @@ pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<
         settings.post_process_prompts = pipeline;
     }
     settings::write_settings(&app, settings);
+
+    if selected_provider_id != INTERNAL_POST_PROCESS_PROVIDER_ID {
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::local_llm::shutdown_llama_server_on_exit().await;
+        });
+    }
+
     Ok(())
 }
 
