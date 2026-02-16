@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { SettingContainer } from "../ui/SettingContainer";
 import { useSettings } from "../../hooks/useSettings";
 import type { TtsProviderMode } from "@/lib/types";
+import { ApiKeyField } from "./PostProcessingSettingsApi/ApiKeyField";
 
 interface ProcessingModeToggleProps {
   descriptionMode?: "inline" | "tooltip";
@@ -17,7 +19,9 @@ export const ProcessingModeToggle: React.FC<ProcessingModeToggleProps> =
     const { t } = useTranslation();
     const {
       getSetting,
+      isUpdating,
       setPostProcessProvider,
+      updatePostProcessApiKey,
       updateTtsProviderSettings,
       refreshSettings,
     } = useSettings();
@@ -27,6 +31,12 @@ export const ProcessingModeToggle: React.FC<ProcessingModeToggleProps> =
     const ttsProviderMode =
       (getSetting("tts_provider_mode") as TtsProviderMode | undefined)
       ?? "internal";
+    const agencyApiKey =
+      getSetting("post_process_api_keys")?.[AGENCY_POST_PROCESS_PROVIDER_ID]
+      ?? "";
+    const isAgencyApiKeyUpdating = isUpdating(
+      `post_process_api_key:${AGENCY_POST_PROCESS_PROVIDER_ID}`,
+    );
 
     const isAgencyMode =
       postProcessProviderId === AGENCY_POST_PROCESS_PROVIDER_ID
@@ -50,15 +60,43 @@ export const ProcessingModeToggle: React.FC<ProcessingModeToggleProps> =
       }
     };
 
+    const handleAgencyApiKeyChange = (value: string) => {
+      const trimmed = value.trim();
+      if (trimmed !== agencyApiKey) {
+        void updatePostProcessApiKey(AGENCY_POST_PROCESS_PROVIDER_ID, trimmed);
+      }
+    };
+
     return (
-      <ToggleSwitch
-        checked={isAgencyMode}
-        onChange={handleChange}
-        isUpdating={isApplying}
-        label={t("settings.general.aiProcessingLocation.label")}
-        description={t("settings.general.aiProcessingLocation.description")}
-        descriptionMode={descriptionMode}
-        grouped={grouped}
-      />
+      <>
+        <ToggleSwitch
+          checked={isAgencyMode}
+          onChange={handleChange}
+          isUpdating={isApplying}
+          label={t("settings.general.aiProcessingLocation.label")}
+          description={t("settings.general.aiProcessingLocation.description")}
+          descriptionMode={descriptionMode}
+          grouped={grouped}
+        />
+        {isAgencyMode ? (
+          <SettingContainer
+            title={t("settings.postProcessing.api.apiKey.title")}
+            description={t("settings.postProcessing.api.apiKey.description")}
+            descriptionMode={descriptionMode}
+            layout="horizontal"
+            grouped={grouped}
+          >
+            <div className="flex items-center gap-2">
+              <ApiKeyField
+                value={agencyApiKey}
+                onBlur={handleAgencyApiKeyChange}
+                placeholder={t("settings.postProcessing.api.apiKey.placeholder")}
+                disabled={isAgencyApiKeyUpdating || isApplying}
+                className="min-w-[320px]"
+              />
+            </div>
+          </SettingContainer>
+        ) : null}
+      </>
     );
   });

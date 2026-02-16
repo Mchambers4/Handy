@@ -24,17 +24,24 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
   onComplete,
 }) => {
   const { t } = useTranslation();
-  const { setTtsProviderApiKey } = useSettings();
+  const { setTtsProviderApiKey, updatePostProcessApiKey } = useSettings();
   const [partnerKey, setPartnerKey] = useState("");
+  const [agencyApiKey, setAgencyApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const trimmedKey = useMemo(() => partnerKey.trim(), [partnerKey]);
+  const trimmedAgencyApiKey = useMemo(() => agencyApiKey.trim(), [agencyApiKey]);
 
   const validate = (): boolean => {
     if (!trimmedKey) {
       setError(t("onboarding.partnerKey.errors.required"));
+      return false;
+    }
+
+    if (!trimmedAgencyApiKey) {
+      setError(t("onboarding.partnerKey.errors.agencyRequired"));
       return false;
     }
 
@@ -55,6 +62,7 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
     try {
       setIsSaving(true);
       await setTtsProviderApiKey(trimmedKey);
+      await updatePostProcessApiKey("custom", trimmedAgencyApiKey);
       onComplete(trimmedKey);
     } catch (saveError) {
       setError(
@@ -110,6 +118,25 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
               {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </Button>
           </div>
+          <label
+            className="mt-2 text-sm font-medium text-text"
+            htmlFor="agency-api-key-input"
+          >
+            {t("onboarding.partnerKey.agencyInputLabel")}
+          </label>
+          <Input
+            id="agency-api-key-input"
+            type={showKey ? "text" : "password"}
+            value={agencyApiKey}
+            onChange={(event) => {
+              setAgencyApiKey(event.target.value);
+              if (error) {
+                setError(null);
+              }
+            }}
+            placeholder={t("onboarding.partnerKey.agencyPlaceholder")}
+            className="flex-1"
+          />
           {error ? <p className="text-xs text-red-400">{error}</p> : null}
         </div>
 

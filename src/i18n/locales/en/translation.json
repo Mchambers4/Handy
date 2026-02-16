@@ -108,17 +108,20 @@
     },
     "partnerKey": {
       "title": "Enter your Blue Partner Key",
-      "description": "This key is required to download speech/LLM resources and enable TTS.",
+      "description": "Both keys are required to continue setup.",
       "inputLabel": "Blue Partner Key",
+      "agencyInputLabel": "Agency API Key",
       "placeholder": "Enter key",
+      "agencyPlaceholder": "Enter API key",
       "show": "Show",
       "hide": "Hide",
       "continue": "Continue",
       "back": "Back",
       "errors": {
         "required": "Blue Partner Key is required",
+        "agencyRequired": "Agency API Key is required",
         "invalidFormat": "Enter a valid key format",
-        "saveFailed": "Failed to save Blue Partner Key"
+        "saveFailed": "Failed to save API keys"
       }
     },
     "modelBundle": {
