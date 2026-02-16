@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tauri::{Emitter, Manager};
 use uuid::Uuid;
@@ -677,9 +678,20 @@ impl ModelBundleManager {
     ) -> Result<()> {
         let zip_file = File::open(zip_path)?;
         let mut archive = ZipArchive::new(zip_file)?;
-        let total_entries = archive.len() as u64;
+        let mut total_file_entries: u64 = 0;
+        let mut total_extract_bytes: u64 = 0;
+        for index in 0..archive.len() {
+            let entry = archive.by_index(index)?;
+            if entry.is_dir() {
+                continue;
+            }
+            total_file_entries = total_file_entries.saturating_add(1);
+            total_extract_bytes = total_extract_bytes.saturating_add(entry.size());
+        }
 
         let mut extracted_count: u64 = 0;
+        let mut extracted_bytes: u64 = 0;
+        let mut last_emit = Instant::now();
         for index in 0..archive.len() {
             let mut entry = archive.by_index(index)?;
             let entry_name = entry.name().to_string();
@@ -695,7 +707,41 @@ impl ModelBundleManager {
             }
 
             let mut out_file = File::create(&destination)?;
-            io::copy(&mut entry, &mut out_file)?;
+            let mut buffer = [0u8; 1024 * 1024];
+            loop {
+                let bytes_read = entry.read(&mut buffer)?;
+                if bytes_read == 0 {
+                    break;
+                }
+                out_file.write_all(&buffer[..bytes_read])?;
+                extracted_bytes = extracted_bytes.saturating_add(bytes_read as u64);
+
+                if let (Some(app), Some(correlation)) = (app_handle, correlation_id) {
+                    if last_emit.elapsed() >= Duration::from_millis(125) {
+                        let percent = if total_extract_bytes > 0 {
+                            Some((extracted_bytes as f64 / total_extract_bytes as f64) * 100.0)
+                        } else if total_file_entries > 0 {
+                            Some((extracted_count as f64 / total_file_entries as f64) * 100.0)
+                        } else {
+                            None
+                        };
+                        let payload = ModelBundleProgressPayload {
+                            correlation_id: correlation.to_string(),
+                            phase: "extract".to_string(),
+                            downloaded_bytes: None,
+                            total_bytes: None,
+                            percent,
+                            speed_bps: None,
+                            eta_seconds: None,
+                            current_file: Some(entry_name.clone()),
+                            extracted_count: Some(extracted_count),
+                            total_count: Some(total_file_entries),
+                        };
+                        let _ = app.emit("download-progress", payload);
+                        last_emit = Instant::now();
+                    }
+                }
+            }
             extracted_count += 1;
 
             if let (Some(app), Some(correlation)) = (app_handle, correlation_id) {
@@ -704,8 +750,10 @@ impl ModelBundleManager {
                     phase: "extract".to_string(),
                     downloaded_bytes: None,
                     total_bytes: None,
-                    percent: if total_entries > 0 {
-                        Some((index as f64 + 1.0) / total_entries as f64 * 100.0)
+                    percent: if total_extract_bytes > 0 {
+                        Some((extracted_bytes as f64 / total_extract_bytes as f64) * 100.0)
+                    } else if total_file_entries > 0 {
+                        Some((extracted_count as f64 / total_file_entries as f64) * 100.0)
                     } else {
                         None
                     },
@@ -713,9 +761,10 @@ impl ModelBundleManager {
                     eta_seconds: None,
                     current_file: Some(entry_name),
                     extracted_count: Some(extracted_count),
-                    total_count: Some(total_entries),
+                    total_count: Some(total_file_entries),
                 };
                 let _ = app.emit("download-progress", payload);
+                last_emit = Instant::now();
             }
         }
 

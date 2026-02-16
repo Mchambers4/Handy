@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useSettings } from "@/hooks/useSettings";
@@ -27,7 +26,6 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
   const { setTtsProviderApiKey, updatePostProcessApiKey } = useSettings();
   const [partnerKey, setPartnerKey] = useState("");
   const [agencyApiKey, setAgencyApiKey] = useState("");
-  const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -89,35 +87,20 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
           <label className="text-sm font-medium text-text" htmlFor="partner-key-input">
             {t("onboarding.partnerKey.inputLabel")}
           </label>
-          <div className="flex items-center gap-2">
-            <Input
-              id="partner-key-input"
-              type={showKey ? "text" : "password"}
-              value={partnerKey}
-              onChange={(event) => {
-                setPartnerKey(event.target.value);
-                if (error) {
-                  setError(null);
-                }
-              }}
-              placeholder={t("onboarding.partnerKey.placeholder")}
-              autoFocus
-              className="flex-1"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              onClick={() => setShowKey((previous) => !previous)}
-              aria-label={
-                showKey
-                  ? t("onboarding.partnerKey.hide")
-                  : t("onboarding.partnerKey.show")
+          <Input
+            id="partner-key-input"
+            type="password"
+            value={partnerKey}
+            onChange={(event) => {
+              setPartnerKey(event.target.value);
+              if (error) {
+                setError(null);
               }
-            >
-              {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </Button>
-          </div>
+            }}
+            placeholder={t("onboarding.partnerKey.placeholder")}
+            autoFocus
+            className="flex-1"
+          />
           <label
             className="mt-2 text-sm font-medium text-text"
             htmlFor="agency-api-key-input"
@@ -126,7 +109,7 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
           </label>
           <Input
             id="agency-api-key-input"
-            type={showKey ? "text" : "password"}
+            type="password"
             value={agencyApiKey}
             onChange={(event) => {
               setAgencyApiKey(event.target.value);

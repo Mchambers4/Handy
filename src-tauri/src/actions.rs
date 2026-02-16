@@ -134,6 +134,13 @@ pub(crate) fn maybe_speak_next_question_for_thread(
     });
 }
 
+fn play_question_notification_in_default_mode(app: &AppHandle) {
+    let qa_state = app.state::<QaAnswerState>();
+    if qa_state.get_active().is_none() {
+        play_notification_ding(app);
+    }
+}
+
 pub(crate) async fn run_cleanup_step(
     app: &AppHandle,
     settings: &AppSettings,
@@ -719,6 +726,10 @@ impl ShortcutAction for TranscribeAction {
                                         .as_ref()
                                         .map(|question| question.question.clone());
 
+                                    if thread_status == QaThreadStatus::NeedsAnswer {
+                                        tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+                                    }
+
                                     if let Err(e) = qa_clone.update_thread_question(
                                         &thread_id,
                                         thread_status.clone(),
@@ -736,7 +747,7 @@ impl ShortcutAction for TranscribeAction {
                                             &thread_id,
                                             current_question.as_deref(),
                                         );
-                                        play_notification_ding(&ah_for_qa);
+                                        play_question_notification_in_default_mode(&ah_for_qa);
                                     }
 
                                     let settings = get_settings(&ah_for_qa);
@@ -1131,7 +1142,7 @@ impl ShortcutAction for TranscribeAction {
                                             ) {
                                                 error!("Failed to update QA thread question: {}", e);
                                             } else {
-                                                play_notification_ding(&ah_for_qa);
+                                                play_question_notification_in_default_mode(&ah_for_qa);
                                             }
                                         }
                                     }

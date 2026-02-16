@@ -68,6 +68,25 @@ const percentText = (progress: ModelBundleProgressEvent | null): string | null =
   return `${Math.max(0, Math.min(100, Math.round(progress.percent)))}%`;
 };
 
+const resolveProgressPercent = (progress: ModelBundleProgressEvent | null): number | null => {
+  if (typeof progress?.percent === "number") {
+    return Math.max(0, Math.min(100, Math.round(progress.percent)));
+  }
+
+  if (
+    typeof progress?.extractedCount === "number"
+    && typeof progress?.totalCount === "number"
+    && progress.totalCount > 0
+  ) {
+    return Math.max(
+      0,
+      Math.min(100, Math.round((progress.extractedCount / progress.totalCount) * 100)),
+    );
+  }
+
+  return null;
+};
+
 const ModelBundleStep: FC<ModelBundleStepProps> = ({
   phase,
   progress,
@@ -83,11 +102,9 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
 }) => {
   const { t } = useTranslation();
   const isPreparing = phase === "extracting" || phase === "validating";
-  const progressPercent = percentText(progress);
-  const progressPercentValue =
-    typeof progress?.percent === "number"
-      ? Math.max(0, Math.min(100, Math.round(progress.percent)))
-      : null;
+  const progressPercentValue = resolveProgressPercent(progress);
+  const progressPercent =
+    progressPercentValue !== null ? `${progressPercentValue}%` : percentText(progress);
   const downloadedBytesText = formatBytes(progress?.downloadedBytes);
   const totalBytesText = formatBytes(progress?.totalBytes);
   const currentFileName = formatFileName(progress?.currentFile);

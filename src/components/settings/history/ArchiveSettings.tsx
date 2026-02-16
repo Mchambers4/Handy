@@ -98,14 +98,6 @@ export const ArchiveSettings: React.FC = () => {
 
   const rows = useMemo(() => page.items, [page.items]);
 
-  if (loading && rows.length === 0) {
-    return (
-      <div className="w-full h-full flex items-center justify-center text-text/70">
-        {t("settings.archive.loading", "Loading archive...")}
-      </div>
-    );
-  }
-
   return (
     <div className="w-full h-full flex flex-col gap-3 p-4 overflow-hidden">
       <div className="flex items-center justify-between gap-3">
@@ -120,7 +112,11 @@ export const ArchiveSettings: React.FC = () => {
         />
       </div>
 
-      {rows.length === 0 ? (
+      {loading && rows.length === 0 ? (
+        <div className="flex-1 flex items-center justify-center text-text/70">
+          {t("settings.archive.loading", "Loading archive...")}
+        </div>
+      ) : rows.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-text/70">
           <p>{t("settings.archive.empty", "No archived transcripts yet.")}</p>
           <p className="text-xs text-text/60">
@@ -134,6 +130,9 @@ export const ArchiveSettings: React.FC = () => {
               entry.title?.trim() ||
               entry.transcription_text?.split("\n")[0]?.trim() ||
               formatDateTime(String(entry.timestamp), i18n.language);
+            const secondary =
+              entry.transcription_text?.trim() ||
+              formatDateTime(String(entry.archived_at ?? entry.timestamp), i18n.language);
 
             return (
               <div
@@ -143,7 +142,7 @@ export const ArchiveSettings: React.FC = () => {
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-text truncate">{primary}</div>
                   <div className="text-xs text-text/70 truncate">
-                    {formatDateTime(String(entry.archived_at ?? entry.timestamp), i18n.language)}
+                    {secondary}
                   </div>
                 </div>
                 <button
