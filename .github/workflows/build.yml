@@ -299,6 +299,22 @@ jobs:
         shell: pwsh
         run: ./scripts/ci/validate-updater-config.ps1
 
+      - name: Validate BP metadata URLs (release)
+        if: ${{ inputs.release-id != '' }}
+        shell: bash
+        env:
+          BP_MODELS_METADATA_URL: ${{ vars.BP_MODELS_METADATA_URL != '' && vars.BP_MODELS_METADATA_URL || secrets.BP_MODELS_METADATA_URL }}
+          BP_PROMPTS_METADATA_URL: ${{ vars.BP_PROMPTS_METADATA_URL != '' && vars.BP_PROMPTS_METADATA_URL || secrets.BP_PROMPTS_METADATA_URL }}
+        run: |
+          if [[ -z "${BP_MODELS_METADATA_URL}" ]]; then
+            echo "Missing BP_MODELS_METADATA_URL in repository variables or secrets"
+            exit 1
+          fi
+          if [[ -z "${BP_PROMPTS_METADATA_URL}" ]]; then
+            echo "Missing BP_PROMPTS_METADATA_URL in repository variables or secrets"
+            exit 1
+          fi
+
       - name: import Apple Developer Certificate
         if: contains(inputs.platform, 'macos') && inputs.sign-binaries
         env:
@@ -341,6 +357,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HANDY_PIPER_PATH: ${{ env.HANDY_PIPER_PATH }}
+          BP_MODELS_METADATA_URL: ${{ vars.BP_MODELS_METADATA_URL != '' && vars.BP_MODELS_METADATA_URL || secrets.BP_MODELS_METADATA_URL }}
+          BP_PROMPTS_METADATA_URL: ${{ vars.BP_PROMPTS_METADATA_URL != '' && vars.BP_PROMPTS_METADATA_URL || secrets.BP_PROMPTS_METADATA_URL }}
           APPLE_ID: ${{ inputs.sign-binaries && secrets.APPLE_ID || '' }}
           APPLE_ID_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_ID_PASSWORD || '' }}
           APPLE_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_PASSWORD || '' }}

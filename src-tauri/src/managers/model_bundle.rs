@@ -14,6 +14,7 @@ use zip::ZipArchive;
 
 const DEFAULT_PACKAGE_FILENAME: &str = "models.zip";
 const MODEL_BUNDLE_METADATA_URL_ENV: &str = "BP_MODELS_METADATA_URL";
+const MODEL_BUNDLE_METADATA_URL_COMPILETIME: Option<&str> = option_env!("BP_MODELS_METADATA_URL");
 const DEFAULT_RETRY_BUDGET_PER_PHASE: u8 = 3;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Type, PartialEq, Eq)]
@@ -404,7 +405,16 @@ impl ModelBundleManager {
         }
 
         let metadata_url = std::env::var(MODEL_BUNDLE_METADATA_URL_ENV)
-            .map_err(|_| anyhow!("{} is not configured", MODEL_BUNDLE_METADATA_URL_ENV))?;
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                MODEL_BUNDLE_METADATA_URL_COMPILETIME
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string)
+            })
+            .ok_or_else(|| anyhow!("{} is not configured", MODEL_BUNDLE_METADATA_URL_ENV))?;
 
         let client = reqwest::Client::new();
         let metadata = match Self::fetch_metadata_from_endpoint(
