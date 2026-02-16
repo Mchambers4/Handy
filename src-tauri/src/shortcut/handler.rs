@@ -15,7 +15,9 @@ use crate::managers::history::HistoryManager;
 use crate::settings::get_settings;
 use crate::commands::qa::QuickHotkeyInterviewActivationPayload;
 use crate::emit_quick_hotkey_interview_activate;
+use crate::emit_quick_hotkey_interview_deactivate;
 use crate::focus_main_window;
+use crate::managers::qa::{ActiveThreadState, QaAnswerState};
 use crate::ManagedShortcutPressState;
 use crate::ManagedToggleState;
 
@@ -97,22 +99,46 @@ fn schedule_delayed_hold_start(app: &AppHandle, binding_id: &str, hotkey_string:
 }
 
 fn handle_quick_tap_interview_activation(app: &AppHandle) {
-    let audio_manager = app.state::<Arc<AudioRecordingManager>>();
-    if audio_manager.is_recording() {
-        debug!("Quick-tap ignored: recording already active");
-        return;
-    }
-
     if !should_emit_quick_tap_activation(app, "transcribe") {
         debug!("Quick-tap ignored: dedupe window active");
         return;
     }
 
+    let Some(main_window) = app.get_webview_window("main") else {
+        debug!("Quick-tap ignored: main window not found");
+        return;
+    };
+
+    let is_visible = main_window.is_visible().unwrap_or(true);
+    if is_visible {
+        if let Err(error) = main_window.hide() {
+            debug!("Quick-tap close skipped: failed to hide main window: {}", error);
+            return;
+        }
+
+        app.state::<QaAnswerState>().clear_active();
+        app.state::<ActiveThreadState>().clear_active();
+        let _ = emit_quick_hotkey_interview_deactivate(app);
+
+        #[cfg(target_os = "macos")]
+        {
+            let res = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            if let Err(e) = res {
+                log::error!("Failed to set activation policy: {}", e);
+            }
+        }
+
+        debug!("Quick-tap toggled UI: closed to tray and cleared interview state");
+        return;
+    }
+
+    focus_main_window(app);
+
     let history_manager = app.state::<Arc<HistoryManager>>();
     let target_entry = match history_manager.get_first_needs_attention_entry() {
         Ok(Some(entry)) => entry,
         _ => {
-            debug!("Quick-tap no-op: no needs-attention target found");
+            debug!("Quick-tap toggled UI: opened without interview target");
             return;
         }
     };
@@ -124,8 +150,6 @@ fn handle_quick_tap_interview_activation(app: &AppHandle) {
 
     mark_thread_audio_mode_hotkey(app, &qa_thread_id);
     maybe_speak_current_question_for_thread(app, &qa_thread_id);
-
-    focus_main_window(app);
 
     let payload = QuickHotkeyInterviewActivationPayload {
         recording_id: target_entry.id,

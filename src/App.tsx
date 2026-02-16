@@ -187,6 +187,18 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const unlistenPromise = listen("quick-hotkey-interview-deactivate", () => {
+      const historyUi = useHistoryUiStore.getState();
+      historyUi.setInterviewMode(false);
+      historyUi.disarmActiveIncident("unknown");
+    });
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
     const unlistenPromise = listen("tray-open-recording-history", () => {
       setCurrentSection("history");
     });

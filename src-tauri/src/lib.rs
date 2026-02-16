@@ -154,12 +154,19 @@ pub(crate) type ManagedShortcutPressState = Mutex<ShortcutPressTimingStates>;
 
 pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str =
     "quick-hotkey-interview-activate";
+pub(crate) const QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT: &str =
+    "quick-hotkey-interview-deactivate";
 
 pub(crate) fn emit_quick_hotkey_interview_activate(
     app: &AppHandle,
     payload: crate::commands::qa::QuickHotkeyInterviewActivationPayload,
 ) -> Result<(), String> {
     app.emit(QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT, payload)
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn emit_quick_hotkey_interview_deactivate(app: &AppHandle) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT, ())
         .map_err(|e| e.to_string())
 }
 
