@@ -73,11 +73,13 @@ const BootGate: React.FC<BootGateProps> = ({
     settings?.jurisdiction,
   ].every((value) => typeof value === "string" && value.trim().length > 0);
   const mustInstallBundle = requiresProvisioning && !allowProvisioningSkip;
+  const shouldInstallBundle =
+    requiresProvisioning && !bundleInstalled && (mustInstallBundle || installRequested);
   const shouldRenderModelBundleStep =
     requiresProvisioning && (mustInstallBundle || installRequested);
   const showOptionalDownloadButton =
     requiresProvisioning && allowProvisioningSkip && !installRequested && !bundleInstalled;
-  const bundleInstallInFlight = installRequested && !bundleInstalled;
+  const bundleInstallInFlight = shouldInstallBundle;
   const canAdvance = hasRequiredIdentity && !isFinishingOnboarding && !bundleInstallInFlight;
 
   const logSyncInfo = useCallback(
@@ -336,7 +338,7 @@ const BootGate: React.FC<BootGateProps> = ({
 
         {shouldRenderModelBundleStep ? (
           <OnboardingFlow
-            enabled={installRequested && !bundleInstalled}
+            enabled={shouldInstallBundle}
             apiKey={apiKey}
             onBackToKey={onBack}
             onSuccess={handleBundleSuccess}

@@ -222,6 +222,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         ModelBootManager::new(
             app_handle,
             model_manager.clone(),
+            model_bundle_manager.clone(),
             llm_model_manager.clone(),
             tts_manager.clone(),
         )

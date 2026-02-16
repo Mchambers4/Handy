@@ -257,12 +257,7 @@ function App() {
       if (bootStatus.status === "ok") {
         setBootRequiresProvisioning(bootStatus.data.requiresProvisioning);
 
-        if (!hasRequiredIdentity) {
-          setOnboardingStep("boot");
-          return;
-        }
-
-        if (bootStatus.data.requiresProvisioning && !hasKeys) {
+        if (!hasRequiredIdentity || bootStatus.data.requiresProvisioning) {
           setOnboardingStep("boot");
           return;
         }
@@ -354,7 +349,7 @@ function App() {
       <BootGate
         apiKey={onboardingPartnerKey}
         requiresProvisioning={bootRequiresProvisioning}
-        allowProvisioningSkip={hasRequiredApiKeys}
+        allowProvisioningSkip={false}
         onComplete={handleBootOnboardingComplete}
         onBack={platform() === "macos" || !hasRequiredApiKeys ? handleBootBack : undefined}
       />

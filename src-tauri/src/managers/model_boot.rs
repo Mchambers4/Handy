@@ -1,5 +1,6 @@
 use crate::managers::llm_models::LlmModelManager;
 use crate::managers::model::ModelManager;
+use crate::managers::model_bundle::{InstallModelBundleRequest, ModelBundleManager};
 use crate::managers::model_boot_defaults::default_provisioning_manifest;
 use crate::managers::model_boot_registry::ModelBootRegistry;
 use crate::managers::model_boot_types::{
@@ -17,6 +18,7 @@ use uuid::Uuid;
 pub struct ModelBootManager {
     app_handle: AppHandle,
     model_manager: Arc<ModelManager>,
+    model_bundle_manager: Arc<ModelBundleManager>,
     llm_model_manager: Arc<LlmModelManager>,
     tts_manager: Arc<TtsManager>,
     registry: ModelBootRegistry,
@@ -130,6 +132,7 @@ impl ModelBootManager {
     pub fn new(
         app_handle: &AppHandle,
         model_manager: Arc<ModelManager>,
+        model_bundle_manager: Arc<ModelBundleManager>,
         llm_model_manager: Arc<LlmModelManager>,
         tts_manager: Arc<TtsManager>,
     ) -> Result<Self> {
@@ -143,12 +146,61 @@ impl ModelBootManager {
         Ok(Self {
             app_handle: app_handle.clone(),
             model_manager,
+            model_bundle_manager,
             llm_model_manager,
             tts_manager,
             registry: ModelBootRegistry::new(registry_path),
             active_state: Arc::new(Mutex::new(None)),
             runtime_missing_emitted: Mutex::new(false),
         })
+    }
+
+    fn hydrate_seeded_bundle_if_present(&self) {
+        let Ok(app_data_dir) = self.app_handle.path().app_data_dir() else {
+            return;
+        };
+
+        let seeded_zip_path = app_data_dir.join("downloads").join("models.zip");
+        if !seeded_zip_path.exists() {
+            return;
+        }
+
+        log::info!(
+            "model_boot seeded archive detected at {}",
+            seeded_zip_path.to_string_lossy()
+        );
+
+        if let Err(error) = ModelBundleManager::extract_bundle_zip(
+            &seeded_zip_path,
+            &app_data_dir,
+            None,
+            None,
+        ) {
+            log::warn!(
+                "model_boot seeded archive extraction failed: {}",
+                error
+            );
+            let _ = fs::remove_file(&seeded_zip_path);
+            return;
+        }
+
+        match ModelBundleManager::validate_installed_folders(&app_data_dir) {
+            Ok(_) => {
+                if let Err(error) = fs::remove_file(&seeded_zip_path) {
+                    log::warn!(
+                        "model_boot seeded archive cleanup failed: {}",
+                        error
+                    );
+                }
+            }
+            Err(error) => {
+                log::warn!(
+                    "model_boot seeded archive validation failed: {}",
+                    error
+                );
+                let _ = fs::remove_file(&seeded_zip_path);
+            }
+        }
     }
 
     fn emit_runtime_missing_if_needed(&self, categories: &[CategoryState]) {
@@ -322,6 +374,8 @@ impl ModelBootManager {
             });
         }
 
+        self.hydrate_seeded_bundle_if_present();
+
         let categories = self.build_category_states();
         self.emit_runtime_missing_if_needed(&categories);
         let requires_provisioning = requires_provisioning(&categories);
@@ -386,6 +440,7 @@ impl ModelBootManager {
         let active_state = self.active_state.clone();
         let registry = self.registry.clone();
         let model_manager = self.model_manager.clone();
+        let model_bundle_manager = self.model_bundle_manager.clone();
         let llm_model_manager = self.llm_model_manager.clone();
         let tts_manager = self.tts_manager.clone();
         let (stt_id, llm_id, tts_id) = self.category_default_ids();
@@ -411,13 +466,33 @@ impl ModelBootManager {
 
                 let category_result = match category {
                     ModelCategory::Stt => {
-                        model_manager.download_model(&stt_id).await.map(|_| {
-                            if !model_manager.is_model_ready(&stt_id) {
-                                Err(anyhow::anyhow!("STT model verification failed"))
-                            } else {
-                                Ok(())
-                            }
-                        })
+                        let settings = get_settings(&app_handle);
+                        let api_key = settings
+                            .tts_external_token_api_key
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|value| !value.is_empty())
+                            .ok_or_else(|| anyhow::anyhow!("Missing Blue Partner Key"));
+
+                        match api_key {
+                            Ok(api_key) => model_bundle_manager
+                                .install_model_bundle(InstallModelBundleRequest {
+                                    api_key: api_key.to_string(),
+                                    version: "v1".to_string(),
+                                    package_filename: None,
+                                })
+                                .await
+                                .map(|_| {
+                                    if !model_manager.is_model_ready(&stt_id) {
+                                        Err(anyhow::anyhow!(
+                                            "STT model verification failed after model bundle install"
+                                        ))
+                                    } else {
+                                        Ok(())
+                                    }
+                                }),
+                            Err(error) => Err(error),
+                        }
                     }
                     ModelCategory::Llm => {
                         llm_model_manager.download_model(&llm_id).await.map(|_| {
@@ -556,6 +631,7 @@ impl ModelBootManager {
         let active_state = self.active_state.clone();
         let registry = self.registry.clone();
         let model_manager = self.model_manager.clone();
+        let model_bundle_manager = self.model_bundle_manager.clone();
         let llm_model_manager = self.llm_model_manager.clone();
         let tts_manager = self.tts_manager.clone();
         let (stt_id, llm_id, tts_id) = self.category_default_ids();
@@ -579,13 +655,33 @@ impl ModelBootManager {
 
                 let category_result = match category {
                     ModelCategory::Stt => {
-                        model_manager.download_model(&stt_id).await.map(|_| {
-                            if !model_manager.is_model_ready(&stt_id) {
-                                Err(anyhow::anyhow!("STT model verification failed"))
-                            } else {
-                                Ok(())
-                            }
-                        })
+                        let settings = get_settings(&app_handle);
+                        let api_key = settings
+                            .tts_external_token_api_key
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|value| !value.is_empty())
+                            .ok_or_else(|| anyhow::anyhow!("Missing Blue Partner Key"));
+
+                        match api_key {
+                            Ok(api_key) => model_bundle_manager
+                                .install_model_bundle(InstallModelBundleRequest {
+                                    api_key: api_key.to_string(),
+                                    version: "v1".to_string(),
+                                    package_filename: None,
+                                })
+                                .await
+                                .map(|_| {
+                                    if !model_manager.is_model_ready(&stt_id) {
+                                        Err(anyhow::anyhow!(
+                                            "STT model verification failed after model bundle install"
+                                        ))
+                                    } else {
+                                        Ok(())
+                                    }
+                                }),
+                            Err(error) => Err(error),
+                        }
                     }
                     ModelCategory::Llm => {
                         llm_model_manager.download_model(&llm_id).await.map(|_| {
