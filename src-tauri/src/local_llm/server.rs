@@ -1,11 +1,16 @@
 use crate::llm_inference::acquire_llm_inference_permit;
 use crate::local_llm::prepare_llama_server_binary_for_spawn;
+use crate::managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryError, TelemetryEventInput, TelemetryOutcome,
+    TelemetryStage,
+};
 use crate::managers::llm_models::LlmModelManager;
 use crate::local_llm::LocalLlmHelloSettings;
 use log::{info, warn};
 use once_cell::sync::Lazy;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -22,6 +27,8 @@ const LLAMA_SERVER_SHUTDOWN_WAIT_SECS: u64 = 2;
 const SERVER_STATUS_NONE: u8 = 0;
 const SERVER_STATUS_ACTIVE: u8 = 1;
 const SERVER_STATUS_IDLE: u8 = 2;
+const LLAMA_TELEMETRY_TAG: &str = "feature.llm";
+const LLAMA_TELEMETRY_SOURCE: &str = "local_llm.server";
 
 static LLAMA_SERVER_STATUS: AtomicU8 = AtomicU8::new(SERVER_STATUS_NONE);
 static LLAMA_SERVER_PROCESS: Lazy<Mutex<Option<Child>>> = Lazy::new(|| Mutex::new(None));
@@ -71,6 +78,24 @@ pub async fn run_llama_server_completion(
     prompt: &str,
     settings: &LocalLlmHelloSettings,
 ) -> Result<LlamaServerCompletion, String> {
+    let completion_timeout_secs = resolve_llama_completion_timeout_secs();
+    emit_llama_telemetry(
+        app,
+        DebugLogSeverity::Info,
+        "llama.chat.completion",
+        TelemetryOutcome::Started,
+        "Starting local llama-server chat completion",
+        None,
+        Some(llama_context([
+            ("component", "local_llm".to_string()),
+            ("action", "chat_completion".to_string()),
+            ("provider", "llama-server".to_string()),
+            ("model", "local".to_string()),
+            ("status", "started".to_string()),
+        ])),
+        None,
+    );
+
     set_server_status_active();
     let _permit = acquire_llm_inference_permit().await;
     let server_url =
@@ -102,31 +127,111 @@ pub async fn run_llama_server_completion(
         .unwrap_or_else(|_| "<failed to serialize request body>".to_string());
     info!("Local LLM chat completion request body: {}", payload);
 
+    emit_llama_telemetry(
+        app,
+        DebugLogSeverity::Info,
+        "llama.chat.completion",
+        TelemetryOutcome::Progress,
+        "llama-server ready; sending chat completion request",
+        None,
+        Some(llama_context([
+            ("action", "chat_completion".to_string()),
+            ("provider", "llama-server".to_string()),
+            ("status", "requesting".to_string()),
+        ])),
+        None,
+    );
+
     set_server_status_active();
 
-    let response = http_client
+    let response = match http_client
         .post(format!("{}/v1/chat/completions", server_url))
         .json(&request_body)
-        .timeout(Duration::from_secs(resolve_llama_completion_timeout_secs()))
+        .timeout(Duration::from_secs(completion_timeout_secs))
         .send()
         .await
-        .map_err(|err| {
+    {
+        Ok(response) => response,
+        Err(err) => {
             set_server_status_none();
             if err.is_timeout() {
-                return format!(
+                let message = format!(
                     "Local llama-server completion timed out after {}s",
-                    resolve_llama_completion_timeout_secs()
+                    completion_timeout_secs
                 );
+                emit_llama_telemetry(
+                    app,
+                    DebugLogSeverity::Error,
+                    "llama.chat.completion",
+                    TelemetryOutcome::Timeout,
+                    message.clone(),
+                    Some(start.elapsed().as_millis() as u64),
+                    Some(llama_context([
+                        ("action", "chat_completion".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("reason", "timeout".to_string()),
+                        ("status", "error".to_string()),
+                    ])),
+                    Some(TelemetryError {
+                        kind: "timeout".to_string(),
+                        message_sanitized: Some("llama completion request timed out".to_string()),
+                        code: Some("completion_timeout".to_string()),
+                        retryable: Some(true),
+                    }),
+                );
+                return Err(message);
             }
-            format!("Failed to call llama-server: {err}")
-        })?;
+            let message = format!("Failed to call llama-server: {err}");
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Error,
+                "llama.chat.completion",
+                TelemetryOutcome::Error,
+                message.clone(),
+                Some(start.elapsed().as_millis() as u64),
+                Some(llama_context([
+                    ("action", "chat_completion".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("reason", "request_failed".to_string()),
+                    ("status", "error".to_string()),
+                ])),
+                Some(TelemetryError {
+                    kind: "network".to_string(),
+                    message_sanitized: Some("Failed to call llama-server".to_string()),
+                    code: Some("request_failed".to_string()),
+                    retryable: Some(true),
+                }),
+            );
+            return Err(message);
+        }
+    };
 
     let elapsed_ms = start.elapsed().as_millis() as u64;
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
         set_server_status_idle();
-        return Err(format!("llama-server returned {status}: {body}"));
+        let message = format!("llama-server returned {status}: {body}");
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Warn,
+            "llama.chat.completion",
+            TelemetryOutcome::Error,
+            message.clone(),
+            Some(elapsed_ms),
+            Some(llama_context([
+                ("action", "chat_completion".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "http_error".to_string()),
+            ])),
+            Some(TelemetryError {
+                kind: "upstream".to_string(),
+                message_sanitized: Some("llama-server returned non-success status".to_string()),
+                code: Some(status.as_u16().to_string()),
+                retryable: Some(true),
+            }),
+        );
+        return Err(message);
     }
 
     let completion: LlamaChatCompletionResponse = response
@@ -134,6 +239,26 @@ pub async fn run_llama_server_completion(
         .await
         .map_err(|err| {
             set_server_status_idle();
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Error,
+                "llama.chat.completion",
+                TelemetryOutcome::Error,
+                "Failed to parse llama-server response",
+                Some(elapsed_ms),
+                Some(llama_context([
+                    ("action", "chat_completion".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("reason", "parse_error".to_string()),
+                    ("status", "error".to_string()),
+                ])),
+                Some(TelemetryError {
+                    kind: "upstream".to_string(),
+                    message_sanitized: Some("Failed to parse llama-server response".to_string()),
+                    code: Some("parse_error".to_string()),
+                    retryable: Some(false),
+                }),
+            );
             format!("Failed to parse llama-server response: {err}")
         })?;
 
@@ -148,6 +273,23 @@ pub async fn run_llama_server_completion(
         .unwrap_or(0);
 
     set_server_status_idle();
+
+    emit_llama_telemetry(
+        app,
+        DebugLogSeverity::Info,
+        "llama.chat.completion",
+        TelemetryOutcome::Success,
+        format!(
+            "Local llama-server chat completion succeeded (tokens={tokens_generated})"
+        ),
+        Some(elapsed_ms),
+        Some(llama_context([
+            ("action", "chat_completion".to_string()),
+            ("provider", "llama-server".to_string()),
+            ("status", "success".to_string()),
+        ])),
+        None,
+    );
 
     Ok(LlamaServerCompletion {
         text,
@@ -275,22 +417,101 @@ async fn ensure_server_running(
     model_path: &Path,
 ) -> Result<(), String> {
     set_server_status_active();
+    emit_llama_telemetry(
+        app,
+        DebugLogSeverity::Info,
+        "llama.server.ensure_running",
+        TelemetryOutcome::Started,
+        "Ensuring local llama-server process is running",
+        None,
+        Some(llama_context([
+            ("component", "local_llm".to_string()),
+            ("action", "ensure_running".to_string()),
+            ("provider", "llama-server".to_string()),
+            ("status", "started".to_string()),
+        ])),
+        None,
+    );
+
+    let readiness_start = Instant::now();
 
     if std::env::var("HANDY_LLM_SERVER_URL")
         .ok()
         .filter(|v| !v.trim().is_empty())
         .is_some()
     {
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Info,
+            "llama.server.health_check",
+            TelemetryOutcome::Started,
+            "Using external llama-server URL and running health checks",
+            None,
+            Some(llama_context([
+                ("action", "health_check".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "started".to_string()),
+            ])),
+            None,
+        );
         if check_server_ready(http_client, server_url).await {
             set_server_status_idle();
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Info,
+                "llama.server.health_check",
+                TelemetryOutcome::Success,
+                "External llama-server is reachable",
+                Some(readiness_start.elapsed().as_millis() as u64),
+                Some(llama_context([
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "success".to_string()),
+                ])),
+                None,
+            );
             return Ok(());
         }
         set_server_status_none();
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Error,
+            "llama.server.health_check",
+            TelemetryOutcome::Error,
+            "HANDY_LLM_SERVER_URL is set but llama-server is not reachable",
+            Some(readiness_start.elapsed().as_millis() as u64),
+            Some(llama_context([
+                ("action", "health_check".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "error".to_string()),
+                ("reason", "external_unreachable".to_string()),
+            ])),
+            Some(TelemetryError {
+                kind: "network".to_string(),
+                message_sanitized: Some("External llama-server is not reachable".to_string()),
+                code: Some("external_server_unreachable".to_string()),
+                retryable: Some(false),
+            }),
+        );
         return Err("HANDY_LLM_SERVER_URL is set but server is not reachable".to_string());
     }
 
     if check_server_ready(http_client, server_url).await {
         set_server_status_idle();
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Info,
+            "llama.server.health_check",
+            TelemetryOutcome::Success,
+            "Existing llama-server instance is already ready",
+            Some(readiness_start.elapsed().as_millis() as u64),
+            Some(llama_context([
+                ("action", "health_check".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "already_ready".to_string()),
+            ])),
+            None,
+        );
         return Ok(());
     }
 
@@ -305,6 +526,20 @@ async fn ensure_server_running(
         if guard.is_none() {
             let server_binary = resolve_llama_server_binary(app)?;
             let runtime_binary = prepare_llama_server_binary_for_spawn(app, &server_binary)?;
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Info,
+                "llama.server.spawn",
+                TelemetryOutcome::Started,
+                "Spawning local llama-server process",
+                None,
+                Some(llama_context([
+                    ("action", "spawn".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "started".to_string()),
+                ])),
+                None,
+            );
             let mut command = Command::new(&runtime_binary);
             if let Some(runtime_dir) = runtime_binary.parent() {
                 command.current_dir(runtime_dir);
@@ -314,6 +549,27 @@ async fn ensure_server_running(
             let child = command
                 .spawn()
                 .map_err(|err| format!("Failed to spawn llama-server: {err}"))?;
+
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Info,
+                "llama.server.spawn",
+                TelemetryOutcome::Success,
+                format!(
+                    "Spawned local llama-server process{}",
+                    child
+                        .id()
+                        .map(|pid| format!(" (pid={pid})"))
+                        .unwrap_or_default()
+                ),
+                Some(readiness_start.elapsed().as_millis() as u64),
+                Some(llama_context([
+                    ("action", "spawn".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "success".to_string()),
+                ])),
+                None,
+            );
 
             *guard = Some(child);
         }
@@ -325,10 +581,44 @@ async fn ensure_server_running(
         .unwrap_or(DEFAULT_READY_TIMEOUT_SECS);
     let max_checks = (wait_secs * 1000) / 250;
 
-    for _ in 0..max_checks {
+    for attempt in 1..=max_checks {
         if check_server_ready(http_client, server_url).await {
             set_server_status_idle();
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Info,
+                "llama.server.health_check",
+                TelemetryOutcome::Success,
+                format!("llama-server passed health checks on attempt {attempt}"),
+                Some(readiness_start.elapsed().as_millis() as u64),
+                Some(llama_context([
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "success".to_string()),
+                    ("attempt", attempt.to_string()),
+                ])),
+                None,
+            );
             return Ok(());
+        }
+
+        if attempt == 1 || attempt % 10 == 0 || attempt == max_checks {
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Debug,
+                "llama.server.health_check",
+                TelemetryOutcome::Progress,
+                format!("llama-server health check attempt {attempt} is not ready yet"),
+                Some(readiness_start.elapsed().as_millis() as u64),
+                Some(llama_context([
+                    ("action", "health_check".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "retrying".to_string()),
+                    ("attempt", attempt.to_string()),
+                    ("retry", "true".to_string()),
+                ])),
+                None,
+            );
         }
 
         let mut guard = LLAMA_SERVER_PROCESS.lock().await;
@@ -340,15 +630,80 @@ async fn ensure_server_running(
                 if let Some(stderr) = stderr {
                     let details = stderr.trim();
                     if !details.is_empty() {
+                        emit_llama_telemetry(
+                            app,
+                            DebugLogSeverity::Error,
+                            "llama.server.spawn",
+                            TelemetryOutcome::Error,
+                            format!("llama-server exited early: {status}"),
+                            Some(readiness_start.elapsed().as_millis() as u64),
+                            Some(llama_context([
+                                ("action", "spawn".to_string()),
+                                ("provider", "llama-server".to_string()),
+                                ("status", "error".to_string()),
+                                ("reason", "early_exit".to_string()),
+                                ("attempt", attempt.to_string()),
+                            ])),
+                            Some(TelemetryError {
+                                kind: "system".to_string(),
+                                message_sanitized: Some("llama-server exited during startup".to_string()),
+                                code: Some("early_exit".to_string()),
+                                retryable: Some(false),
+                            }),
+                        );
                         return Err(format!(
                             "llama-server exited early: {status}. stderr: {details}"
                         ));
                     }
                 }
+                emit_llama_telemetry(
+                    app,
+                    DebugLogSeverity::Error,
+                    "llama.server.spawn",
+                    TelemetryOutcome::Error,
+                    format!("llama-server exited early: {status}"),
+                    Some(readiness_start.elapsed().as_millis() as u64),
+                    Some(llama_context([
+                        ("action", "spawn".to_string()),
+                        ("provider", "llama-server".to_string()),
+                        ("status", "error".to_string()),
+                        ("reason", "early_exit".to_string()),
+                        ("attempt", attempt.to_string()),
+                    ])),
+                    Some(TelemetryError {
+                        kind: "system".to_string(),
+                        message_sanitized: Some("llama-server exited during startup".to_string()),
+                        code: Some("early_exit".to_string()),
+                        retryable: Some(false),
+                    }),
+                );
                 return Err(format!("llama-server exited early: {status}"));
             }
         } else {
             set_server_status_none();
+            emit_llama_telemetry(
+                app,
+                DebugLogSeverity::Error,
+                "llama.server.spawn",
+                TelemetryOutcome::Error,
+                "llama-server process disappeared during startup",
+                Some(readiness_start.elapsed().as_millis() as u64),
+                Some(llama_context([
+                    ("action", "spawn".to_string()),
+                    ("provider", "llama-server".to_string()),
+                    ("status", "error".to_string()),
+                    ("reason", "process_missing".to_string()),
+                    ("attempt", attempt.to_string()),
+                ])),
+                Some(TelemetryError {
+                    kind: "system".to_string(),
+                    message_sanitized: Some(
+                        "llama-server process disappeared during startup".to_string(),
+                    ),
+                    code: Some("process_disappeared".to_string()),
+                    retryable: Some(false),
+                }),
+            );
             return Err("llama-server process disappeared during startup".to_string());
         }
         drop(guard);
@@ -367,13 +722,91 @@ async fn ensure_server_running(
     *guard = None;
     set_server_status_none();
     if let Some(stderr) = stderr {
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Error,
+            "llama.server.health_check",
+            TelemetryOutcome::Timeout,
+            "llama-server did not become ready before timeout",
+            Some(readiness_start.elapsed().as_millis() as u64),
+            Some(llama_context([
+                ("action", "health_check".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "timeout".to_string()),
+                ("reason", "startup_timeout".to_string()),
+            ])),
+            Some(TelemetryError {
+                kind: "timeout".to_string(),
+                message_sanitized: Some("llama-server startup health checks timed out".to_string()),
+                code: Some("startup_timeout".to_string()),
+                retryable: Some(false),
+            }),
+        );
         Err(format!(
             "llama-server did not become ready. stderr: {}",
             stderr.trim()
         ))
     } else {
+        emit_llama_telemetry(
+            app,
+            DebugLogSeverity::Error,
+            "llama.server.health_check",
+            TelemetryOutcome::Timeout,
+            "llama-server did not become ready before timeout",
+            Some(readiness_start.elapsed().as_millis() as u64),
+            Some(llama_context([
+                ("action", "health_check".to_string()),
+                ("provider", "llama-server".to_string()),
+                ("status", "timeout".to_string()),
+                ("reason", "startup_timeout".to_string()),
+            ])),
+            Some(TelemetryError {
+                kind: "timeout".to_string(),
+                message_sanitized: Some("llama-server startup health checks timed out".to_string()),
+                code: Some("startup_timeout".to_string()),
+                retryable: Some(false),
+            }),
+        );
         Err("llama-server did not become ready".to_string())
     }
+}
+
+fn emit_llama_telemetry(
+    app: &AppHandle,
+    level: DebugLogSeverity,
+    event: &str,
+    outcome: TelemetryOutcome,
+    message: impl Into<String>,
+    duration_ms: Option<u64>,
+    safe_context: Option<HashMap<String, String>>,
+    error: Option<TelemetryError>,
+) {
+    let Some(debug_logs_manager) = app.try_state::<Arc<DebugLogsManager>>() else {
+        return;
+    };
+
+    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+        level,
+        event: event.to_string(),
+        stage: TelemetryStage::Llm,
+        outcome,
+        tag: LLAMA_TELEMETRY_TAG.to_string(),
+        message: message.into(),
+        source: Some(LLAMA_TELEMETRY_SOURCE.to_string()),
+        context: None,
+        session_id: None,
+        entity_ids: None,
+        duration_ms,
+        error,
+        safe_context,
+    });
+}
+
+fn llama_context<const N: usize>(pairs: [(&str, String); N]) -> HashMap<String, String> {
+    pairs
+        .into_iter()
+        .map(|(key, value)| (key.to_string(), value))
+        .collect()
 }
 
 async fn check_server_ready(http_client: &Client, base_url: &str) -> bool {

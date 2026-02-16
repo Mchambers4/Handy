@@ -656,6 +656,7 @@ impl DebugLogsManager {
         vec![
             "feature.capture".to_string(),
             "feature.history".to_string(),
+            "feature.llm".to_string(),
             "feature.notes".to_string(),
             "operational.sync".to_string(),
             "operational.audio".to_string(),
