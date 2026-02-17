@@ -822,7 +822,7 @@ impl HistoryManager {
                     OR instr(h.title, ?1) > 0)
                AND (?2 IS NULL OR h.archived_at >= ?2)
                AND (?3 IS NULL OR h.archived_at <= ?3)
-             ORDER BY h.archived_at DESC, COALESCE(h.updated_at, h.timestamp) DESC
+               ORDER BY h.timestamp DESC, h.id DESC
              LIMIT ?4 OFFSET ?5",
         )?;
 
@@ -1553,8 +1553,8 @@ mod tests {
             HistoryManager::list_archived_entries_with_conn(&conn, query).expect("query page one");
         assert_eq!(page_one.len(), 2);
         assert!(has_next);
-        assert_eq!(page_one[0].id, 2);
-        assert_eq!(page_one[1].id, 1);
+        assert_eq!(page_one[0].id, 3);
+        assert_eq!(page_one[1].id, 2);
 
         let page_two_query = ArchivedListQuery {
             limit: Some(2),
@@ -1568,7 +1568,7 @@ mod tests {
                 .expect("query page two");
         assert_eq!(page_two.len(), 1);
         assert!(!has_next_two);
-        assert_eq!(page_two[0].id, 3);
+        assert_eq!(page_two[0].id, 1);
 
         let search_query = ArchivedListQuery {
             limit: Some(50),
