@@ -166,6 +166,7 @@ impl QaAnswerState {
         }
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn set_audio_mode(&self, thread_id: &str, mode: QaSessionAudioMode) {
         if let Ok(mut state) = self.thread_audio_modes.lock() {
             state.insert(thread_id.to_string(), mode);

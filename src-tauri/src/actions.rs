@@ -69,49 +69,9 @@ fn resolve_external_model(settings: &AppSettings, provider_id: &str) -> Result<S
     Ok(model)
 }
 
-pub(crate) fn mark_thread_audio_mode_hotkey(app: &AppHandle, thread_id: &str) {
-    let qa_state = app.state::<QaAnswerState>();
-    qa_state.set_audio_mode(thread_id, QaSessionAudioMode::HotkeyEnabled);
-}
-
 pub(crate) fn ensure_thread_audio_mode_initialized(app: &AppHandle, thread_id: &str) {
     let qa_state = app.state::<QaAnswerState>();
     qa_state.initialize_audio_mode(thread_id, QaSessionAudioMode::UiDisabled);
-}
-
-pub(crate) fn maybe_speak_current_question_for_thread(app: &AppHandle, thread_id: &str) {
-    let qa_state = app.state::<QaAnswerState>();
-    let qa_manager = app.state::<Arc<QAManager>>();
-    let thread_detail = match qa_manager.get_thread_detail(thread_id) {
-        Ok(Some(detail)) => detail,
-        Ok(None) => return,
-        Err(err) => {
-            debug!(
-                "Failed to load QA thread for TTS playback: thread_id={} error={}",
-                thread_id, err
-            );
-            return;
-        }
-    };
-
-    if !qa_state.should_autoplay_current_question(
-        thread_id,
-        thread_detail.current_question.as_deref(),
-    ) {
-        return;
-    }
-
-    let question = thread_detail.current_question.unwrap_or_default();
-
-    let tts_manager = app.state::<Arc<TtsManager>>().inner().clone();
-    let thread_id_owned = thread_id.to_string();
-    let question_owned = question.clone();
-    std::thread::spawn(move || {
-        if let Err(err) = tts_manager.speak_cached_or_fetch_question(&thread_id_owned, &question_owned)
-        {
-            debug!("Current-question TTS playback skipped/failed: {}", err);
-        }
-    });
 }
 
 pub(crate) fn maybe_speak_next_question_for_thread(
