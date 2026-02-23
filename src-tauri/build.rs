@@ -57,6 +57,15 @@ fn report_windows_dll_copy_error(
     }
 }
 
+#[cfg(not(target_os = "windows"))]
+fn report_windows_dll_copy_error(
+    source: &std::path::Path,
+    destination: &std::path::Path,
+    err: &std::io::Error,
+) {
+    let _ = (source, destination, err);
+}
+
 fn copy_bundled_piper_binary() {
     use std::fs;
     use std::path::{Path, PathBuf};
