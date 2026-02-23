@@ -151,6 +151,16 @@ function App() {
   }, [i18n]);
 
   useEffect(() => {
+    const unlistenPromise = listen("quick-hotkey-open-history", () => {
+      setCurrentSection("history");
+    });
+
+    return () => {
+      unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
     const unlistenPromise = listen<QuickHotkeyInterviewActivationPayload>(
       "quick-hotkey-interview-activate",
       (event) => {
@@ -169,14 +179,9 @@ function App() {
           return;
         }
 
-        historyUi.armActiveIncident(payload.recording_id);
-        historyUi.setInterviewMode(true);
-        historyUi.refreshArmTtl();
+        historyUi.setInterviewMode(false);
+        historyUi.disarmActiveIncident("unknown");
         setCurrentSection("history");
-
-        commands.armQaAnswerThread(payload.qa_thread_id).catch((error) => {
-          console.error("Failed to arm recording from quick hotkey:", error);
-        });
       },
     );
 

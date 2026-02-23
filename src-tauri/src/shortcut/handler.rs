@@ -7,16 +7,16 @@ use log::{debug, warn};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
-use crate::actions::mark_thread_audio_mode_hotkey;
-use crate::actions::maybe_speak_current_question_for_thread;
 use crate::actions::ACTION_MAP;
 use crate::commands::qa::QuickHotkeyInterviewActivationPayload;
 use crate::emit_quick_hotkey_interview_activate;
 use crate::emit_quick_hotkey_interview_deactivate;
+use crate::emit_quick_hotkey_open_history;
 use crate::focus_main_window;
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::managers::qa::{ActiveThreadState, QaAnswerState};
+use crate::managers::tts::TtsManager;
 use crate::settings::get_settings;
 use crate::ManagedShortcutPressState;
 use crate::ManagedToggleState;
@@ -121,6 +121,7 @@ fn handle_quick_tap_interview_activation(app: &AppHandle) {
 
         app.state::<QaAnswerState>().clear_active();
         app.state::<ActiveThreadState>().clear_active();
+        app.state::<Arc<TtsManager>>().cancel_in_flight_playback();
         let _ = emit_quick_hotkey_interview_deactivate(app);
 
         #[cfg(target_os = "macos")]
@@ -136,6 +137,7 @@ fn handle_quick_tap_interview_activation(app: &AppHandle) {
     }
 
     focus_main_window(app);
+    let _ = emit_quick_hotkey_open_history(app);
 
     let history_manager = app.state::<Arc<HistoryManager>>();
     let target_entry = match history_manager.get_first_needs_attention_entry() {
@@ -150,9 +152,6 @@ fn handle_quick_tap_interview_activation(app: &AppHandle) {
         debug!("Quick-tap no-op: target missing qa_thread_id");
         return;
     };
-
-    mark_thread_audio_mode_hotkey(app, &qa_thread_id);
-    maybe_speak_current_question_for_thread(app, &qa_thread_id);
 
     let payload = QuickHotkeyInterviewActivationPayload {
         recording_id: target_entry.id,

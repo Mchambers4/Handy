@@ -137,8 +137,12 @@ export const HistorySettings: React.FC = () => {
   }, [activeRecordingId, sortedHistoryEntries]);
 
   const queueGroups = useMemo(
-    () => groupRecordings(sortedHistoryEntriesExcludingActive),
-    [sortedHistoryEntriesExcludingActive],
+    () =>
+      groupRecordings(
+        sortedHistoryEntriesExcludingActive,
+        settings?.auto_ai_pipeline_enabled ?? true,
+      ),
+    [sortedHistoryEntriesExcludingActive, settings?.auto_ai_pipeline_enabled],
   );
 
   const needsAttentionCount = queueGroups.needsAttention.length;

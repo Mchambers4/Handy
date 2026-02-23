@@ -74,6 +74,8 @@ const settingUpdaters: {
     commands.updateMicrophoneMode(value as boolean),
   audio_feedback: (value) =>
     commands.changeAudioFeedbackSetting(value as boolean),
+  qa_notification_sound_enabled: (value) =>
+    commands.changeQaNotificationSoundSetting(value as boolean),
   audio_feedback_volume: (value) =>
     commands.changeAudioFeedbackVolumeSetting(value as number),
   sound_theme: (value) => commands.changeSoundThemeSetting(value as string),
@@ -121,6 +123,8 @@ const settingUpdaters: {
     commands.changePostProcessCleanupEnabledSetting(value as boolean),
   post_process_qa_enabled: (value) =>
     commands.changePostProcessQaEnabledSetting(value as boolean),
+  auto_ai_pipeline_enabled: (value) =>
+    commands.changeAutoAiPipelineEnabledSetting(value as boolean),
   username: (value) => commands.changeUsernameSetting(value as string),
   rank: (value) => commands.changeRankSetting(value as string),
   agency: (value) => commands.changeAgencySetting(value as string),

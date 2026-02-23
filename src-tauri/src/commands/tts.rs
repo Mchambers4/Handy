@@ -152,6 +152,13 @@ pub async fn download_tts_model(
 
 #[tauri::command]
 #[specta::specta]
+pub fn stop_tts_playback(tts_manager: State<'_, Arc<TtsManager>>) -> Result<(), String> {
+    tts_manager.cancel_in_flight_playback();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn select_tts_model(app_handle: AppHandle, model_id: String) -> Result<(), String> {
     let mut settings = get_settings(&app_handle);
     set_selected_tts_model(&mut settings, model_id);

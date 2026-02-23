@@ -1,4 +1,5 @@
 use crate::audio_feedback;
+use crate::settings;
 use log::warn;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -123,7 +124,10 @@ pub fn maybe_notify_needs_attention(app: &AppHandle, has_needs_attention: bool) 
         return;
     }
 
-    audio_feedback::play_notification_ding(app);
+    let settings = settings::get_settings(app);
+    if settings.qa_notification_sound_enabled {
+        audio_feedback::play_notification_ding(app);
+    }
 
     let next_delay = advance_delay(runtime.state.current_delay_seconds);
     runtime.state.current_delay_seconds = next_delay;

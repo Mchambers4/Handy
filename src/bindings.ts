@@ -37,6 +37,14 @@ async changeAudioFeedbackSetting(enabled: boolean) : Promise<Result<null, string
     else return { status: "error", error: e  as any };
 }
 },
+async changeQaNotificationSoundSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_qa_notification_sound_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeAudioFeedbackVolumeSetting(volume: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_audio_feedback_volume_setting", { volume }) };
@@ -144,6 +152,14 @@ async changePostProcessCleanupEnabledSetting(enabled: boolean) : Promise<Result<
 async changePostProcessQaEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_post_process_qa_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeAutoAiPipelineEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_auto_ai_pipeline_enabled_setting", { enabled }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1085,7 +1101,7 @@ async isLaptop() : Promise<Result<boolean, string>> {
 
 /** user-defined types **/
 
-export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; local_llm_hello_model_path?: string | null; selected_llm_model_id?: string | null; tts_enabled?: boolean; tts_provider_mode?: TtsProviderMode; tts_external_token_endpoint?: string | null; tts_external_token_api_key?: string | null; tts_external_endpoint?: string | null; tts_external_voice_name?: string | null; selected_tts_model?: string | null; tts_model_unload_timeout?: number | null; local_llm_hello_max_tokens?: number; local_llm_hello_temperature?: number; local_llm_hello_top_p?: number; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_cleanup_enabled?: boolean; post_process_qa_enabled?: boolean; username?: string; rank?: string; agency?: string; jurisdiction?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts_by_provider?: Partial<{ [key in string]: LLMPrompt[] }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number; sync_enabled?: boolean; sync_endpoint?: string | null; use_mocked_sync?: boolean }
+export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; qa_notification_sound_enabled?: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; local_llm_hello_model_path?: string | null; selected_llm_model_id?: string | null; tts_enabled?: boolean; tts_provider_mode?: TtsProviderMode; tts_external_token_endpoint?: string | null; tts_external_token_api_key?: string | null; tts_external_endpoint?: string | null; tts_external_voice_name?: string | null; selected_tts_model?: string | null; tts_model_unload_timeout?: number | null; local_llm_hello_max_tokens?: number; local_llm_hello_temperature?: number; local_llm_hello_top_p?: number; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_cleanup_enabled?: boolean; post_process_qa_enabled?: boolean; auto_ai_pipeline_enabled?: boolean; username?: string; rank?: string; agency?: string; jurisdiction?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts_by_provider?: Partial<{ [key in string]: LLMPrompt[] }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number; sync_enabled?: boolean; sync_endpoint?: string | null; use_mocked_sync?: boolean }
 export type ArchiveMutationResult = { id: number; state: string; changed: boolean }
 export type ArchivedHistoryEntriesResponse = { items: HistoryEntry[]; offset: number; limit: number; has_previous: boolean; has_next: boolean; total: number | null }
 export type ArchivedListQuery = { limit: number | null; offset: number; query: string | null; date_from: number | null; date_to: number | null }

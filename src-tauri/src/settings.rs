@@ -304,6 +304,8 @@ pub struct AppSettings {
     pub selected_llm_model_id: Option<String>,
     #[serde(default = "default_tts_enabled")]
     pub tts_enabled: bool,
+    #[serde(default = "default_qa_notification_sound_enabled")]
+    pub qa_notification_sound_enabled: bool,
     #[serde(default = "default_tts_provider_mode")]
     pub tts_provider_mode: TtsProviderMode,
     #[serde(default)]
@@ -344,6 +346,8 @@ pub struct AppSettings {
     pub post_process_cleanup_enabled: bool,
     #[serde(default = "default_post_process_qa_enabled")]
     pub post_process_qa_enabled: bool,
+    #[serde(default = "default_auto_ai_pipeline_enabled")]
+    pub auto_ai_pipeline_enabled: bool,
     #[serde(default)]
     pub username: String,
     #[serde(default)]
@@ -418,6 +422,10 @@ fn default_tts_enabled() -> bool {
     true
 }
 
+fn default_qa_notification_sound_enabled() -> bool {
+    true
+}
+
 fn default_overlay_position() -> OverlayPosition {
     #[cfg(target_os = "linux")]
     return OverlayPosition::None;
@@ -486,6 +494,10 @@ fn default_post_process_cleanup_enabled() -> bool {
 }
 
 fn default_post_process_qa_enabled() -> bool {
+    true
+}
+
+fn default_auto_ai_pipeline_enabled() -> bool {
     true
 }
 
@@ -1108,6 +1120,7 @@ pub fn get_default_settings() -> AppSettings {
         local_llm_hello_model_path: None,
         selected_llm_model_id: None,
         tts_enabled: default_tts_enabled(),
+        qa_notification_sound_enabled: default_qa_notification_sound_enabled(),
         tts_provider_mode: default_tts_provider_mode(),
         tts_external_token_endpoint: None,
         tts_external_token_api_key: None,
@@ -1128,6 +1141,7 @@ pub fn get_default_settings() -> AppSettings {
         post_process_enabled: default_post_process_enabled(),
         post_process_cleanup_enabled: default_post_process_cleanup_enabled(),
         post_process_qa_enabled: default_post_process_qa_enabled(),
+        auto_ai_pipeline_enabled: default_auto_ai_pipeline_enabled(),
         username: String::new(),
         rank: String::new(),
         agency: String::new(),

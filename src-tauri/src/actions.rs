@@ -926,6 +926,10 @@ impl ShortcutAction for TranscribeAction {
                                 );
 
                                 let settings = get_settings(&ah_for_qa);
+                                if !settings.auto_ai_pipeline_enabled {
+                                    return;
+                                }
+
                                 let cleaned_transcript = if settings.post_process_cleanup_enabled {
                                     match run_cleanup_step(&ah_for_qa, &settings, &thread_id, &final_text_for_qa)
                                         .await

@@ -199,6 +199,14 @@
         "label": "Questions TTS",
         "description": "Lire à voix haute les questions Q&R pendant les sessions lancées par raccourci"
       },
+      "qaNotificationSound": {
+        "label": "Son de notification Q&R",
+        "description": "Jouer un son de notification lorsque le suivi Q&R nécessite une attention"
+      },
+      "autoAiPipeline": {
+        "label": "Démarrer le pipeline IA automatiquement",
+        "description": "Exécuter automatiquement le nettoyage et la génération Q&R après l'enregistrement"
+      },
       "outputDevice": {
         "title": "Périphérique de sortie",
         "description": "Sélectionnez votre périphérique de sortie audio pour le signal sonore",

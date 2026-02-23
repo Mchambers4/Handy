@@ -199,6 +199,14 @@
         "label": "Câu hỏi TTS",
         "description": "Đọc to các câu hỏi Hỏi & Đáp trong phiên được bắt đầu bằng phím tắt"
       },
+      "qaNotificationSound": {
+        "label": "Âm báo Q&A",
+        "description": "Phát âm báo khi mục Q&A theo dõi cần được chú ý"
+      },
+      "autoAiPipeline": {
+        "label": "Tự động khởi chạy pipeline AI",
+        "description": "Tự động chạy bước làm sạch và tạo Q&A sau khi ghi âm"
+      },
       "outputDevice": {
         "title": "Thiết bị đầu ra",
         "description": "Chọn thiết bị đầu ra âm thanh ưa thích của bạn cho âm thanh phản hồi",

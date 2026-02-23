@@ -4,11 +4,13 @@ use crate::actions::{
 use crate::managers::qa::{
     ActiveThreadState, QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus,
 };
+use crate::managers::tts::TtsManager;
 use crate::settings::get_settings;
 use crate::tray::set_idle_like_tray_icon;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
+use log::debug;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
@@ -38,6 +40,7 @@ pub async fn get_qa_thread(
 pub async fn arm_qa_answer_thread(
     app: AppHandle,
     qa_manager: State<'_, Arc<QAManager>>,
+    tts_manager: State<'_, Arc<TtsManager>>,
     thread_id: String,
 ) -> Result<(), String> {
     let thread = qa_manager
@@ -49,10 +52,37 @@ pub async fn arm_qa_answer_thread(
     }
 
     let qa_state = app.state::<QaAnswerState>();
-    qa_state.set_active(thread_id);
+    let should_play_question = qa_state.get_active().as_deref() != Some(thread_id.as_str());
+    qa_state.set_active(thread_id.clone());
 
     if let Some(active_thread) = qa_state.get_active() {
         ensure_thread_audio_mode_initialized(&app, &active_thread);
+    }
+
+    let current_or_next_question = thread
+        .as_ref()
+        .and_then(|detail| detail.current_question.clone())
+        .filter(|question| !question.trim().is_empty())
+        .or_else(|| {
+            qa_manager
+                .next_unanswered_question(&thread_id)
+                .ok()
+                .flatten()
+                .map(|pending| pending.question)
+                .filter(|question| !question.trim().is_empty())
+        });
+
+    if should_play_question {
+        if let Some(question) = current_or_next_question {
+        let thread_id_owned = thread_id.clone();
+        let tts_manager = tts_manager.inner().clone();
+        std::thread::spawn(move || {
+            if let Err(err) = tts_manager.speak_cached_or_fetch_question(&thread_id_owned, &question)
+            {
+                debug!("Current-question TTS playback skipped/failed: {}", err);
+            }
+        });
+        }
     }
 
     Ok(())

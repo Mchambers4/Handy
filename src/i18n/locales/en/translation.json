@@ -283,6 +283,14 @@
         "label": "Read Clarifying Questions Aloud",
         "description": "Read Q&A questions aloud during hotkey-started sessions"
       },
+      "qaNotificationSound": {
+        "label": "Q&A Notification Sound",
+        "description": "Play a notification sound when follow-up Q&A needs attention"
+      },
+      "autoAiPipeline": {
+        "label": "Auto-Start AI Pipeline",
+        "description": "Automatically run cleanup and Q&A generation after recording"
+      },
       "outputDevice": {
         "title": "Output Device",
         "description": "Select your preferred audio output device for feedback sounds",

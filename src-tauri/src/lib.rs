@@ -154,6 +154,7 @@ pub(crate) type ManagedShortcutPressState = Mutex<ShortcutPressTimingStates>;
 pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str = "quick-hotkey-interview-activate";
 pub(crate) const QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT: &str =
     "quick-hotkey-interview-deactivate";
+pub(crate) const QUICK_HOTKEY_OPEN_HISTORY_EVENT: &str = "quick-hotkey-open-history";
 
 pub(crate) fn emit_quick_hotkey_interview_activate(
     app: &AppHandle,
@@ -165,6 +166,11 @@ pub(crate) fn emit_quick_hotkey_interview_activate(
 
 pub(crate) fn emit_quick_hotkey_interview_deactivate(app: &AppHandle) -> Result<(), String> {
     app.emit(QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT, ())
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn emit_quick_hotkey_open_history(app: &AppHandle) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_OPEN_HISTORY_EVENT, ())
         .map_err(|e| e.to_string())
 }
 
@@ -492,6 +498,7 @@ pub fn run() {
         shortcut::reset_binding,
         shortcut::change_ptt_setting,
         shortcut::change_audio_feedback_setting,
+        shortcut::change_qa_notification_sound_setting,
         shortcut::change_audio_feedback_volume_setting,
         shortcut::change_sound_theme_setting,
         shortcut::change_start_hidden_setting,
@@ -506,6 +513,7 @@ pub fn run() {
         shortcut::change_post_process_enabled_setting,
         shortcut::change_post_process_cleanup_enabled_setting,
         shortcut::change_post_process_qa_enabled_setting,
+        shortcut::change_auto_ai_pipeline_enabled_setting,
         shortcut::change_username_setting,
         shortcut::change_rank_setting,
         shortcut::change_agency_setting,
@@ -576,6 +584,7 @@ pub fn run() {
         commands::tts::list_tts_models,
         commands::tts::get_tts_settings,
         commands::tts::download_tts_model,
+        commands::tts::stop_tts_playback,
         commands::tts::select_tts_model,
         commands::tts::update_tts_settings,
         commands::tts::get_tts_provider_settings,

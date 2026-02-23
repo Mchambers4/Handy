@@ -828,6 +828,11 @@ impl TtsManager {
         question: &str,
     ) -> Result<()> {
         let settings = get_settings(&self.app_handle);
+        if !settings.tts_enabled {
+            debug!("TTS question playback skipped: tts_enabled is false");
+            return Ok(());
+        }
+
         if !matches!(settings.tts_provider_mode, TtsProviderMode::External) {
             return self.speak(question);
         }

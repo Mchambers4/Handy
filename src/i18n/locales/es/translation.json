@@ -198,6 +198,14 @@
         "label": "Preguntas por TTS",
         "description": "Leer en voz alta las preguntas de Q&A durante sesiones iniciadas con atajo"
       },
+      "qaNotificationSound": {
+        "label": "Sonido de notificación de Q&A",
+        "description": "Reproducir un sonido de notificación cuando el seguimiento de Q&A requiere atención"
+      },
+      "autoAiPipeline": {
+        "label": "Iniciar pipeline de IA automáticamente",
+        "description": "Ejecutar automáticamente la limpieza y la generación de Q&A después de grabar"
+      },
       "outputDevice": {
         "title": "Dispositivo de Salida",
         "description": "Selecciona tu dispositivo de salida de audio preferido para los sonidos de retroalimentación",

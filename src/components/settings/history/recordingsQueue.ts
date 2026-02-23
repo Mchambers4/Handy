@@ -10,8 +10,24 @@ export interface RecordingsQueueGroups {
 const hasUnansweredQuestion = (entry: HistoryEntry) =>
   Boolean(entry.qa_thread_id && entry.qa_status === "needs_answer");
 
-const isAnalyzing = (entry: HistoryEntry) =>
-  entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+const isManualIdleCaptured = (
+  entry: HistoryEntry,
+  autoAiPipelineEnabled: boolean,
+) =>
+  !autoAiPipelineEnabled
+  && entry.qa_status === "captured"
+  && !entry.qa_current_question;
+
+const isAnalyzing = (
+  entry: HistoryEntry,
+  autoAiPipelineEnabled: boolean,
+) => {
+  if (isManualIdleCaptured(entry, autoAiPipelineEnabled)) {
+    return false;
+  }
+
+  return entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+};
 
 export const getHeroEntry = (entries: HistoryEntry[]) => {
   const needsAttention = entries.filter(hasUnansweredQuestion);
@@ -26,13 +42,18 @@ export const getHeroEntry = (entries: HistoryEntry[]) => {
 
 export const groupRecordings = (
   entries: HistoryEntry[],
+  autoAiPipelineEnabled = true,
 ): RecordingsQueueGroups => {
   const needsAttention = entries.filter(hasUnansweredQuestion);
   const analyzing = entries.filter(
-    (entry) => !hasUnansweredQuestion(entry) && isAnalyzing(entry),
+    (entry) =>
+      !hasUnansweredQuestion(entry)
+      && isAnalyzing(entry, autoAiPipelineEnabled),
   );
   const readyForReview = entries.filter(
-    (entry) => !hasUnansweredQuestion(entry) && !isAnalyzing(entry),
+    (entry) =>
+      !hasUnansweredQuestion(entry)
+      && !isAnalyzing(entry, autoAiPipelineEnabled),
   );
 
   return {

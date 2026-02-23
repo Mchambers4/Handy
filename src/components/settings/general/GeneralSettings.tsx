@@ -6,6 +6,8 @@ import { SettingsGroup } from "../../ui/SettingsGroup";
 import { OutputDeviceSelector } from "../OutputDeviceSelector";
 import { AudioFeedback } from "../AudioFeedback";
 import { TtsQuestionsToggle } from "../TtsQuestionsToggle";
+import { QaNotificationSoundToggle } from "../QaNotificationSoundToggle";
+import { AutoAiPipelineToggle } from "../AutoAiPipelineToggle";
 import { useSettings } from "../../../hooks/useSettings";
 import { VolumeSlider } from "../VolumeSlider";
 import { MuteWhileRecording } from "../MuteWhileRecording";
@@ -41,7 +43,9 @@ export const GeneralSettings: React.FC = () => {
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.general.sections.review")}>
+        <AutoAiPipelineToggle descriptionMode="tooltip" grouped={true} />
         <TtsQuestionsToggle descriptionMode="tooltip" grouped={true} />
+        <QaNotificationSoundToggle descriptionMode="tooltip" grouped={true} />
         <OutputDeviceSelector
           descriptionMode="tooltip"
           grouped={true}
