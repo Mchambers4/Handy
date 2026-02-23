@@ -13,7 +13,7 @@ export const AutoAiPipelineToggle: React.FC<AutoAiPipelineToggleProps> =
     const { t } = useTranslation();
     const { getSetting, updateSetting, isUpdating } = useSettings();
 
-    const autoAiPipelineEnabled = getSetting("auto_ai_pipeline_enabled") ?? true;
+    const autoAiPipelineEnabled = getSetting("auto_ai_pipeline_enabled") ?? false;
 
     return (
       <ToggleSwitch

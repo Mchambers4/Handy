@@ -1312,6 +1312,7 @@ export const HistoryEntryComponent = React.forwardRef<
     ref,
   ) => {
     const { t, i18n } = useTranslation();
+    const { settings } = useSettings();
     const [isDeleteArmed, setIsDeleteArmed] = useState(false);
     const deleteArmTimer = useRef<number | null>(null);
     const [isRegeneratingQuestions, setIsRegeneratingQuestions] =
@@ -1360,13 +1361,23 @@ export const HistoryEntryComponent = React.forwardRef<
     const needsAttention = Boolean(
       entry.qa_current_question && entry.qa_thread_id,
     );
+    const autoAiPipelineEnabled = settings?.auto_ai_pipeline_enabled ?? true;
+    const isManualIdleCaptured =
+      !autoAiPipelineEnabled &&
+      entry.qa_status === "captured" &&
+      !entry.qa_current_question;
+    const isReadyForReview = isManualIdleCaptured;
     const isFinalizing =
-      entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+      isRegeneratingQuestions ||
+      entry.qa_status === "ready_for_final" ||
+      (entry.qa_status === "captured" && !isManualIdleCaptured);
     const entryStateLabel = needsAttention
       ? "Needs attention"
       : isFinalizing
         ? "Finalizing report"
-        : "Report is ready";
+        : isReadyForReview
+          ? "Ready for review"
+          : "Report is ready";
     const attentionSublabel = needsAttention ? "" : null;
     const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
 
@@ -1482,8 +1493,9 @@ export const HistoryEntryComponent = React.forwardRef<
       qaItems.length > 0 ||
       Boolean(entry.qa_current_question) ||
       Boolean(threadDetail?.pending_questions?.length);
-    const isAnalyzeActive = qaStatus === "captured";
+    const isAnalyzeActive = qaStatus === "captured" && !isManualIdleCaptured;
     const isAnalyzeDone =
+      isManualIdleCaptured ||
       qaStatus === "needs_answer" ||
       qaStatus === "ready_for_final" ||
       qaStatus === "draft_ready" ||

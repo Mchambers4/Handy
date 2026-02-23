@@ -14,7 +14,7 @@ export const QaNotificationSoundToggle: React.FC<QaNotificationSoundToggleProps>
     const { getSetting, updateSetting, isUpdating } = useSettings();
 
     const qaNotificationSoundEnabled =
-      getSetting("qa_notification_sound_enabled") ?? true;
+      getSetting("qa_notification_sound_enabled") ?? false;
 
     return (
       <ToggleSwitch

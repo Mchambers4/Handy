@@ -309,15 +309,40 @@ pub async fn regenerate_qa_questions(
     .await;
 
     match question_result {
-        Ok(output) if output.questions.is_empty() => qa_manager
-            .update_thread_question(
+        Ok(output) if output.questions.is_empty() => {
+            qa_manager
+                .update_thread_question(
+                    &thread_id,
+                    QaThreadStatus::ReadyForFinal,
+                    thread.step_index,
+                    None,
+                    None,
+                )
+                .map_err(|e| e.to_string())?;
+
+            let report_transcript = if settings.post_process_cleanup_enabled {
+                run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
+                    .await
+                    .map_err(|err| err.to_string())?
+            } else {
+                transcript_text.clone()
+            };
+
+            let narrative = run_report_step(
+                &app,
+                &settings,
                 &thread_id,
-                QaThreadStatus::ReadyForFinal,
-                thread.step_index,
-                None,
-                None,
+                &transcript_text,
+                &report_transcript,
+                &qa_entries,
             )
-            .map_err(|e| e.to_string())?,
+            .await
+            .map_err(|err| err.to_string())?;
+
+            qa_manager
+                .set_draft_narrative(&thread_id, narrative)
+                .map_err(|e| e.to_string())?;
+        }
         Ok(output) => {
             let answered_questions: HashSet<String> = qa_entries
                 .iter()
@@ -342,6 +367,30 @@ pub async fn regenerate_qa_questions(
                         None,
                     )
                     .map_err(|e| e.to_string())?;
+
+                let report_transcript = if settings.post_process_cleanup_enabled {
+                    run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
+                        .await
+                        .map_err(|err| err.to_string())?
+                } else {
+                    transcript_text.clone()
+                };
+
+                let narrative = run_report_step(
+                    &app,
+                    &settings,
+                    &thread_id,
+                    &transcript_text,
+                    &report_transcript,
+                    &qa_entries,
+                )
+                .await
+                .map_err(|err| err.to_string())?;
+
+                qa_manager
+                    .set_draft_narrative(&thread_id, narrative)
+                    .map_err(|e| e.to_string())?;
+
                 return Ok(());
             }
 

@@ -41,6 +41,8 @@ const settingsTransferSchema = z.object({
   record_shortcut: z.string().min(1),
   start_hidden: z.boolean(),
   autostart_enabled: z.boolean(),
+  auto_ai_pipeline_enabled: z.boolean().default(false),
+  qa_notification_sound_enabled: z.boolean().default(false),
   mute_while_recording: z.boolean(),
   audio_feedback: z.boolean(),
   overlay_position: z.enum(["none", "top", "bottom"]),
@@ -146,6 +148,9 @@ export const DebugSettings: React.FC = () => {
         ?? "",
       start_hidden: settings.start_hidden ?? false,
       autostart_enabled: settings.autostart_enabled ?? false,
+      auto_ai_pipeline_enabled: settings.auto_ai_pipeline_enabled ?? false,
+      qa_notification_sound_enabled:
+        settings.qa_notification_sound_enabled ?? false,
       mute_while_recording: settings.mute_while_recording ?? false,
       audio_feedback: settings.audio_feedback ?? false,
       overlay_position: settings.overlay_position ?? "none",
@@ -191,6 +196,14 @@ export const DebugSettings: React.FC = () => {
     await updateBinding("transcribe", payload.record_shortcut);
     await updateSetting("start_hidden", payload.start_hidden);
     await updateSetting("autostart_enabled", payload.autostart_enabled);
+    await updateSetting(
+      "auto_ai_pipeline_enabled",
+      payload.auto_ai_pipeline_enabled,
+    );
+    await updateSetting(
+      "qa_notification_sound_enabled",
+      payload.qa_notification_sound_enabled,
+    );
     await updateSetting(
       "mute_while_recording",
       payload.mute_while_recording,

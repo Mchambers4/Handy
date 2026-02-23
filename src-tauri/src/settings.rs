@@ -419,11 +419,11 @@ fn default_selected_language() -> String {
 }
 
 fn default_tts_enabled() -> bool {
-    true
+    false
 }
 
 fn default_qa_notification_sound_enabled() -> bool {
-    true
+    false
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -498,7 +498,7 @@ fn default_post_process_qa_enabled() -> bool {
 }
 
 fn default_auto_ai_pipeline_enabled() -> bool {
-    true
+    false
 }
 
 fn default_app_language() -> String {
