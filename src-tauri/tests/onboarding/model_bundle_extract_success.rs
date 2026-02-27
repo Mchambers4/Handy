@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use zip::write::FileOptions;
 
 #[test]
-fn extraction_places_required_folders_and_validation_passes() {
+fn extraction_with_all_folders_validation_passes() {
     let temp = TempDir::new().expect("temp dir");
     let zip_path = temp.path().join("models.zip");
 
@@ -45,16 +45,28 @@ fn extraction_places_required_folders_and_validation_passes() {
 }
 
 #[test]
-fn validation_fails_when_required_folder_missing() {
+fn validation_passes_when_optional_folders_missing() {
     let temp = TempDir::new().expect("temp dir");
     let app_data = temp.path().join("appdata");
     fs::create_dir_all(app_data.join("models")).expect("models");
-    fs::create_dir_all(app_data.join("tts_models")).expect("tts_models");
 
     fs::write(app_data.join("models").join("a.bin"), b"x").expect("models file");
-    fs::write(app_data.join("tts_models").join("a.onnx"), b"x").expect("tts file");
+
+    let folders =
+        ModelBundleManager::validate_installed_folders(&app_data).expect("validation success");
+
+    assert!(folders.models.ends_with("models"));
+    assert!(folders.tts_models.ends_with("tts_models"));
+    assert!(folders.llm_models.ends_with("llm_models"));
+}
+
+#[test]
+fn validation_fails_when_models_folder_missing() {
+    let temp = TempDir::new().expect("temp dir");
+    let app_data = temp.path().join("appdata");
+    fs::create_dir_all(&app_data).expect("appdata");
 
     let err = ModelBundleManager::validate_installed_folders(&app_data)
-        .expect_err("llm_models should be required");
+        .expect_err("models folder should be required");
     assert!(err.to_string().contains("Missing required folder"));
 }

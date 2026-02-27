@@ -806,20 +806,18 @@ impl ModelBundleManager {
         let tts_models_dir = app_data_dir.join("tts_models");
         let llm_models_dir = app_data_dir.join("llm_models");
 
-        for dir in [&models_dir, &tts_models_dir, &llm_models_dir] {
-            if !dir.is_dir() {
-                return Err(anyhow!(
-                    "Missing required folder: {}",
-                    dir.to_string_lossy()
-                ));
-            }
+        if !models_dir.is_dir() {
+            return Err(anyhow!(
+                "Missing required folder: {}",
+                models_dir.to_string_lossy()
+            ));
+        }
 
-            if !Self::directory_contains_file(dir)? {
-                return Err(anyhow!(
-                    "Required folder is empty: {}",
-                    dir.to_string_lossy()
-                ));
-            }
+        if !Self::directory_contains_file(&models_dir)? {
+            return Err(anyhow!(
+                "Required folder is empty: {}",
+                models_dir.to_string_lossy()
+            ));
         }
 
         Ok(InstalledFolders {
