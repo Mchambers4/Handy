@@ -523,7 +523,24 @@
       "more": "More",
       "retract": "Retract",
       "officerFallback": "Officer",
-      "noNarrative": "No pass-on narrative available."
+      "noNarrative": "No pass-on narrative available.",
+      "briefing": {
+        "title": "Shift Brief",
+        "helper": "Pulls together recent pass-ons across the agency into a quick operational read.",
+        "hint": "For situational awareness before shift, not an official report.",
+        "build": "Build Shift Brief",
+        "building": "Building Brief...",
+        "refresh": "Refresh Brief",
+        "copy": "Copy Brief",
+        "copied": "Copied",
+        "tryAgain": "Try Again",
+        "buildError": "Unable to build shift brief right now. Please try again.",
+        "cardLabel": "SHIFT BRIEF",
+        "watchForTonight": "Watch For Tonight",
+        "footerPrimary": "Built from agency pass-ons from the last {{days}} days.",
+        "footerSecondary": "Includes notes across all shifts.",
+        "builtAt": "Brief built {{time}}"
+      }
     },
     "logs": {
       "title": "Logs",
