@@ -14,6 +14,7 @@ const mockGetVersion = vi.fn();
 const mockCreateFromLlm = vi.fn();
 const mockCreateFromManual = vi.fn();
 const mockFinalizeVersion = vi.fn();
+const mockSubmitPassOn = vi.fn();
 
 vi.mock("@/bindings", () => ({
   commands: {
@@ -38,6 +39,7 @@ vi.mock("@/hooks/useReportVersions", () => ({
     createFromLlm: (...args: unknown[]) => mockCreateFromLlm(...args),
     createFromManual: (...args: unknown[]) => mockCreateFromManual(...args),
     finalizeVersion: (...args: unknown[]) => mockFinalizeVersion(...args),
+    submitPassOn: (...args: unknown[]) => mockSubmitPassOn(...args),
   }),
 }));
 

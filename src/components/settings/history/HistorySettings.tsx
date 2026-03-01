@@ -16,6 +16,7 @@ import { readFile } from "@tauri-apps/plugin-fs";
 import {
   commands,
   type HistoryEntry,
+  type PassOnStatus,
   type QaThreadDetail,
 } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
@@ -1316,6 +1317,7 @@ export const HistoryEntryComponent = React.forwardRef<
       createFromLlm,
       createFromManual,
       finalizeVersion,
+      submitPassOn,
     } = useReportVersions();
     const { settings } = useSettings();
     const [isDeleteArmed, setIsDeleteArmed] = useState(false);
@@ -1345,6 +1347,8 @@ export const HistoryEntryComponent = React.forwardRef<
     const [isSavingDraft, setIsSavingDraft] = useState(false);
     const [isFinalizingReport, setIsFinalizingReport] = useState(false);
     const [isMakingEditableCopy, setIsMakingEditableCopy] = useState(false);
+    const [isSubmittingPassOn, setIsSubmittingPassOn] = useState(false);
+    const [passOnStatus, setPassOnStatus] = useState<PassOnStatus | null>(null);
     const [reportVersionError, setReportVersionError] = useState<string | null>(
       null,
     );
@@ -1564,6 +1568,7 @@ export const HistoryEntryComponent = React.forwardRef<
       setSelectedVersionContent(draftNarrativeText);
       setDraftReportContent(draftNarrativeText);
       setIsDraftDirty(false);
+      setPassOnStatus(null);
       setReportVersionError(null);
     }, [entry.id, draftNarrativeText]);
 
@@ -1574,6 +1579,51 @@ export const HistoryEntryComponent = React.forwardRef<
 
       void loadReportVersions();
     }, [isExpanded, loadReportVersions]);
+
+    useEffect(() => {
+      if (!isExpanded) {
+        return;
+      }
+
+      let unlistenPassOn: (() => void) | null = null;
+      let unlistenVersions: (() => void) | null = null;
+
+      const setupListeners = async () => {
+        unlistenPassOn = await listen<{
+          history_entry_id: number;
+          status: PassOnStatus;
+          final_version_id?: string | null;
+        }>("pass-on-status-updated", (event) => {
+          if (event.payload.history_entry_id !== entry.id) {
+            return;
+          }
+
+          setPassOnStatus(event.payload.status);
+        });
+
+        unlistenVersions = await listen<{ history_entry_id: number }>(
+          "report-versions-updated",
+          (event) => {
+            if (event.payload.history_entry_id !== entry.id) {
+              return;
+            }
+
+            void loadReportVersions();
+          },
+        );
+      };
+
+      void setupListeners();
+
+      return () => {
+        if (unlistenPassOn) {
+          unlistenPassOn();
+        }
+        if (unlistenVersions) {
+          unlistenVersions();
+        }
+      };
+    }, [entry.id, isExpanded, loadReportVersions]);
 
     const handleCopyNarrative = () => {
       if (!hasVersionDraftContent) {
@@ -1789,6 +1839,33 @@ export const HistoryEntryComponent = React.forwardRef<
         );
       } finally {
         setIsFinalizingReport(false);
+      }
+    };
+
+    const handleSendPassOn = async () => {
+      if (!selectedVersionId || !isSelectedFinal || isSubmittingPassOn) {
+        return;
+      }
+
+      if (passOnStatus === "queued") {
+        return;
+      }
+
+      setIsSubmittingPassOn(true);
+      setReportVersionError(null);
+      try {
+        const status = await submitPassOn({
+          historyEntryId: entry.id,
+          finalVersionId: selectedVersionId,
+        });
+        setPassOnStatus(status);
+      } catch (error) {
+        console.error("Failed to send pass-on:", error);
+        setReportVersionError(
+          t("settings.history.sendPassOnError", "Failed to send pass-on."),
+        );
+      } finally {
+        setIsSubmittingPassOn(false);
       }
     };
 
@@ -2179,6 +2256,33 @@ export const HistoryEntryComponent = React.forwardRef<
                     ? t("settings.history.finalizing", "Finalizing...")
                     : t("settings.history.finalizeReport")}
                 </Button>
+                <Button
+                  size="sm"
+                  data-testid={`send-pass-on-${entry.id}`}
+                  onClick={() => void handleSendPassOn()}
+                  disabled={
+                    isSubmittingPassOn ||
+                    !selectedVersionId ||
+                    !isSelectedFinal ||
+                    passOnStatus === "queued"
+                  }
+                >
+                  {isSubmittingPassOn
+                    ? t("settings.history.sendPassOnQueued")
+                    : passOnStatus === "queued"
+                      ? t("settings.history.sendPassOnQueued")
+                      : t("settings.history.sendPassOn")}
+                </Button>
+                {passOnStatus ? (
+                  <span
+                    data-testid={`pass-on-status-${entry.id}`}
+                    className="text-xs text-text/60 uppercase tracking-[0.12em]"
+                  >
+                    {passOnStatus === "queued"
+                      ? t("settings.history.sendPassOnQueued")
+                      : passOnStatus}
+                  </span>
+                ) : null}
               </div>
             </section>
 

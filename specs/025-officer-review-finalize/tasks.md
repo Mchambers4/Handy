@@ -100,17 +100,17 @@
 
 ### Tests for User Story 3
 
-- [ ] T036 [P] [US3] Add backend test for `submit_pass_on` queued response and status event payload in src-tauri/tests/report_versions_pass_on.rs
-- [ ] T037 [P] [US3] Add frontend test for send enable/disable and queued duplicate prevention in src/test/history/passOnStatusFlow.test.tsx
+- [x] T036 [P] [US3] Add backend test for `submit_pass_on` queued response and status event payload in src-tauri/tests/report_versions_pass_on.rs
+- [x] T037 [P] [US3] Add frontend test for send enable/disable and queued duplicate prevention in src/test/history/passOnStatusFlow.test.tsx
 
 ### Implementation for User Story 3
 
-- [ ] T038 [US3] Implement `submit_pass_on(history_entry_id, final_version_id)` stub with queued status result in src-tauri/src/managers/report_versions.rs
-- [ ] T039 [US3] Add `submit_pass_on` command handler in src-tauri/src/commands/report_versions.rs
-- [ ] T040 [US3] Emit `pass-on-status-updated` event from pass-on submission path in src-tauri/src/managers/report_versions.rs
-- [ ] T041 [US3] Add `Send Pass-On` primary action and final-version gating in src/components/settings/history/HistorySettings.tsx
-- [ ] T042 [US3] Add queued-state lockout and terminal non-queued resubmission logic in src/components/settings/history/HistorySettings.tsx
-- [ ] T043 [US3] Subscribe to `pass-on-status-updated` and `report-versions-updated` events for UI status refresh in src/components/settings/history/HistorySettings.tsx
+- [x] T038 [US3] Implement `submit_pass_on(history_entry_id, final_version_id)` stub with queued status result in src-tauri/src/managers/report_versions.rs
+- [x] T039 [US3] Add `submit_pass_on` command handler in src-tauri/src/commands/report_versions.rs
+- [x] T040 [US3] Emit `pass-on-status-updated` event from pass-on submission path in src-tauri/src/managers/report_versions.rs
+- [x] T041 [US3] Add `Send Pass-On` primary action and final-version gating in src/components/settings/history/HistorySettings.tsx
+- [x] T042 [US3] Add queued-state lockout and terminal non-queued resubmission logic in src/components/settings/history/HistorySettings.tsx
+- [x] T043 [US3] Subscribe to `pass-on-status-updated` and `report-versions-updated` events for UI status refresh in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: US3 is independently functional with complete UI → command → event pass-on stub flow.
 
