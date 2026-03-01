@@ -187,7 +187,7 @@ describe("review update draft versioning", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("option", { name: /Version 2 \(Draft\)/i }),
+        screen.getByRole("option", { name: /Version 2/i }),
       ).toBeInTheDocument();
     });
 

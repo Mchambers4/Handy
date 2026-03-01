@@ -19,6 +19,7 @@ import {
   type HistoryEntry,
   type PassOnStatus,
   type QaThreadDetail,
+  type ReportVersionSummary,
 } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
@@ -1285,9 +1286,9 @@ export const HistoryEntryComponent = React.forwardRef<
     const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
       string | null
     >(null);
-    const [reportVersions, setReportVersions] = useState<
-      { id: string; version_number: number; status: "draft" | "final" }[]
-    >([]);
+    const [reportVersions, setReportVersions] = useState<ReportVersionSummary[]>(
+      [],
+    );
     const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
       null,
     );
@@ -1455,7 +1456,32 @@ export const HistoryEntryComponent = React.forwardRef<
     const draftNarrativeText = (entry.draft_narrative ?? "").trim();
     const hasDraftNarrative = draftNarrativeText.length > 0;
     const hasSelectedVersion = selectedVersionId !== null;
+    const isSelectedDraft = selectedVersionStatus === "draft";
     const isSelectedFinal = selectedVersionStatus === "final";
+    const currentDraft = useMemo(() => {
+      const draftVersions = reportVersions.filter(
+        (version) => version.status === "draft",
+      );
+      if (draftVersions.length === 0) {
+        return null;
+      }
+
+      return [...draftVersions].sort((first, second) => {
+        if (first.version_number !== second.version_number) {
+          return second.version_number - first.version_number;
+        }
+        return second.created_at - first.created_at;
+      })[0];
+    }, [reportVersions]);
+    const isCurrentDraftSelected =
+      isSelectedDraft &&
+      selectedVersionId !== null &&
+      currentDraft?.id === selectedVersionId;
+    const isOlderDraftSelected =
+      isSelectedDraft &&
+      selectedVersionId !== null &&
+      currentDraft !== null &&
+      currentDraft.id !== selectedVersionId;
     const latestFinalVersionId = useMemo(() => {
       const finalVersions = reportVersions.filter(
         (version) => version.status === "final",
@@ -1471,6 +1497,12 @@ export const HistoryEntryComponent = React.forwardRef<
     const sendTargetFinalVersionId = isSelectedFinal
       ? selectedVersionId
       : null;
+    const isSaveDraftEnabled =
+      isCurrentDraftSelected &&
+      !isSavingDraft &&
+      !isFinalizingReport &&
+      draftReportContent.trim().length > 0 &&
+      isDraftDirty;
     const activeDraftContent = isDraftDirty
       ? draftReportContent.trim()
       : selectedVersionContent.trim();
@@ -1774,6 +1806,37 @@ export const HistoryEntryComponent = React.forwardRef<
           t(
             "settings.history.makeEditableCopyError",
             "Failed to create editable copy.",
+          ),
+        );
+      } finally {
+        setIsMakingEditableCopy(false);
+      }
+    };
+
+    const handleContinueFromThisDraft = async () => {
+      if (!isOlderDraftSelected || isMakingEditableCopy) {
+        return;
+      }
+
+      const sourceContent = selectedVersionContent.trim();
+      if (!sourceContent) {
+        return;
+      }
+
+      setIsMakingEditableCopy(true);
+      setReportVersionError(null);
+      try {
+        const result = await createFromManual({
+          historyEntryId: entry.id,
+          content: sourceContent,
+        });
+        await loadReportVersions(result.version_id);
+      } catch (error) {
+        console.error("Failed to continue from draft:", error);
+        setReportVersionError(
+          t(
+            "settings.history.continueFromDraftError",
+            "Failed to continue from this draft.",
           ),
         );
       } finally {
@@ -2089,6 +2152,9 @@ export const HistoryEntryComponent = React.forwardRef<
               <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
                 {transcriptText.length > 0 ? transcriptText : "--"}
               </p>
+              <div className="pt-2">
+                <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+              </div>
             </section>
 
             {qaItems.length > 0 || canRegenerateQuestions ? (
@@ -2168,21 +2234,6 @@ export const HistoryEntryComponent = React.forwardRef<
                     : t("settings.history.draftReportLabel")}
                 </div>
                 <div className="flex items-center gap-2">
-                  {canRegenerateNarrative ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleRegenerateNarrative()}
-                      disabled={isRegeneratingNarrative}
-                    >
-                      {isRegeneratingNarrative
-                        ? t(
-                            "settings.history.regenerateNarrativeLoading",
-                            "Regenerating...",
-                          )
-                        : t("settings.history.updateDraft", "Update Draft")}
-                    </Button>
-                  ) : null}
                   <label
                     htmlFor={`report-version-${entry.id}`}
                     className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
@@ -2204,9 +2255,17 @@ export const HistoryEntryComponent = React.forwardRef<
                           {`Version ${version.version_number} (${
                             version.status === "final"
                               ? version.id === latestFinalVersionId
-                                ? "Final"
-                                : "Previous Final"
-                              : "Draft"
+                                ? t("settings.history.finalTag", "Final")
+                                : t(
+                                    "settings.history.previousFinalTag",
+                                    "Previous Final",
+                                  )
+                              : version.id === currentDraft?.id
+                                ? t(
+                                    "settings.history.currentDraftTag",
+                                    "Current Draft",
+                                  )
+                                : t("settings.history.draftTag", "Draft")
                           })`}
                         </option>
                       ))
@@ -2226,7 +2285,7 @@ export const HistoryEntryComponent = React.forwardRef<
                     nextContent.trim() !== selectedVersionContent.trim(),
                   );
                 }}
-                readOnly={isSelectedFinal}
+                readOnly={isSelectedFinal || isOlderDraftSelected}
                 rows={8}
                 className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
               />
@@ -2238,22 +2297,97 @@ export const HistoryEntryComponent = React.forwardRef<
                   )}
                 </div>
               ) : null}
+              {isOlderDraftSelected ? (
+                <div className="text-xs text-text/60">
+                  {t(
+                    "settings.history.olderDraftReadOnlyHelper",
+                    "Viewing an earlier draft. Continue from this draft to make changes.",
+                  )}
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center gap-2">
-                {!isSelectedFinal ? (
-                  <Button
-                    size="sm"
-                    onClick={() => void handleSaveDraft()}
-                    disabled={
-                      isSavingDraft ||
-                      isFinalizingReport ||
-                      draftReportContent.trim().length === 0 ||
-                      !isDraftDirty
-                    }
-                  >
-                    {isSavingDraft
-                      ? t("settings.history.saving", "Saving...")
-                      : t("settings.history.saveDraft")}
-                  </Button>
+                {isCurrentDraftSelected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleFinalizeReport()}
+                      disabled={
+                        isFinalizingReport ||
+                        isSavingDraft ||
+                        draftReportContent.trim().length === 0 ||
+                        isSaveDraftEnabled
+                      }
+                    >
+                      {isFinalizingReport
+                        ? t("settings.history.finalizing", "Finalizing...")
+                        : t("settings.history.finalizeReport")}
+                    </Button>
+                    {canRegenerateNarrative ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void handleRegenerateNarrative()}
+                        disabled={isRegeneratingNarrative || isSaveDraftEnabled}
+                      >
+                        {isRegeneratingNarrative
+                          ? t(
+                              "settings.history.regenerateNarrativeLoading",
+                              "Regenerating...",
+                            )
+                          : t("settings.history.updateDraft", "Update Draft")}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      className="ml-auto"
+                      onClick={() => void handleSaveDraft()}
+                      disabled={!isSaveDraftEnabled}
+                    >
+                      {isSavingDraft
+                        ? t("settings.history.saving", "Saving...")
+                        : t("settings.history.saveDraft")}
+                    </Button>
+                  </>
+                ) : null}
+                {isOlderDraftSelected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      title={t(
+                        "settings.history.onlyCurrentDraftEditable",
+                        "Only the current draft can be edited.",
+                      )}
+                      disabled={true}
+                    >
+                      {t("settings.history.saveDraft")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      title={t(
+                        "settings.history.onlyCurrentDraftEditable",
+                        "Only the current draft can be edited.",
+                      )}
+                      disabled={true}
+                    >
+                      {t("settings.history.finalizeReport")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="ml-auto"
+                      onClick={() => void handleContinueFromThisDraft()}
+                      disabled={isMakingEditableCopy}
+                    >
+                      {isMakingEditableCopy
+                        ? t("settings.history.saving", "Saving...")
+                        : t(
+                            "settings.history.continueFromThisDraft",
+                            "Continue From This Draft",
+                          )}
+                    </Button>
+                  </>
                 ) : null}
                 {isSelectedFinal ? (
                   <Button
@@ -2270,25 +2404,26 @@ export const HistoryEntryComponent = React.forwardRef<
                     {t("settings.history.makeEditableCopy", "Start New Draft")}
                   </Button>
                 ) : null}
-                {!isSelectedFinal ? (
+                {isSelectedFinal && canRegenerateNarrative ? (
                   <Button
                     size="sm"
-                    variant="secondary"
-                    onClick={() => void handleFinalizeReport()}
-                    disabled={
-                      isFinalizingReport ||
-                      isSavingDraft ||
-                      draftReportContent.trim().length === 0
-                    }
+                    variant="ghost"
+                    onClick={() => void handleRegenerateNarrative()}
+                    disabled={isRegeneratingNarrative}
+                    className="text-text/70"
                   >
-                    {isFinalizingReport
-                      ? t("settings.history.finalizing", "Finalizing...")
-                      : t("settings.history.finalizeReport")}
+                    {isRegeneratingNarrative
+                      ? t(
+                          "settings.history.regenerateNarrativeLoading",
+                          "Regenerating...",
+                        )
+                      : t("settings.history.updateDraft", "Update Draft")}
                   </Button>
                 ) : null}
                 {isSelectedFinal ? (
                   <Button
                     size="sm"
+                    className="ml-auto"
                     data-testid={`send-pass-on-${entry.id}`}
                     onClick={() => void handleSendPassOn()}
                     disabled={
@@ -2316,10 +2451,6 @@ export const HistoryEntryComponent = React.forwardRef<
                 ) : null}
               </div>
             </section>
-
-            <div className="border-t border-mid-gray/20 pt-3">
-              <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
-            </div>
           </div>
         ) : (
           <div>
