@@ -7,6 +7,7 @@ pub mod model_boot;
 pub mod model_bundle;
 pub mod models;
 pub mod qa;
+pub mod report_versions;
 pub mod transcription;
 pub mod tts;
 

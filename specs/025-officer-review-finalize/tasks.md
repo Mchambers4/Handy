@@ -11,10 +11,10 @@
 
 **Purpose**: Create scaffolding for report version domain, command surface, and UI copy/types.
 
-- [ ] T001 Create report-versions manager scaffold in src-tauri/src/managers/report_versions.rs and export it in src-tauri/src/managers/mod.rs
-- [ ] T002 Create report-versions command scaffold in src-tauri/src/commands/report_versions.rs and export it in src-tauri/src/commands/mod.rs
-- [ ] T003 [P] Add report-version and pass-on TypeScript types in src/lib/types.ts
-- [ ] T004 [P] Add officer-language copy keys for review actions/status in src/i18n/locales/en/translation.json
+- [x] T001 Create report-versions manager scaffold in src-tauri/src/managers/report_versions.rs and export it in src-tauri/src/managers/mod.rs
+- [x] T002 Create report-versions command scaffold in src-tauri/src/commands/report_versions.rs and export it in src-tauri/src/commands/mod.rs
+- [x] T003 [P] Add report-version and pass-on TypeScript types in src/lib/types.ts
+- [x] T004 [P] Add officer-language copy keys for review actions/status in src/i18n/locales/en/translation.json
 
 ---
 
@@ -24,13 +24,13 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T005 Add `report_versions` migration (table + indexes + unique constraint) in src-tauri/src/managers/history.rs
-- [ ] T006 Implement shared `ReportVersion`/`ReportVersionSummary` structs and mapping helpers in src-tauri/src/managers/report_versions.rs
-- [ ] T007 Implement shared `report-versions-updated` and `pass-on-status-updated` event emit helpers in src-tauri/src/managers/report_versions.rs
-- [ ] T008 Register `ReportVersionsManager` lifecycle wiring in src-tauri/src/lib.rs
-- [ ] T009 Register new report-version commands in Tauri invoke handler in src-tauri/src/lib.rs
-- [ ] T010 Regenerate and commit command/type bindings in src/bindings.ts
-- [ ] T011 Create frontend report-versions hook/store baseline in src/hooks/useReportVersions.ts
+- [x] T005 Add `report_versions` migration (table + indexes + unique constraint) in src-tauri/src/managers/history.rs
+- [x] T006 Implement shared `ReportVersion`/`ReportVersionSummary` structs and mapping helpers in src-tauri/src/managers/report_versions.rs
+- [x] T007 Implement shared `report-versions-updated` and `pass-on-status-updated` event emit helpers in src-tauri/src/managers/report_versions.rs
+- [x] T008 Register `ReportVersionsManager` lifecycle wiring in src-tauri/src/lib.rs
+- [x] T009 Register new report-version commands in Tauri invoke handler in src-tauri/src/lib.rs
+- [x] T010 Regenerate and commit command/type bindings in src/bindings.ts
+- [x] T011 Create frontend report-versions hook/store baseline in src/hooks/useReportVersions.ts
 
 **Checkpoint**: Foundation complete; user stories can now be implemented and tested independently.
 

@@ -34,6 +34,7 @@ use managers::model::ModelManager;
 use managers::model_boot::ModelBootManager;
 use managers::model_bundle::ModelBundleManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
+use managers::report_versions::ReportVersionsManager;
 use managers::transcription::TranscriptionManager;
 use managers::tts::TtsManager;
 #[cfg(unix)]
@@ -224,6 +225,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let _ = history_manager.get_first_needs_attention_entry();
     let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle));
     let tts_manager =
         Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
     let model_boot_manager = Arc::new(
@@ -248,6 +250,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(debug_logs_manager.clone());
     app_handle.manage(qa_manager.clone());
+    app_handle.manage(report_versions_manager.clone());
     app_handle.manage(tts_manager.clone());
     app_handle.manage(model_boot_manager.clone());
     app_handle.manage(qa_answer_state);
@@ -629,6 +632,12 @@ pub fn run() {
         commands::qa::regenerate_qa_questions,
         commands::qa::regenerate_qa_narrative,
         commands::qa::rerun_qa_thread,
+        commands::report_versions::list_report_versions,
+        commands::report_versions::get_report_version,
+        commands::report_versions::create_report_version_from_llm,
+        commands::report_versions::create_report_version_from_manual,
+        commands::report_versions::finalize_report_version,
+        commands::report_versions::submit_pass_on,
         helpers::clamshell::is_laptop,
     ]);
 

@@ -9,6 +9,7 @@ pub mod model_boot_registry;
 pub mod model_boot_types;
 pub mod model_bundle;
 pub mod qa;
+pub mod report_versions;
 pub mod transcription;
 pub mod tts;
 

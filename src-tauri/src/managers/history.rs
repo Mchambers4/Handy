@@ -105,6 +105,28 @@ static MIGRATIONS: &[M] = &[
         "CREATE INDEX IF NOT EXISTS idx_transcription_history_archived_updated
          ON transcription_history(archived_at, updated_at DESC);",
     ),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS report_versions (
+            id TEXT PRIMARY KEY,
+            history_entry_id INTEGER NOT NULL,
+            version_number INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            source_type TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            manual_modified INTEGER NOT NULL DEFAULT 0,
+            metadata_json TEXT,
+            FOREIGN KEY(history_entry_id) REFERENCES transcription_history(id)
+        );",
+    ),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_report_versions_history_entry_id
+         ON report_versions(history_entry_id);",
+    ),
+    M::up(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_versions_history_entry_version
+         ON report_versions(history_entry_id, version_number);",
+    ),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
