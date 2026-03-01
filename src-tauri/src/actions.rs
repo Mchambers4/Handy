@@ -765,6 +765,16 @@ impl ShortcutAction for TranscribeAction {
 
                                     let question = pending_question.question.clone();
 
+                                    if let Err(e) = qa_clone.update_thread_question(
+                                        &thread_id,
+                                        QaThreadStatus::NeedsAnswer,
+                                        pending_question.order_index,
+                                        Some(question.clone()),
+                                        None,
+                                    ) {
+                                        error!("Failed to set QA thread to needs_answer: {}", e);
+                                    }
+
                                     let raw_answer = final_text_for_qa.clone();
 
                                     let inserted = match qa_clone.insert_qa_entry(
@@ -798,23 +808,6 @@ impl ShortcutAction for TranscribeAction {
                                             &raw_block,
                                         ) {
                                             error!("Failed to append QA block: {}", e);
-                                        } else {
-                                            let settings = get_settings(&ah_for_qa);
-                                            if let Err(err) = rerun_cleanup_after_transcript_append(
-                                                &ah_for_qa,
-                                                &settings,
-                                                hm_clone.as_ref(),
-                                                qa_clone.as_ref(),
-                                                &thread_id,
-                                                thread_record.transcript_id,
-                                            )
-                                            .await
-                                            {
-                                                warn!(
-                                                    "Cleanup rerun failed after QA append for transcript {}: {}",
-                                                    thread_record.transcript_id, err
-                                                );
-                                            }
                                         }
                                     }
 

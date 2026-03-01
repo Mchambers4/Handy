@@ -625,28 +625,18 @@ impl HistoryManager {
                 Some(trimmed)
             }
         });
-        let cleaned_transcript_text = transcript_clean.clone().and_then(|value| {
-            let trimmed = value.trim().to_string();
-            if trimmed.is_empty() {
-                None
-            } else {
-                Some(Self::format_initial_transcript_text(&trimmed))
-            }
-        });
 
         conn.execute(
             "UPDATE transcription_history
              SET transcript_json = COALESCE(?1, transcript_json),
                  transcript_clean = COALESCE(?2, transcript_clean),
                  title = COALESCE(?3, title),
-                 transcription_text = COALESCE(?4, transcription_text),
-                 updated_at = ?5
-             WHERE id = ?6",
+                 updated_at = ?4
+             WHERE id = ?5",
             params![
                 transcript_json,
                 transcript_clean,
                 cleaned_title,
-                cleaned_transcript_text,
                 now,
                 id
             ],
