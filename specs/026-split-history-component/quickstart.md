@@ -96,3 +96,15 @@ Expected:
 - Verified collapsed-entry keyboard activation semantics preserved in `HistorySettings.tsx` (`role=button`, `tabIndex`, `handleCollapsedKeyDown`).
 - Verified focus restoration/menu-item focus behavior remains in `HistorySettings.tsx`.
 - Reconciled command/event identifier parity against `contracts/history-screen-refactor.openapi.yaml`; no renames introduced in `HistorySettings.tsx`.
+
+### Final Validation Snapshot (2026-03-01)
+- Measured `HistorySettings.tsx` line count: **1148** lines (baseline: 2826; reduction: **1678 lines / ~59.4%**).
+- Ran `bun run vitest --run src/test/history/reviewUpdateDraftVersioning.test.tsx` → PASS (8/8).
+- Ran `bun run lint` → PASS.
+- Existing non-blocking React test warning remains in targeted test output (`act(...)` warning), unchanged from prior runs.
+
+### Manual Validation Status
+- Manual UI smoke checklist items confirmed complete in interactive app run (`bun run tauri dev`):
+	- US1 parity smoke complete (selection/expand/copy/menu/archive flow)
+	- US3 accessibility/keyboard smoke complete (menu keys/focus restore/collapsed-entry keyboard activate)
+	- Final end-to-end quickstart validation complete

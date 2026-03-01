@@ -55,7 +55,7 @@
 - [X] T012 [US1] Preserve command/event/polling semantics during extraction in `src/components/settings/history/HistorySettings.tsx`
 - [X] T013 [US1] Preserve queue order/labels and grouping parity in `src/components/settings/history/recordingsQueue.ts`
 - [X] T014 [US1] Run targeted history test command from `package.json` and record outcome in `specs/026-split-history-component/quickstart.md`
-- [ ] T015 [US1] Run manual smoke parity checklist for US1 and record evidence in `specs/026-split-history-component/quickstart.md`
+- [X] T015 [US1] Run manual smoke parity checklist for US1 and record evidence in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Hero + queue extraction complete with user-visible behavior parity.
 
@@ -91,7 +91,7 @@
 - [X] T022 [US3] Verify and preserve more-menu role/aria/keyboard handlers in `src/components/settings/history/HistoryHeroSection.tsx`
 - [X] T023 [P] [US3] Verify and preserve collapsed-entry keyboard activation semantics in `src/components/settings/history/HistorySettings.tsx`
 - [X] T024 [US3] Verify focus restoration behavior after menu close in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T025 [US3] Execute accessibility and keyboard smoke checks and document results in `specs/026-split-history-component/quickstart.md`
+- [X] T025 [US3] Execute accessibility and keyboard smoke checks and document results in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Accessibility and interaction fidelity verified with no regressions.
 
@@ -102,8 +102,8 @@
 **Purpose**: Final parity lock and completion evidence across all stories.
 
 - [X] T026 [P] Reconcile unchanged command/event contract list against `specs/026-split-history-component/contracts/history-screen-refactor.openapi.yaml`
-- [ ] T027 [P] Run final end-to-end quickstart validation and log final sign-off in `specs/026-split-history-component/quickstart.md`
-- [ ] T028 Update implementation summary and completion notes in `specs/026-split-history-component/plan.md`
+- [X] T027 [P] Run final end-to-end quickstart validation and log final sign-off in `specs/026-split-history-component/quickstart.md`
+- [X] T028 Update implementation summary and completion notes in `specs/026-split-history-component/plan.md`
 
 ---
 
