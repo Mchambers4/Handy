@@ -6,6 +6,7 @@ import {
   Sparkles,
   Mic,
   Archive,
+  Send,
   Cog,
   ScrollText,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import {
   GeneralSettings,
   HistorySettings,
   ArchiveSettings,
+  PassOnsSettings,
   DebugSettings,
   AboutSettings,
   PostProcessingSettings,
@@ -44,6 +46,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.history",
     icon: Mic,
     component: HistorySettings,
+    enabled: () => true,
+  },
+  passOns: {
+    labelKey: "sidebar.passOns",
+    icon: Send,
+    component: PassOnsSettings,
     enabled: () => true,
   },
   archive: {

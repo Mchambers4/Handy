@@ -1,6 +1,7 @@
 use crate::managers::report_versions::{
     PassOnStatus, ReportVersion, ReportVersionSourceType, ReportVersionSummary,
 };
+use crate::managers::history::HistoryManager;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
@@ -135,12 +136,50 @@ pub async fn finalize_report_version(
 #[tauri::command]
 #[specta::specta]
 pub async fn submit_pass_on(
-    _app: AppHandle,
+    app: AppHandle,
     report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    history_manager: State<'_, Arc<HistoryManager>>,
     request: SubmitPassOnRequest,
 ) -> Result<SubmitPassOnResponse, String> {
     let status = report_versions_manager
         .submit_pass_on(request.history_entry_id, &request.final_version_id)
+        .map_err(|e| e.to_string())?;
+
+    let report_version = report_versions_manager
+        .get_report_version(&request.final_version_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Report version not found".to_string())?;
+
+    if report_version.status != crate::managers::report_versions::ReportVersionStatus::Final {
+        return Err("Pass-On requires a final report version".to_string());
+    }
+
+    if report_version.history_entry_id != request.history_entry_id {
+        return Err("Final report version does not match history entry".to_string());
+    }
+
+    let settings = crate::settings::get_settings(&app);
+    let officer_name = format!(
+        "{} {}",
+        settings.rank.trim(),
+        settings.username.trim(),
+    )
+    .trim()
+    .to_string();
+    let normalized_officer_name = if officer_name.is_empty() {
+        "Officer".to_string()
+    } else {
+        officer_name
+    };
+
+    history_manager
+        .mark_entry_passed_on(
+            request.history_entry_id,
+            &normalized_officer_name,
+            &report_version.content,
+            &request.final_version_id,
+        )
+        .await
         .map_err(|e| e.to_string())?;
 
     report_versions_manager

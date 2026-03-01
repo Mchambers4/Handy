@@ -13,6 +13,7 @@
     "postProcessing": "Post Process",
     "history": "Recordings",
     "archive": "Archive",
+    "passOns": "Pass Ons",
     "logs": "Logs",
     "debug": "Debug",
     "about": "About"
@@ -511,6 +512,18 @@
       "unarchive": "Unarchive",
       "previous": "Previous",
       "next": "Next"
+    },
+    "passOns": {
+      "title": "Pass Ons",
+      "loading": "Loading pass-ons...",
+      "search": "Search pass-ons",
+      "empty": "No pass-ons yet.",
+      "emptyHint": "Send a finalized report as a pass-on to see it here.",
+      "copied": "Copied",
+      "more": "More",
+      "retract": "Retract",
+      "officerFallback": "Officer",
+      "noNarrative": "No pass-on narrative available."
     },
     "logs": {
       "title": "Logs",
