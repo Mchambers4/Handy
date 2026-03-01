@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: Handy History Screen Refactor Stability Contract (Pass 1)
+  version: 1.0.0
+  description: |
+    Contract baseline for history-screen-related integrations that MUST remain
+    unchanged during pass-1 presentational refactor.
+servers:
+  - url: tauri://localhost
+paths:
+  /history/entries/list:
+    post:
+      summary: Retrieve history entries for screen rendering
+      operationId: getHistoryEntries
+      responses:
+        '200':
+          description: History entries returned
+
+  /history/entries/archive:
+    post:
+      summary: Archive history entry from menu action
+      operationId: archiveHistoryEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveHistoryEntryRequest'
+      responses:
+        '200':
+          description: Entry archived
+
+  /history/audio/file-path:
+    post:
+      summary: Resolve audio file path for playback
+      operationId: getAudioFilePath
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetAudioFilePathRequest'
+      responses:
+        '200':
+          description: Audio path resolved
+
+  /history/qa/thread/get:
+    post:
+      summary: Load QA thread details for active or queued entries
+      operationId: getQaThread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetQaThreadRequest'
+      responses:
+        '200':
+          description: QA thread detail returned
+
+  /history/qa/thread/arm-answer:
+    post:
+      summary: Arm target QA thread for hotkey answer capture
+      operationId: armQaAnswerThread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArmQaAnswerThreadRequest'
+      responses:
+        '200':
+          description: Arming status returned
+
+  /history/qa/thread/clear-answer-target:
+    post:
+      summary: Clear currently armed QA thread target
+      operationId: clearQaAnswerThread
+      responses:
+        '200':
+          description: Target cleared
+
+  /history/qa/submit-text-answer:
+    post:
+      summary: Submit typed answer for active question
+      operationId: submitQaTextAnswer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitQaTextAnswerRequest'
+      responses:
+        '200':
+          description: Answer accepted
+
+  /history/qa/regenerate-questions:
+    post:
+      summary: Regenerate follow-up questions for a thread
+      operationId: regenerateQaQuestions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegenerateQaQuestionsRequest'
+      responses:
+        '200':
+          description: Regeneration started/completed
+
+  /history/qa/regenerate-narrative:
+    post:
+      summary: Regenerate draft narrative for thread
+      operationId: regenerateQaNarrative
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegenerateQaNarrativeRequest'
+      responses:
+        '200':
+          description: Narrative regeneration status returned
+
+  /history/report-versions/list:
+    post:
+      summary: List report versions
+      operationId: listReportVersions
+      responses:
+        '200':
+          description: Version summaries returned
+
+  /history/report-versions/get:
+    post:
+      summary: Get report version content
+      operationId: getReportVersion
+      responses:
+        '200':
+          description: Version returned
+
+  /history/report-versions/create-llm:
+    post:
+      summary: Create LLM-derived report version
+      operationId: createReportVersionFromLlm
+      responses:
+        '200':
+          description: Version created
+
+  /history/report-versions/create-manual:
+    post:
+      summary: Create manual report version
+      operationId: createReportVersionFromManual
+      responses:
+        '200':
+          description: Version created
+
+  /history/report-versions/finalize:
+    post:
+      summary: Finalize report version
+      operationId: finalizeReportVersion
+      responses:
+        '200':
+          description: Final version created
+
+  /history/pass-on/submit:
+    post:
+      summary: Submit pass-on for selected final report
+      operationId: submitPassOn
+      responses:
+        '200':
+          description: Pass-on status returned
+
+components:
+  schemas:
+    ArchiveHistoryEntryRequest:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          type: integer
+          format: int64
+
+    GetAudioFilePathRequest:
+      type: object
+      additionalProperties: false
+      required: [file_name]
+      properties:
+        file_name:
+          type: string
+
+    GetQaThreadRequest:
+      type: object
+      additionalProperties: false
+      required: [thread_id]
+      properties:
+        thread_id:
+          type: string
+
+    ArmQaAnswerThreadRequest:
+      type: object
+      additionalProperties: false
+      required: [thread_id]
+      properties:
+        thread_id:
+          type: string
+
+    SubmitQaTextAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [thread_id, answer]
+      properties:
+        thread_id:
+          type: string
+        answer:
+          type: string
+          minLength: 1
+        pending_question_id:
+          type: integer
+          format: int64
+          nullable: true
+
+    RegenerateQaQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required: [thread_id]
+      properties:
+        thread_id:
+          type: string
+
+    RegenerateQaNarrativeRequest:
+      type: object
+      additionalProperties: false
+      required: [thread_id]
+      properties:
+        thread_id:
+          type: string
+
+x-events:
+  history-updated:
+    description: Signals history entry changes; consumers refresh list.
+    payload:
+      type: object
+      additionalProperties: true
+
+  history-sync-updated:
+    description: Signals sync status updates; consumers refresh list.
+    payload:
+      type: object
+      additionalProperties: true
+
+  qa-thread-updated:
+    description: Signals QA thread updates for a thread id.
+    payload:
+      type: string
+
+  pass-on-status-updated:
+    description: Signals pass-on status for a history entry.
+    payload:
+      type: object
+      required: [history_entry_id, status]
+      properties:
+        history_entry_id:
+          type: integer
+          format: int64
+        status:
+          type: string
+        final_version_id:
+          type: string
+          nullable: true
+
+  report-versions-updated:
+    description: Signals report version updates for a history entry.
+    payload:
+      type: object
+      required: [history_entry_id]
+      properties:
+        history_entry_id:
+          type: integer
+          format: int64
+
+x-parity-constraints:
+  - No command/event identifier changes in pass 1.
+  - No payload shape changes in pass 1.
+  - Recording-status polling interval remains 500ms.
