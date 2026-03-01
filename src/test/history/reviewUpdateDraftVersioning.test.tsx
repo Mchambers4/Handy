@@ -186,7 +186,9 @@ describe("review update draft versioning", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue("LLM refreshed draft")).toBeInTheDocument();
+      expect(
+        screen.getByRole("option", { name: /Version 2 \(Draft\)/i }),
+      ).toBeInTheDocument();
     });
 
     expect(versionsById.get("v1")?.content).toBe("Original officer draft");

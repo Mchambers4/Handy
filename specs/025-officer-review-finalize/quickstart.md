@@ -68,8 +68,9 @@ Expected:
 - `Copy Full Report (with Q&A)` includes transcript + follow-up Q&A + selected version content.
 
 ## Suggested Verification Commands
-- Backend tests: `cargo test --manifest-path src-tauri/Cargo.toml report_versions`
-- Frontend tests: `bun run test -- recordings`
+- Backend compile: `cargo check --manifest-path src-tauri/Cargo.toml`
+- Backend targeted tests: `cargo test --manifest-path src-tauri/Cargo.toml report_versions_pass_on -- --nocapture`
+- Frontend targeted tests: `bunx vitest run src/test/history/reviewUpdateDraftVersioning.test.tsx src/test/history/passOnStatusFlow.test.tsx --reporter=verbose`
 - Lint/typecheck: `bun run lint` and `bunx tsc --noEmit`
 
 ## Minimum Acceptance Verification
@@ -77,3 +78,9 @@ Expected:
 - Version numbers increment per `history_entry_id`.
 - Finalize creates a new final version.
 - List/get return correct statuses and newest-first ordering.
+
+## Verification Notes (2026-02-28)
+- ✅ Frontend: `reviewUpdateDraftVersioning` and `passOnStatusFlow` tests pass.
+- ✅ Type safety: `bunx tsc --noEmit` passes.
+- ✅ Backend compile: `cargo check --manifest-path src-tauri/Cargo.toml` passes.
+- ⚠️ Backend runtime tests are blocked in this environment by Windows `STATUS_ENTRYPOINT_NOT_FOUND` during `cargo test` execution, despite successful compile.

@@ -120,9 +120,9 @@
 
 **Purpose**: Final consistency, documentation alignment, and verification.
 
-- [ ] T044 [P] Update feature verification notes for completed review/pass-on scenarios in specs/025-officer-review-finalize/quickstart.md
-- [ ] T045 [P] Sync contract adjustments with implemented payloads in specs/025-officer-review-finalize/contracts/report-versions.openapi.yaml
-- [ ] T046 Run targeted backend/frontend tests and record final verification outcomes in specs/025-officer-review-finalize/plan.md
+- [x] T044 [P] Update feature verification notes for completed review/pass-on scenarios in specs/025-officer-review-finalize/quickstart.md
+- [x] T045 [P] Sync contract adjustments with implemented payloads in specs/025-officer-review-finalize/contracts/report-versions.openapi.yaml
+- [x] T046 Run targeted backend/frontend tests and record final verification outcomes in specs/025-officer-review-finalize/plan.md
 
 ---
 

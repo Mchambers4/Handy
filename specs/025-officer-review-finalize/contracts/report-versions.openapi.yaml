@@ -136,7 +136,8 @@ components:
       required: [history_entry_id]
       properties:
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
 
     GetReportVersionRequest:
       type: object
@@ -152,12 +153,14 @@ components:
       required: [history_entry_id, content]
       properties:
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
         content:
           type: string
           minLength: 1
         source_type:
           $ref: '#/components/schemas/SourceType'
+          nullable: true
           default: llm
         metadata_json:
           type: string
@@ -169,7 +172,8 @@ components:
       required: [history_entry_id, content]
       properties:
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
         content:
           type: string
           minLength: 1
@@ -191,7 +195,8 @@ components:
       required: [history_entry_id, final_version_id]
       properties:
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
         final_version_id:
           type: string
 
@@ -227,7 +232,8 @@ components:
         id:
           type: string
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
         version_number:
           type: integer
           minimum: 1
@@ -239,8 +245,7 @@ components:
           type: integer
           format: int64
         manual_modified:
-          type: integer
-          enum: [0, 1]
+          type: boolean
 
     ReportVersion:
       allOf:
@@ -260,7 +265,8 @@ components:
       required: [history_entry_id]
       properties:
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
 
     PassOnStatusUpdatedEvent:
       type: object
@@ -268,7 +274,8 @@ components:
       required: [history_entry_id, status]
       properties:
         history_entry_id:
-          type: string
+          type: integer
+          format: int64
         status:
           type: string
           enum: [queued, failed, cancelled, sent]
