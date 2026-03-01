@@ -1,0 +1,277 @@
+openapi: 3.0.3
+info:
+  title: Handy Report Versions + Pass-On Contract
+  version: 1.0.0
+  description: |
+    Contract for report version lifecycle operations in Recordings detail,
+    plus stubbed pass-on submission and status events.
+servers:
+  - url: tauri://localhost
+paths:
+  /recordings/report-versions/list:
+    post:
+      summary: List report versions for a history entry
+      operationId: listReportVersions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListReportVersionsRequest'
+      responses:
+        '200':
+          description: Ordered version summaries (newest first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportVersionSummary'
+
+  /recordings/report-versions/get:
+    post:
+      summary: Get one report version by id
+      operationId: getReportVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetReportVersionRequest'
+      responses:
+        '200':
+          description: Full report version payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVersion'
+        '404':
+          description: Version not found
+
+  /recordings/report-versions/create-llm:
+    post:
+      summary: Create a new draft version from LLM content
+      operationId: createReportVersionFromLlm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportVersionFromLlmRequest'
+      responses:
+        '200':
+          description: Created version id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateVersionResponse'
+
+  /recordings/report-versions/create-manual:
+    post:
+      summary: Create a new manual draft version
+      operationId: createReportVersionFromManual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportVersionFromManualRequest'
+      responses:
+        '200':
+          description: Created version id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateVersionResponse'
+
+  /recordings/report-versions/finalize:
+    post:
+      summary: Finalize report by creating new final version
+      operationId: finalizeReportVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinalizeReportVersionRequest'
+      responses:
+        '200':
+          description: Finalized version id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateVersionResponse'
+
+  /recordings/pass-on/submit:
+    post:
+      summary: Submit pass-on for finalized report (stub)
+      operationId: submitPassOn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitPassOnRequest'
+      responses:
+        '200':
+          description: Pass-on accepted locally and queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitPassOnResponse'
+
+components:
+  schemas:
+    ReportStatus:
+      type: string
+      enum: [draft, final]
+
+    SourceType:
+      type: string
+      enum: [llm, manual, hybrid]
+
+    ListReportVersionsRequest:
+      type: object
+      additionalProperties: false
+      required: [history_entry_id]
+      properties:
+        history_entry_id:
+          type: string
+
+    GetReportVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [version_id]
+      properties:
+        version_id:
+          type: string
+
+    CreateReportVersionFromLlmRequest:
+      type: object
+      additionalProperties: false
+      required: [history_entry_id, content]
+      properties:
+        history_entry_id:
+          type: string
+        content:
+          type: string
+          minLength: 1
+        source_type:
+          $ref: '#/components/schemas/SourceType'
+          default: llm
+        metadata_json:
+          type: string
+          nullable: true
+
+    CreateReportVersionFromManualRequest:
+      type: object
+      additionalProperties: false
+      required: [history_entry_id, content]
+      properties:
+        history_entry_id:
+          type: string
+        content:
+          type: string
+          minLength: 1
+        metadata_json:
+          type: string
+          nullable: true
+
+    FinalizeReportVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [version_id]
+      properties:
+        version_id:
+          type: string
+
+    SubmitPassOnRequest:
+      type: object
+      additionalProperties: false
+      required: [history_entry_id, final_version_id]
+      properties:
+        history_entry_id:
+          type: string
+        final_version_id:
+          type: string
+
+    CreateVersionResponse:
+      type: object
+      additionalProperties: false
+      required: [version_id]
+      properties:
+        version_id:
+          type: string
+
+    SubmitPassOnResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [queued]
+
+    ReportVersionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - history_entry_id
+        - version_number
+        - status
+        - source_type
+        - created_at
+        - manual_modified
+      properties:
+        id:
+          type: string
+        history_entry_id:
+          type: string
+        version_number:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        source_type:
+          $ref: '#/components/schemas/SourceType'
+        created_at:
+          type: integer
+          format: int64
+        manual_modified:
+          type: integer
+          enum: [0, 1]
+
+    ReportVersion:
+      allOf:
+        - $ref: '#/components/schemas/ReportVersionSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: string
+            metadata_json:
+              type: string
+              nullable: true
+
+    ReportVersionsUpdatedEvent:
+      type: object
+      additionalProperties: false
+      required: [history_entry_id]
+      properties:
+        history_entry_id:
+          type: string
+
+    PassOnStatusUpdatedEvent:
+      type: object
+      additionalProperties: false
+      required: [history_entry_id, status]
+      properties:
+        history_entry_id:
+          type: string
+        status:
+          type: string
+          enum: [queued, failed, cancelled, sent]
+        final_version_id:
+          type: string
+          nullable: true
