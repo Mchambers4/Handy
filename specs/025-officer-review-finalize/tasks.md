@@ -76,7 +76,7 @@
 ### Tests for User Story 2
 
 - [x] T027 [P] [US2] Add backend test ensuring `create_report_version_from_llm` increments version and preserves prior content in src-tauri/tests/report_versions_llm_create.rs
-- [ ] T028 [P] [US2] Add frontend test ensuring `Update Draft` produces a new selected version without mutating prior version in src/test/history/reviewUpdateDraftVersioning.test.tsx
+- [x] T028 [P] [US2] Add frontend test ensuring `Update Draft` produces a new selected version without mutating prior version in src/test/history/reviewUpdateDraftVersioning.test.tsx
 
 ### Implementation for User Story 2
 
