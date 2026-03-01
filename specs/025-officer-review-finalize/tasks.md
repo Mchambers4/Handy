@@ -44,24 +44,24 @@
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Add migration/schema test for `report_versions` table and indexes in src-tauri/tests/report_versions_schema.rs
-- [ ] T013 [P] [US1] Add version numbering increment test per `history_entry_id` in src-tauri/tests/report_versions_numbering.rs
-- [ ] T014 [P] [US1] Add finalize behavior test ensuring new `final` version is created in src-tauri/tests/report_versions_finalize.rs
-- [ ] T015 [P] [US1] Add list/get ordering and status retrieval test in src-tauri/tests/report_versions_query.rs
+- [x] T012 [P] [US1] Add migration/schema test for `report_versions` table and indexes in src-tauri/tests/report_versions_schema.rs
+- [x] T013 [P] [US1] Add version numbering increment test per `history_entry_id` in src-tauri/tests/report_versions_numbering.rs
+- [x] T014 [P] [US1] Add finalize behavior test ensuring new `final` version is created in src-tauri/tests/report_versions_finalize.rs
+- [x] T015 [P] [US1] Add list/get ordering and status retrieval test in src-tauri/tests/report_versions_query.rs
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Implement `list_report_versions(history_entry_id)` and `get_report_version(version_id)` in src-tauri/src/managers/report_versions.rs
-- [ ] T017 [US1] Implement `create_report_version_from_manual(history_entry_id, content)` with `manual_modified=1` in src-tauri/src/managers/report_versions.rs
-- [ ] T018 [US1] Implement `finalize_report_version(version_id)` to create a NEW `final` version clone in src-tauri/src/managers/report_versions.rs
-- [ ] T019 [US1] Expose list/get/create-manual/finalize command handlers in src-tauri/src/commands/report_versions.rs
-- [ ] T020 [US1] Add command exports and specta registration for report-version commands in src-tauri/src/commands/mod.rs and src-tauri/src/lib.rs
-- [ ] T021 [US1] Add Draft Report editable state, dirty tracking, and `Save Draft` action in src/components/settings/history/HistorySettings.tsx
-- [ ] T022 [US1] Add View Versions selector (newest-first) and read-only default loading in src/components/settings/history/HistorySettings.tsx
-- [ ] T023 [US1] Add `Make Editable Copy` flow creating new manual draft version in src/components/settings/history/HistorySettings.tsx
-- [ ] T024 [US1] Add `Finalize Report` flow that saves unsaved edits then creates/selects new final version in src/components/settings/history/HistorySettings.tsx
-- [ ] T025 [US1] Enforce final-version read-only editor behavior and section order rendering in src/components/settings/history/HistorySettings.tsx
-- [ ] T026 [US1] Wire report-version list/get/save/finalize calls and local cache refresh in src/hooks/useReportVersions.ts
+- [x] T016 [US1] Implement `list_report_versions(history_entry_id)` and `get_report_version(version_id)` in src-tauri/src/managers/report_versions.rs
+- [x] T017 [US1] Implement `create_report_version_from_manual(history_entry_id, content)` with `manual_modified=1` in src-tauri/src/managers/report_versions.rs
+- [x] T018 [US1] Implement `finalize_report_version(version_id)` to create a NEW `final` version clone in src-tauri/src/managers/report_versions.rs
+- [x] T019 [US1] Expose list/get/create-manual/finalize command handlers in src-tauri/src/commands/report_versions.rs
+- [x] T020 [US1] Add command exports and specta registration for report-version commands in src-tauri/src/commands/mod.rs and src-tauri/src/lib.rs
+- [x] T021 [US1] Add Draft Report editable state, dirty tracking, and `Save Draft` action in src/components/settings/history/HistorySettings.tsx
+- [x] T022 [US1] Add View Versions selector (newest-first) and read-only default loading in src/components/settings/history/HistorySettings.tsx
+- [x] T023 [US1] Add `Make Editable Copy` flow creating new manual draft version in src/components/settings/history/HistorySettings.tsx
+- [x] T024 [US1] Add `Finalize Report` flow that saves unsaved edits then creates/selects new final version in src/components/settings/history/HistorySettings.tsx
+- [x] T025 [US1] Enforce final-version read-only editor behavior and section order rendering in src/components/settings/history/HistorySettings.tsx
+- [x] T026 [US1] Wire report-version list/get/save/finalize calls and local cache refresh in src/hooks/useReportVersions.ts
 
 **Checkpoint**: US1 is independently functional and delivers MVP review/finalize workflow with immutable version history.
 

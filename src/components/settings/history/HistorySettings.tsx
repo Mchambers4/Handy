@@ -22,6 +22,7 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
 import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
+import { useReportVersions } from "@/hooks/useReportVersions";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
 
@@ -1312,6 +1313,8 @@ export const HistoryEntryComponent = React.forwardRef<
     ref,
   ) => {
     const { t, i18n } = useTranslation();
+    const { listVersions, getVersion, createFromManual, finalizeVersion } =
+      useReportVersions();
     const { settings } = useSettings();
     const [isDeleteArmed, setIsDeleteArmed] = useState(false);
     const deleteArmTimer = useRef<number | null>(null);
@@ -1323,8 +1326,27 @@ export const HistoryEntryComponent = React.forwardRef<
     const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
       string | null
     >(null);
+    const [reportVersions, setReportVersions] = useState<
+      { id: string; version_number: number; status: "draft" | "final" }[]
+    >([]);
+    const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
+      null,
+    );
+    const [selectedVersionStatus, setSelectedVersionStatus] = useState<
+      "draft" | "final" | null
+    >(null);
+    const [selectedVersionContent, setSelectedVersionContent] =
+      useState<string>("");
+    const [draftReportContent, setDraftReportContent] = useState<string>("");
+    const [isDraftDirty, setIsDraftDirty] = useState(false);
+    const [isLoadingVersions, setIsLoadingVersions] = useState(false);
+    const [isSavingDraft, setIsSavingDraft] = useState(false);
+    const [isFinalizingReport, setIsFinalizingReport] = useState(false);
+    const [isMakingEditableCopy, setIsMakingEditableCopy] = useState(false);
+    const [reportVersionError, setReportVersionError] = useState<string | null>(
+      null,
+    );
     const notAnsweredLabel = "Not yet answered.";
-    const emptyNarrativeLabel = "No narrative yet";
     const canRegenerateQuestions = Boolean(entry.qa_thread_id);
 
     const handleLoadAudio = useCallback(
@@ -1467,17 +1489,95 @@ export const HistoryEntryComponent = React.forwardRef<
 
     const draftNarrativeText = (entry.draft_narrative ?? "").trim();
     const hasDraftNarrative = draftNarrativeText.length > 0;
-    const narrativeDisplayText = isNarrativeGenerating
-      ? emptyNarrativeLabel
-      : hasDraftNarrative
-        ? draftNarrativeText
-        : emptyNarrativeLabel;
+    const hasSelectedVersion = selectedVersionId !== null;
+    const isSelectedFinal = selectedVersionStatus === "final";
+    const activeDraftContent = isDraftDirty
+      ? draftReportContent.trim()
+      : selectedVersionContent.trim();
+    const hasVersionDraftContent = activeDraftContent.length > 0;
 
-    const handleCopyNarrative = () => {
-      if (!hasDraftNarrative) {
+    const loadVersionById = useCallback(
+      async (versionId: string) => {
+        const version = await getVersion(versionId);
+        setSelectedVersionId(version.id);
+        setSelectedVersionStatus(version.status);
+        setSelectedVersionContent(version.content);
+        setDraftReportContent(version.content);
+        setIsDraftDirty(false);
+      },
+      [getVersion],
+    );
+
+    const loadReportVersions = useCallback(
+      async (preferredVersionId?: string) => {
+        setIsLoadingVersions(true);
+        setReportVersionError(null);
+        try {
+          const versions = await listVersions(entry.id);
+          setReportVersions(versions);
+
+          const defaultVersionId =
+            preferredVersionId ??
+            (selectedVersionId &&
+            versions.some((version) => version.id === selectedVersionId)
+              ? selectedVersionId
+              : versions[0]?.id ?? null);
+
+          if (defaultVersionId) {
+            await loadVersionById(defaultVersionId);
+            return;
+          }
+
+          setSelectedVersionId(null);
+          setSelectedVersionStatus(null);
+          setSelectedVersionContent(draftNarrativeText);
+          setDraftReportContent(draftNarrativeText);
+          setIsDraftDirty(false);
+        } catch (error) {
+          console.error("Failed to load report versions:", error);
+          setReportVersionError(
+            t(
+              "settings.history.reportVersionsLoadError",
+              "Failed to load report versions.",
+            ),
+          );
+        } finally {
+          setIsLoadingVersions(false);
+        }
+      },
+      [
+        draftNarrativeText,
+        entry.id,
+        listVersions,
+        loadVersionById,
+        selectedVersionId,
+        t,
+      ],
+    );
+
+    useEffect(() => {
+      setReportVersions([]);
+      setSelectedVersionId(null);
+      setSelectedVersionStatus(null);
+      setSelectedVersionContent(draftNarrativeText);
+      setDraftReportContent(draftNarrativeText);
+      setIsDraftDirty(false);
+      setReportVersionError(null);
+    }, [entry.id, draftNarrativeText]);
+
+    useEffect(() => {
+      if (!isExpanded) {
         return;
       }
-      onCopyContent(draftNarrativeText);
+
+      void loadReportVersions();
+    }, [isExpanded, loadReportVersions]);
+
+    const handleCopyNarrative = () => {
+      if (!hasVersionDraftContent) {
+        return;
+      }
+      onCopyContent(activeDraftContent);
     };
 
     type PipelineNodeState = "idle" | "active" | "done";
@@ -1502,8 +1602,11 @@ export const HistoryEntryComponent = React.forwardRef<
       hasAnalyzeContext;
     const isDraftActive =
       isNarrativeGenerating ||
-      (qaStatus === "ready_for_final" && !hasDraftNarrative);
-    const isDraftDone = qaStatus === "draft_ready" || hasDraftNarrative;
+      isSavingDraft ||
+      isFinalizingReport ||
+      (qaStatus === "ready_for_final" && !hasVersionDraftContent);
+    const isDraftDone =
+      qaStatus === "draft_ready" || hasVersionDraftContent || hasDraftNarrative;
 
     const recordState: PipelineNodeState = isRecordingActive
       ? "active"
@@ -1544,7 +1647,7 @@ export const HistoryEntryComponent = React.forwardRef<
     };
 
     const handleCopyFullReport = () => {
-      if (!hasDraftNarrative) {
+      if (!hasVersionDraftContent) {
         return;
       }
       const sections: string[] = [];
@@ -1563,9 +1666,128 @@ export const HistoryEntryComponent = React.forwardRef<
           .join("\n\n");
         sections.push(`FOLLOW-UP Q&A\n${qaText}`);
       }
-      sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
+      sections.push(`DRAFT NARRATIVE\n${activeDraftContent}`);
 
       onCopyContent(sections.join("\n\n"));
+    };
+
+    const handleSelectVersion = async (
+      event: React.ChangeEvent<HTMLSelectElement>,
+    ) => {
+      const versionId = event.target.value;
+      if (!versionId || versionId === selectedVersionId) {
+        return;
+      }
+
+      setReportVersionError(null);
+      try {
+        await loadVersionById(versionId);
+      } catch (error) {
+        console.error("Failed to load selected report version:", error);
+        setReportVersionError(
+          t(
+            "settings.history.reportVersionLoadError",
+            "Failed to load selected version.",
+          ),
+        );
+      }
+    };
+
+    const handleSaveDraft = async () => {
+      const content = draftReportContent.trim();
+      if (!content || isSavingDraft) {
+        return;
+      }
+
+      setIsSavingDraft(true);
+      setReportVersionError(null);
+      try {
+        const result = await createFromManual({
+          historyEntryId: entry.id,
+          content,
+        });
+        await loadReportVersions(result.version_id);
+      } catch (error) {
+        console.error("Failed to save draft version:", error);
+        setReportVersionError(
+          t("settings.history.saveDraftError", "Failed to save draft."),
+        );
+      } finally {
+        setIsSavingDraft(false);
+      }
+    };
+
+    const handleMakeEditableCopy = async () => {
+      if (isMakingEditableCopy) {
+        return;
+      }
+
+      const sourceContent = selectedVersionContent.trim();
+      if (!sourceContent) {
+        return;
+      }
+
+      setIsMakingEditableCopy(true);
+      setReportVersionError(null);
+      try {
+        const result = await createFromManual({
+          historyEntryId: entry.id,
+          content: sourceContent,
+        });
+        await loadReportVersions(result.version_id);
+      } catch (error) {
+        console.error("Failed to create editable copy:", error);
+        setReportVersionError(
+          t(
+            "settings.history.makeEditableCopyError",
+            "Failed to create editable copy.",
+          ),
+        );
+      } finally {
+        setIsMakingEditableCopy(false);
+      }
+    };
+
+    const handleFinalizeReport = async () => {
+      if (isSelectedFinal || isFinalizingReport) {
+        return;
+      }
+
+      setIsFinalizingReport(true);
+      setReportVersionError(null);
+      try {
+        let sourceVersionId = selectedVersionId;
+
+        if (isDraftDirty || !sourceVersionId) {
+          const content = draftReportContent.trim();
+          if (!content) {
+            return;
+          }
+
+          const saved = await createFromManual({
+            historyEntryId: entry.id,
+            content,
+          });
+          sourceVersionId = saved.version_id;
+        }
+
+        if (!sourceVersionId) {
+          return;
+        }
+
+        const finalized = await finalizeVersion(sourceVersionId);
+        await loadReportVersions(finalized.version_id);
+      } catch (error) {
+        console.error("Failed to finalize report:", error);
+        setReportVersionError(
+          t(
+            "settings.history.finalizeReportError",
+            "Failed to finalize report.",
+          ),
+        );
+      } finally {
+        setIsFinalizingReport(false);
+      }
     };
 
     const handleRegenerateQuestions = async () => {
@@ -1771,27 +1993,12 @@ export const HistoryEntryComponent = React.forwardRef<
         </button>
         {isExpanded ? (
           <div className="space-y-5">
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {t("settings.history.draftNarrativeLabel")}
-                </div>
-                {/* {isNarrativeGenerating ? (
-                  <span className="text-xs text-text/50">
-                    {t(
-                      "settings.history.regenerateNarrativeLoading",
-                      "Regenerating...",
-                    )}
-                  </span>
-                ) : null} */}
+            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
+                {t("settings.history.transcriptLabel")}
               </div>
-              {regenerateNarrativeError ? (
-                <div className="text-xs text-red-300">
-                  {regenerateNarrativeError}
-                </div>
-              ) : null}
-              <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {narrativeDisplayText}
+              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+                {transcriptText.length > 0 ? transcriptText : "--"}
               </p>
             </section>
 
@@ -1849,13 +2056,105 @@ export const HistoryEntryComponent = React.forwardRef<
               </section>
             ) : null}
 
-            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
-                {t("settings.history.transcriptLabel")}
+            <section className="space-y-3 border-t border-mid-gray/20 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                  {t("settings.history.draftReportLabel")}
+                </div>
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor={`report-version-${entry.id}`}
+                    className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
+                  >
+                    {t("settings.history.viewVersions")}
+                  </label>
+                  <select
+                    id={`report-version-${entry.id}`}
+                    className="rounded border border-mid-gray/30 bg-background px-2 py-1 text-xs text-text/85"
+                    value={selectedVersionId ?? ""}
+                    onChange={(event) => void handleSelectVersion(event)}
+                    disabled={isLoadingVersions || reportVersions.length === 0}
+                  >
+                    {reportVersions.length === 0 ? (
+                      <option value="">{t("settings.history.draftReportLabel")}</option>
+                    ) : (
+                      reportVersions.map((version) => (
+                        <option key={version.id} value={version.id}>
+                          {`Version ${version.version_number} (${version.status === "final" ? "Final" : "Draft"})`}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
               </div>
-              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {transcriptText.length > 0 ? transcriptText : "--"}
-              </p>
+              {reportVersionError ? (
+                <div className="text-xs text-red-300">{reportVersionError}</div>
+              ) : null}
+              <textarea
+                value={draftReportContent}
+                onChange={(event) => {
+                  const nextContent = event.target.value;
+                  setDraftReportContent(nextContent);
+                  setIsDraftDirty(
+                    nextContent.trim() !== selectedVersionContent.trim(),
+                  );
+                }}
+                readOnly={isSelectedFinal}
+                rows={8}
+                className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+              />
+              {isSelectedFinal ? (
+                <div className="text-xs text-text/60">
+                  {t(
+                    "settings.history.finalVersionReadOnly",
+                    "Final versions are read-only.",
+                  )}
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => void handleSaveDraft()}
+                  disabled={
+                    isSavingDraft ||
+                    isFinalizingReport ||
+                    draftReportContent.trim().length === 0 ||
+                    !isDraftDirty
+                  }
+                >
+                  {isSavingDraft
+                    ? t("settings.history.saving", "Saving...")
+                    : t("settings.history.saveDraft")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleMakeEditableCopy()}
+                  disabled={
+                    isMakingEditableCopy ||
+                    isSavingDraft ||
+                    isFinalizingReport ||
+                    !hasSelectedVersion
+                  }
+                >
+                  {t("settings.history.makeEditableCopy")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleFinalizeReport()}
+                  disabled={
+                    isFinalizingReport ||
+                    isSavingDraft ||
+                    draftReportContent.trim().length === 0 ||
+                    isSelectedFinal
+                  }
+                >
+                  {isFinalizingReport
+                    ? t("settings.history.finalizing", "Finalizing...")
+                    : t("settings.history.finalizeReport")}
+                </Button>
+              </div>
             </section>
 
             <div className="border-t border-mid-gray/20 pt-3">
