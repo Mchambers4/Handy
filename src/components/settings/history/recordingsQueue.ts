@@ -1,4 +1,4 @@
-import type { HistoryEntry } from "@/bindings";
+import type { HistoryEntry, QaThreadDetail } from "@/bindings";
 
 export interface RecordingsQueueGroups {
   needsAttention: HistoryEntry[];
@@ -7,8 +7,22 @@ export interface RecordingsQueueGroups {
   archived: HistoryEntry[];
 }
 
-const hasUnansweredQuestion = (entry: HistoryEntry) =>
-  Boolean(entry.qa_thread_id && entry.qa_status === "needs_answer");
+const hasUnansweredQuestion = (
+  entry: HistoryEntry,
+  threadDetail?: QaThreadDetail,
+) => {
+  if (!entry.qa_thread_id) {
+    return false;
+  }
+
+  if (threadDetail?.pending_questions?.length) {
+    return threadDetail.pending_questions.some(
+      (pending) => pending.status !== "answered",
+    );
+  }
+
+  return Boolean(entry.qa_current_question) || entry.qa_status === "needs_answer";
+};
 
 const isManualIdleCaptured = (
   entry: HistoryEntry,
@@ -29,8 +43,16 @@ const isAnalyzing = (
   return entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
 };
 
-export const getHeroEntry = (entries: HistoryEntry[]) => {
-  const needsAttention = entries.filter(hasUnansweredQuestion);
+export const getHeroEntry = (
+  entries: HistoryEntry[],
+  qaThreadDetails: Record<string, QaThreadDetail> = {},
+) => {
+  const needsAttention = entries.filter((entry) => {
+    const detail = entry.qa_thread_id
+      ? qaThreadDetails[entry.qa_thread_id]
+      : undefined;
+    return hasUnansweredQuestion(entry, detail);
+  });
   if (needsAttention.length === 0) {
     return null;
   }
@@ -43,16 +65,24 @@ export const getHeroEntry = (entries: HistoryEntry[]) => {
 export const groupRecordings = (
   entries: HistoryEntry[],
   autoAiPipelineEnabled = true,
+  qaThreadDetails: Record<string, QaThreadDetail> = {},
 ): RecordingsQueueGroups => {
-  const needsAttention = entries.filter(hasUnansweredQuestion);
+  const hasEntryUnansweredQuestion = (entry: HistoryEntry) => {
+    const detail = entry.qa_thread_id
+      ? qaThreadDetails[entry.qa_thread_id]
+      : undefined;
+    return hasUnansweredQuestion(entry, detail);
+  };
+
+  const needsAttention = entries.filter(hasEntryUnansweredQuestion);
   const analyzing = entries.filter(
     (entry) =>
-      !hasUnansweredQuestion(entry)
+      !hasEntryUnansweredQuestion(entry)
       && isAnalyzing(entry, autoAiPipelineEnabled),
   );
   const readyForReview = entries.filter(
     (entry) =>
-      !hasUnansweredQuestion(entry)
+      !hasEntryUnansweredQuestion(entry)
       && !isAnalyzing(entry, autoAiPipelineEnabled),
   );
 

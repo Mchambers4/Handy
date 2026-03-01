@@ -172,6 +172,33 @@ pub(crate) async fn resolve_or_generate_cleanup_transcript(
     })
 }
 
+pub(crate) async fn rerun_cleanup_after_transcript_append(
+    app: &AppHandle,
+    settings: &AppSettings,
+    history_manager: &HistoryManager,
+    qa_manager: &QAManager,
+    thread_id: &str,
+    transcript_id: i64,
+) -> Result<ResolvedCleanupTranscript, String> {
+    let transcript = qa_manager
+        .get_transcript_text(transcript_id)
+        .map_err(|err| err.to_string())?;
+    let qa_entries = qa_manager
+        .list_entries_for_thread(thread_id)
+        .map_err(|err| err.to_string())?;
+
+    resolve_or_generate_cleanup_transcript(
+        app,
+        settings,
+        history_manager,
+        thread_id,
+        transcript_id,
+        &transcript,
+        &qa_entries,
+    )
+    .await
+}
+
 // Shortcut Action Trait
 pub trait ShortcutAction: Send + Sync {
     fn start(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str);
@@ -771,6 +798,23 @@ impl ShortcutAction for TranscribeAction {
                                             &raw_block,
                                         ) {
                                             error!("Failed to append QA block: {}", e);
+                                        } else {
+                                            let settings = get_settings(&ah_for_qa);
+                                            if let Err(err) = rerun_cleanup_after_transcript_append(
+                                                &ah_for_qa,
+                                                &settings,
+                                                hm_clone.as_ref(),
+                                                qa_clone.as_ref(),
+                                                &thread_id,
+                                                thread_record.transcript_id,
+                                            )
+                                            .await
+                                            {
+                                                warn!(
+                                                    "Cleanup rerun failed after QA append for transcript {}: {}",
+                                                    thread_record.transcript_id, err
+                                                );
+                                            }
                                         }
                                     }
 
@@ -882,6 +926,23 @@ impl ShortcutAction for TranscribeAction {
                                         &timestamped_text,
                                     ) {
                                         error!("Failed to append continuation text: {}", e);
+                                    } else {
+                                        let settings = get_settings(&ah_for_qa);
+                                        if let Err(err) = rerun_cleanup_after_transcript_append(
+                                            &ah_for_qa,
+                                            &settings,
+                                            hm_clone.as_ref(),
+                                            qa_clone.as_ref(),
+                                            &thread_id,
+                                            thread_record.transcript_id,
+                                        )
+                                        .await
+                                        {
+                                            warn!(
+                                                "Cleanup rerun failed after continuation append for transcript {}: {}",
+                                                thread_record.transcript_id, err
+                                            );
+                                        }
                                     }
 
                                     if let Err(e) = hm_clone

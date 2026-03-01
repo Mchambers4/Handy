@@ -1,5 +1,6 @@
 use crate::actions::{
-    ensure_thread_audio_mode_initialized, resolve_or_generate_cleanup_transcript, run_question_step,
+    ensure_thread_audio_mode_initialized, rerun_cleanup_after_transcript_append,
+    resolve_or_generate_cleanup_transcript, run_question_step,
     run_report_step,
 };
 use crate::managers::history::HistoryManager;
@@ -12,7 +13,7 @@ use crate::tray::set_idle_like_tray_icon;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
-use log::debug;
+use log::{debug, warn};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
@@ -131,10 +132,12 @@ pub fn clear_qa_answer_thread(app: AppHandle) -> Result<(), String> {
 #[specta::specta]
 pub async fn submit_qa_text_answer(
     app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
     qa_manager: State<'_, Arc<QAManager>>,
     tts_manager: State<'_, Arc<TtsManager>>,
     thread_id: String,
     answer: String,
+    pending_question_id: Option<i64>,
 ) -> Result<(), String> {
     let trimmed_answer = answer.trim().to_string();
     if trimmed_answer.is_empty() {
@@ -146,10 +149,19 @@ pub async fn submit_qa_text_answer(
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "QA thread not found".to_string())?;
 
-    let pending_question = qa_manager
-        .next_unanswered_question(&thread_id)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "No pending question to answer".to_string())?;
+    let pending_question = if let Some(requested_pending_question_id) = pending_question_id {
+        qa_manager
+            .list_pending_questions(&thread_id)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .find(|question| question.id == requested_pending_question_id)
+            .ok_or_else(|| "Requested question not found".to_string())?
+    } else {
+        qa_manager
+            .next_unanswered_question(&thread_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "No pending question to answer".to_string())?
+    };
 
     let question = pending_question.question.clone();
 
@@ -168,6 +180,23 @@ pub async fn submit_qa_text_answer(
         qa_manager
             .append_to_transcript(thread_record.transcript_id, &raw_block)
             .map_err(|e| e.to_string())?;
+
+        let settings = get_settings(&app);
+        if let Err(err) = rerun_cleanup_after_transcript_append(
+            &app,
+            &settings,
+            history_manager.inner().as_ref(),
+            qa_manager.inner().as_ref(),
+            &thread_id,
+            thread_record.transcript_id,
+        )
+        .await
+        {
+            warn!(
+                "Cleanup rerun failed after submit_qa_text_answer append for transcript {}: {}",
+                thread_record.transcript_id, err
+            );
+        }
     }
 
     qa_manager

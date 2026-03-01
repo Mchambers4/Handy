@@ -161,8 +161,13 @@ export const HistorySettings: React.FC = () => {
       groupRecordings(
         sortedHistoryEntriesExcludingActive,
         settings?.auto_ai_pipeline_enabled ?? true,
+        qaThreadDetails,
       ),
-    [sortedHistoryEntriesExcludingActive, settings?.auto_ai_pipeline_enabled],
+    [
+      sortedHistoryEntriesExcludingActive,
+      settings?.auto_ai_pipeline_enabled,
+      qaThreadDetails,
+    ],
   );
 
   const needsAttentionCount = queueGroups.needsAttention.length;
@@ -207,6 +212,11 @@ export const HistorySettings: React.FC = () => {
   const activeIncidentLabel = useMemo(() => {
     if (!selectedEntry) {
       return null;
+    }
+
+    const entryTitle = selectedEntry.title?.trim();
+    if (entryTitle) {
+      return entryTitle;
     }
 
     const formattedDate = formatDateTime(
@@ -260,6 +270,55 @@ export const HistorySettings: React.FC = () => {
       });
     };
   }, [activeThreadId]);
+
+  useEffect(() => {
+    const entriesWithThreads = historyEntries.filter((entry) => entry.qa_thread_id);
+    if (entriesWithThreads.length === 0) {
+      return;
+    }
+
+    const missingThreadIds = entriesWithThreads
+      .map((entry) => entry.qa_thread_id as string)
+      .filter((threadId) => !qaThreadDetails[threadId]);
+
+    if (missingThreadIds.length === 0) {
+      return;
+    }
+
+    let isDisposed = false;
+
+    const loadMissingThreads = async () => {
+      const uniqueMissingThreadIds = Array.from(new Set(missingThreadIds));
+      await Promise.all(
+        uniqueMissingThreadIds.map(async (threadId) => {
+          try {
+            const result = await commands.getQaThread(threadId);
+            if (result.status !== "ok" || isDisposed) {
+              return;
+            }
+
+            setQaThreadDetails((prev) => {
+              if (prev[threadId]) {
+                return prev;
+              }
+              return {
+                ...prev,
+                [threadId]: result.data,
+              };
+            });
+          } catch (error) {
+            console.error("Failed to preload QA thread detail:", error);
+          }
+        }),
+      );
+    };
+
+    void loadMissingThreads();
+
+    return () => {
+      isDisposed = true;
+    };
+  }, [historyEntries, qaThreadDetails]);
 
   useEffect(() => {
     if (activeRecordingId === null) {
@@ -1503,6 +1562,7 @@ export const HistoryEntryComponent = React.forwardRef<
     const [reportVersionError, setReportVersionError] = useState<string | null>(
       null,
     );
+    const preferredVersionIdRef = useRef<string | null>(null);
     const [armedQuestionKey, setArmedQuestionKey] = useState<string | null>(null);
     const [typedAnswersByQuestionKey, setTypedAnswersByQuestionKey] = useState<
       Record<string, string>
@@ -1511,6 +1571,9 @@ export const HistoryEntryComponent = React.forwardRef<
       string | null
     >(null);
     const [typedAnswerError, setTypedAnswerError] = useState<string | null>(null);
+    const [hasAskedFollowUp, setHasAskedFollowUp] = useState(false);
+    const [hasCreatedDraft, setHasCreatedDraft] = useState(false);
+    const [hasFinalizedReport, setHasFinalizedReport] = useState(false);
     const notAnsweredLabel = "Not yet answered.";
     const canRegenerateQuestions = Boolean(entry.qa_thread_id);
     const canRegenerateNarrative = Boolean(entry.qa_thread_id);
@@ -1629,10 +1692,19 @@ export const HistoryEntryComponent = React.forwardRef<
 
     const qaItems = useMemo(() => {
       if (threadDetail?.pending_questions.length) {
-        const answerMap = new Map(
-          qaPairs.map((item) => [item.question, item.answer]),
-        );
+        const answerMap = new Map<string, string | null>();
+        threadDetail.qa_entries.forEach((item) => {
+          answerMap.set(item.question, item.answer?.trim() ?? null);
+        });
+
+        if (answerMap.size === 0) {
+          qaPairs.forEach((item) => {
+            answerMap.set(item.question, item.answer ?? null);
+          });
+        }
+
         return threadDetail.pending_questions.map((pending) => ({
+          pendingQuestionId: pending.id,
           question: pending.question,
           answer: answerMap.get(pending.question) ?? null,
           status: pending.status,
@@ -1640,6 +1712,7 @@ export const HistoryEntryComponent = React.forwardRef<
       }
 
       const items = qaPairs.map((item) => ({
+        pendingQuestionId: undefined,
         question: item.question,
         answer: item.answer,
         status: "answered",
@@ -1650,6 +1723,7 @@ export const HistoryEntryComponent = React.forwardRef<
         );
         if (!exists) {
           items.push({
+            pendingQuestionId: undefined,
             question: entry.qa_current_question,
             answer: null,
             status: "unanswered",
@@ -1736,6 +1810,7 @@ export const HistoryEntryComponent = React.forwardRef<
 
           const defaultVersionId =
             preferredVersionId ??
+            preferredVersionIdRef.current ??
             (selectedVersionId &&
             versions.some((version) => version.id === selectedVersionId)
               ? selectedVersionId
@@ -1743,9 +1818,13 @@ export const HistoryEntryComponent = React.forwardRef<
 
           if (defaultVersionId) {
             await loadVersionById(defaultVersionId);
+            if (preferredVersionIdRef.current === defaultVersionId) {
+              preferredVersionIdRef.current = null;
+            }
             return;
           }
 
+          preferredVersionIdRef.current = null;
           setSelectedVersionId(null);
           setSelectedVersionStatus(null);
           setSelectedVersionContent(draftNarrativeText);
@@ -1780,9 +1859,13 @@ export const HistoryEntryComponent = React.forwardRef<
       setSelectedVersionContent(draftNarrativeText);
       setDraftReportContent(draftNarrativeText);
       setIsDraftDirty(false);
+      preferredVersionIdRef.current = null;
       setPassOnStatus(null);
       setPassOnUiState("idle");
       setReportVersionError(null);
+      setHasAskedFollowUp(false);
+      setHasCreatedDraft(false);
+      setHasFinalizedReport(false);
     }, [entry.id, draftNarrativeText]);
 
     useEffect(() => {
@@ -1792,6 +1875,33 @@ export const HistoryEntryComponent = React.forwardRef<
 
       void loadReportVersions();
     }, [isExpanded, loadReportVersions]);
+
+    useEffect(() => {
+      if (isExpanded || reportVersions.length > 0 || isLoadingVersions) {
+        return;
+      }
+
+      let isDisposed = false;
+
+      const loadCollapsedVersionSummaries = async () => {
+        try {
+          const versions = await listVersions(entry.id);
+          if (isDisposed || versions.length === 0) {
+            return;
+          }
+
+          setReportVersions((prev) => (prev.length > 0 ? prev : versions));
+        } catch (error) {
+          console.error("Failed to preload report version summaries:", error);
+        }
+      };
+
+      void loadCollapsedVersionSummaries();
+
+      return () => {
+        isDisposed = true;
+      };
+    }, [entry.id, isExpanded, isLoadingVersions, listVersions, reportVersions.length]);
 
     useEffect(() => {
       if (!isExpanded) {
@@ -1827,7 +1937,7 @@ export const HistoryEntryComponent = React.forwardRef<
               return;
             }
 
-            void loadReportVersions();
+            void loadReportVersions(preferredVersionIdRef.current ?? undefined);
           },
         );
       };
@@ -1869,6 +1979,8 @@ export const HistoryEntryComponent = React.forwardRef<
       !hasSelectedVersion &&
       reportVersions.length === 0 &&
       canRegenerateNarrative;
+    const shouldShowVersionSelector =
+      reportVersions.length > 0 || hasDraftNarrative;
     const isAnalyzeActive = qaStatus === "captured" && !isManualIdleCaptured;
     const isAnalyzeDone =
       isManualIdleCaptured ||
@@ -1884,36 +1996,42 @@ export const HistoryEntryComponent = React.forwardRef<
     const isDraftDone =
       qaStatus === "draft_ready" || hasVersionDraftContent || hasDraftNarrative;
 
-    const recordState: PipelineNodeState = isRecordingActive
-      ? "active"
-      : hasTranscript
-        ? "done"
-        : "active";
-    const analyzeState: PipelineNodeState =
-      isRecordingActive || !hasTranscript
-        ? "idle"
-        : isAnalyzeActive
-          ? "active"
-          : isAnalyzeDone || isDraftActive || isDraftDone
-            ? "done"
-            : "idle";
-    const draftState: PipelineNodeState =
-      isRecordingActive || !hasTranscript || (!isAnalyzeDone && !isDraftActive)
-        ? "idle"
-        : isDraftActive
-          ? "active"
-          : isDraftDone
-            ? "done"
-            : "idle";
+    const hasDraftOrFinalVersion =
+      reportVersions.length > 0 || hasVersionDraftContent || hasDraftNarrative;
+    const hasDraftStageStarted = hasCreatedDraft || hasDraftOrFinalVersion;
+    const hasFinalVersion =
+      hasFinalizedReport ||
+      latestFinalVersionId !== null ||
+      selectedVersionStatus === "final";
+    const hasStartedReview =
+      hasAskedFollowUp || hasDraftStageStarted || hasFinalVersion;
+
+    const recordState: PipelineNodeState = hasStartedReview ? "done" : "active";
+    const analyzeState: PipelineNodeState = hasDraftStageStarted || hasFinalVersion
+      ? "done"
+      : hasStartedReview
+        ? "active"
+        : "idle";
+    const draftState: PipelineNodeState = hasFinalVersion
+      ? "done"
+      : hasDraftStageStarted
+        ? "active"
+        : "idle";
 
     const pipelineNodes: PipelineNode[] = [
       { key: "record", label: "Record", state: recordState },
       { key: "review", label: "Review", state: analyzeState },
       { key: "report", label: "Report", state: draftState },
     ];
-    const hasActivePipelineNode = pipelineNodes.some(
-      (node) => node.state === "active",
-    );
+    const hasActivePipelineNode =
+      isRecordingActive ||
+      isAnalyzeActive ||
+      isDraftActive ||
+      isRegeneratingQuestions ||
+      isRegeneratingNarrative ||
+      isSavingDraft ||
+      isFinalizingReport ||
+      isLoadingVersions;
 
     const toPipelineGlyph = (state: PipelineNodeState) => {
       if (state === "done") {
@@ -1975,6 +2093,7 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
 
+      setHasCreatedDraft(true);
       setIsSavingDraft(true);
       setReportVersionError(null);
       try {
@@ -1982,6 +2101,7 @@ export const HistoryEntryComponent = React.forwardRef<
           historyEntryId: entry.id,
           content,
         });
+        preferredVersionIdRef.current = result.version_id;
         await loadReportVersions(result.version_id);
       } catch (error) {
         console.error("Failed to save draft version:", error);
@@ -2003,6 +2123,7 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
 
+      setHasCreatedDraft(true);
       setIsMakingEditableCopy(true);
       setReportVersionError(null);
       try {
@@ -2010,6 +2131,7 @@ export const HistoryEntryComponent = React.forwardRef<
           historyEntryId: entry.id,
           content: sourceContent,
         });
+        preferredVersionIdRef.current = result.version_id;
         await loadReportVersions(result.version_id);
       } catch (error) {
         console.error("Failed to create editable copy:", error);
@@ -2034,6 +2156,7 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
 
+      setHasCreatedDraft(true);
       setIsMakingEditableCopy(true);
       setReportVersionError(null);
       try {
@@ -2041,6 +2164,7 @@ export const HistoryEntryComponent = React.forwardRef<
           historyEntryId: entry.id,
           content: sourceContent,
         });
+        preferredVersionIdRef.current = result.version_id;
         await loadReportVersions(result.version_id);
       } catch (error) {
         console.error("Failed to continue from draft:", error);
@@ -2060,6 +2184,8 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
 
+      setHasCreatedDraft(true);
+      setHasFinalizedReport(true);
       setIsFinalizingReport(true);
       setReportVersionError(null);
       try {
@@ -2083,9 +2209,11 @@ export const HistoryEntryComponent = React.forwardRef<
         }
 
         const finalized = await finalizeVersion(sourceVersionId);
+        preferredVersionIdRef.current = finalized.version_id;
         await loadReportVersions(finalized.version_id);
       } catch (error) {
         console.error("Failed to finalize report:", error);
+        setHasFinalizedReport(false);
         setReportVersionError(
           t(
             "settings.history.finalizeReportError",
@@ -2135,6 +2263,7 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
 
+      setHasAskedFollowUp(true);
       setIsRegeneratingQuestions(true);
       setRegenerateError(null);
       try {
@@ -2164,7 +2293,7 @@ export const HistoryEntryComponent = React.forwardRef<
     }, [entry.qa_thread_id, onArmQuestion]);
 
     const handleSubmitTypedAnswer = useCallback(
-      async (questionKey: string) => {
+      async (questionKey: string, pendingQuestionId?: number) => {
         if (!entry.qa_thread_id) {
           return;
         }
@@ -2188,6 +2317,7 @@ export const HistoryEntryComponent = React.forwardRef<
           await invoke("submit_qa_text_answer", {
             threadId: entry.qa_thread_id,
             answer,
+            pendingQuestionId,
           });
 
           setTypedAnswersByQuestionKey((prev) => ({
@@ -2233,6 +2363,7 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
 
+      setHasCreatedDraft(true);
       setIsRegeneratingNarrative(true);
       setRegenerateNarrativeError(null);
       try {
@@ -2261,9 +2392,13 @@ export const HistoryEntryComponent = React.forwardRef<
           content: generatedNarrative,
           sourceType: "llm",
         });
+        preferredVersionIdRef.current = newVersion.version_id;
         await loadReportVersions(newVersion.version_id);
       } catch (error) {
         console.error("Failed to regenerate narrative:", error);
+        if (!hasDraftOrFinalVersion) {
+          setHasCreatedDraft(false);
+        }
         setRegenerateNarrativeError(
           t(
             "settings.history.regenerateNarrativeError",
@@ -2404,7 +2539,12 @@ export const HistoryEntryComponent = React.forwardRef<
                   aria-label="Processing pipeline status"
                 >
                   {pipelineNodes.map((node) => (
-                    <div key={node.key} className="recordings-pipeline-node">
+                    <div
+                      key={node.key}
+                      className="recordings-pipeline-node"
+                      data-testid={`pipeline-node-${node.key}`}
+                      data-state={node.state}
+                    >
                       <span
                         className={`recordings-pipeline-led recordings-pipeline-led-${node.state}`}
                         aria-hidden
@@ -2531,7 +2671,10 @@ export const HistoryEntryComponent = React.forwardRef<
                                 onKeyDown={(event) => {
                                   if (event.key === "Enter") {
                                     event.preventDefault();
-                                    void handleSubmitTypedAnswer(questionKey);
+                                    void handleSubmitTypedAnswer(
+                                      questionKey,
+                                      item.pendingQuestionId,
+                                    );
                                   }
                                 }}
                                 placeholder={t(
@@ -2543,7 +2686,12 @@ export const HistoryEntryComponent = React.forwardRef<
                               />
                               <Button
                                 size="sm"
-                                onClick={() => void handleSubmitTypedAnswer(questionKey)}
+                                onClick={() =>
+                                  void handleSubmitTypedAnswer(
+                                    questionKey,
+                                    item.pendingQuestionId,
+                                  )
+                                }
                                 disabled={
                                   submittingQuestionKey === questionKey ||
                                   (typedAnswersByQuestionKey[questionKey] ?? "")
@@ -2567,7 +2715,6 @@ export const HistoryEntryComponent = React.forwardRef<
                               variant="secondary"
                               onClick={() => handleArmQuestion(questionKey)}
                               disabled={
-                                item.status === "answered" ||
                                 !entry.qa_thread_id ||
                                 isRecordingActive ||
                                 isQuestionArmActive
@@ -2624,45 +2771,47 @@ export const HistoryEntryComponent = React.forwardRef<
                     ? t("settings.history.finalReportLabel", "Final Report")
                     : t("settings.history.draftReportLabel")}
                 </div>
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor={`report-version-${entry.id}`}
-                    className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
-                  >
-                    {t("settings.history.viewVersions")}
-                  </label>
-                  <select
-                    id={`report-version-${entry.id}`}
-                    className="rounded border border-mid-gray/30 bg-background px-2 py-1 text-xs text-text/85"
-                    value={selectedVersionId ?? ""}
-                    onChange={(event) => void handleSelectVersion(event)}
-                    disabled={isLoadingVersions || reportVersions.length === 0}
-                  >
-                    {reportVersions.length === 0 ? (
-                      <option value="">{t("settings.history.draftReportLabel")}</option>
-                    ) : (
-                      reportVersions.map((version) => (
-                        <option key={version.id} value={version.id}>
-                          {`Version ${version.version_number} (${
-                            version.status === "final"
-                              ? version.id === latestFinalVersionId
-                                ? t("settings.history.finalTag", "Final")
-                                : t(
-                                    "settings.history.previousFinalTag",
-                                    "Previous Final",
-                                  )
-                              : version.id === currentDraft?.id
-                                ? t(
-                                    "settings.history.currentDraftTag",
-                                    "Current Draft",
-                                  )
-                                : t("settings.history.draftTag", "Draft")
-                          })`}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
+                {shouldShowVersionSelector ? (
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor={`report-version-${entry.id}`}
+                      className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
+                    >
+                      {t("settings.history.viewVersions")}
+                    </label>
+                    <select
+                      id={`report-version-${entry.id}`}
+                      className="rounded border border-mid-gray/30 bg-background px-2 py-1 text-xs text-text/85"
+                      value={selectedVersionId ?? ""}
+                      onChange={(event) => void handleSelectVersion(event)}
+                      disabled={isLoadingVersions || reportVersions.length === 0}
+                    >
+                      {reportVersions.length === 0 ? (
+                        <option value="">{t("settings.history.draftReportLabel")}</option>
+                      ) : (
+                        reportVersions.map((version) => (
+                          <option key={version.id} value={version.id}>
+                            {`Version ${version.version_number} (${ 
+                              version.status === "final"
+                                ? version.id === latestFinalVersionId
+                                  ? t("settings.history.finalTag", "Final")
+                                  : t(
+                                      "settings.history.previousFinalTag",
+                                      "Previous Final",
+                                    )
+                                : version.id === currentDraft?.id
+                                  ? t(
+                                      "settings.history.currentDraftTag",
+                                      "Current Draft",
+                                    )
+                                  : t("settings.history.draftTag", "Draft")
+                            })`}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+                ) : null}
               </div>
               {reportVersionError ? (
                 <div className="text-xs text-red-300">{reportVersionError}</div>
@@ -2709,7 +2858,7 @@ export const HistoryEntryComponent = React.forwardRef<
                           "settings.history.regenerateNarrativeLoading",
                           "Regenerating...",
                         )
-                      : t("settings.history.updateDraft", "Update Draft")}
+                      : t("settings.history.createDraft", "Create Draft")}
                   </Button>
                 ) : null}
                 {isCurrentDraftSelected ? (

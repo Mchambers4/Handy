@@ -15,6 +15,11 @@ const mockCreateFromLlm = vi.fn();
 const mockCreateFromManual = vi.fn();
 const mockFinalizeVersion = vi.fn();
 const mockSubmitPassOn = vi.fn();
+const mockInvoke = vi.fn();
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (...args: unknown[]) => mockInvoke(...args),
+}));
 
 vi.mock("@/bindings", () => ({
   commands: {
@@ -46,6 +51,52 @@ vi.mock("@/hooks/useReportVersions", () => ({
 describe("review update draft versioning", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockInvoke.mockResolvedValue(null);
+  });
+
+  it("hides the versions dropdown when there are no versions and no drafts", async () => {
+    mockListVersions.mockResolvedValue([]);
+
+    render(
+      <HistoryEntryComponent
+        entry={{
+          id: 901,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: null,
+          qa_status: null,
+          qa_current_question: null,
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mockListVersions).toHaveBeenCalledWith(901);
+    });
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText("settings.history.viewVersions")).not.toBeInTheDocument();
   });
 
   it("shows Rewrite Draft when transcript exists without Q&A or draft", async () => {
@@ -88,7 +139,11 @@ describe("review update draft versioning", () => {
       />,
     );
 
-    expect(await screen.findByRole("button", { name: /rewrite draft/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", {
+        name: /create draft|update draft|rewrite draft/i,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("shows Rewrite Draft even when Q&A is incomplete", async () => {
@@ -151,7 +206,9 @@ describe("review update draft versioning", () => {
     );
 
     expect(
-      await screen.findByRole("button", { name: /rewrite draft/i }),
+      await screen.findByRole("button", {
+        name: /create draft|update draft|rewrite draft/i,
+      }),
     ).toBeInTheDocument();
   });
 
@@ -227,6 +284,356 @@ describe("review update draft versioning", () => {
     await waitFor(() => {
       expect(onArmQuestion).toHaveBeenCalledWith("thread-103");
     });
+  });
+
+  it("keeps Answer Question enabled and shows answer for answered items", async () => {
+    mockListVersions.mockResolvedValue([]);
+
+    const onArmQuestion = vi.fn();
+
+    render(
+      <HistoryEntryComponent
+        entry={{
+          id: 106,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Body camera transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: "thread-106",
+          qa_status: "needs_answer",
+          qa_current_question: null,
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        threadDetail={{
+          thread_id: "thread-106",
+          transcript_id: 106,
+          status: "needs_answer",
+          step_index: 1,
+          current_question: null,
+          draft_narrative: null,
+          last_error: null,
+          qa_entries: [
+            {
+              thread_id: "thread-106",
+              step_index: 0,
+              question: "What direction was travel?",
+              answer: "Southbound on Sugar Mill.",
+              created_at: new Date().toISOString(),
+            },
+          ],
+          pending_questions: [
+            {
+              id: 1,
+              thread_id: "thread-106",
+              field: "travel_direction",
+              question: "What direction was travel?",
+              order_index: 0,
+              status: "answered",
+              created_at: new Date().toISOString(),
+              answered_at: new Date().toISOString(),
+            },
+          ],
+        }}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+        onArmQuestion={onArmQuestion}
+      />,
+    );
+
+    expect(await screen.findByText("Southbound on Sugar Mill.")).toBeInTheDocument();
+
+    const answerButton = await screen.findByRole("button", {
+      name: /answer question/i,
+    });
+    expect(answerButton).toBeEnabled();
+
+    fireEvent.click(answerButton);
+
+    await waitFor(() => {
+      expect(onArmQuestion).toHaveBeenCalledWith("thread-106");
+    });
+  });
+
+  it("updates Record/Review/Report dots from user progression actions", async () => {
+    type VersionSummary = {
+      id: string;
+      history_entry_id: number;
+      version_number: number;
+      status: "draft" | "final";
+      source_type: "manual" | "llm" | "hybrid";
+      created_at: number;
+      manual_modified: boolean;
+    };
+
+    const versionDetails = new Map<
+      string,
+      {
+        id: string;
+        history_entry_id: number;
+        version_number: number;
+        status: "draft" | "final";
+        source_type: "manual" | "llm" | "hybrid";
+        created_at: number;
+        content: string;
+        manual_modified: boolean;
+        metadata_json: null;
+      }
+    >();
+
+    let currentList: VersionSummary[] = [];
+
+    mockListVersions.mockImplementation(async () => currentList);
+    mockGetVersion.mockImplementation(async (versionId: string) => {
+      const version = versionDetails.get(versionId);
+      if (!version) {
+        throw new Error(`Unknown version ${versionId}`);
+      }
+      return version;
+    });
+
+    mockRegenerateQaNarrative.mockResolvedValue({ status: "ok", data: null });
+    mockGetHistoryEntries.mockResolvedValue({
+      status: "ok",
+      data: [
+        {
+          id: 150,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Body camera transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: "Draft narrative v1",
+          qa_thread_id: "thread-150",
+          qa_status: "captured",
+          qa_current_question: null,
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        },
+      ],
+    });
+
+    mockCreateFromLlm.mockImplementation(async () => {
+      const draftVersion = {
+        id: "v1",
+        history_entry_id: 150,
+        version_number: 1,
+        status: "draft" as const,
+        source_type: "llm" as const,
+        created_at: Date.now(),
+        content: "Draft narrative v1",
+        manual_modified: false,
+        metadata_json: null,
+      };
+
+      versionDetails.set("v1", draftVersion);
+      currentList = [
+        {
+          id: "v1",
+          history_entry_id: 150,
+          version_number: 1,
+          status: "draft",
+          source_type: "llm",
+          created_at: draftVersion.created_at,
+          manual_modified: false,
+        },
+      ];
+
+      return { version_id: "v1" };
+    });
+
+    mockFinalizeVersion.mockImplementation(async () => {
+      const finalVersion = {
+        id: "v2",
+        history_entry_id: 150,
+        version_number: 2,
+        status: "final" as const,
+        source_type: "manual" as const,
+        created_at: Date.now(),
+        content: "Final narrative v2",
+        manual_modified: true,
+        metadata_json: null,
+      };
+
+      versionDetails.set("v2", finalVersion);
+      currentList = [
+        {
+          id: "v2",
+          history_entry_id: 150,
+          version_number: 2,
+          status: "final",
+          source_type: "manual",
+          created_at: finalVersion.created_at,
+          manual_modified: true,
+        },
+        ...currentList,
+      ];
+
+      return { version_id: "v2" };
+    });
+
+    const { rerender } = render(
+      <HistoryEntryComponent
+        entry={{
+          id: 150,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Body camera transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: "thread-150",
+          qa_status: "captured",
+          qa_current_question: null,
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByTestId("pipeline-node-record")).toHaveAttribute(
+      "data-state",
+      "active",
+    );
+    expect(screen.getByTestId("pipeline-node-review")).toHaveAttribute(
+      "data-state",
+      "idle",
+    );
+    expect(screen.getByTestId("pipeline-node-report")).toHaveAttribute(
+      "data-state",
+      "idle",
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /ask follow-up questions/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pipeline-node-record")).toHaveAttribute(
+        "data-state",
+        "done",
+      );
+      expect(screen.getByTestId("pipeline-node-review")).toHaveAttribute(
+        "data-state",
+        "active",
+      );
+      expect(screen.getByTestId("pipeline-node-report")).toHaveAttribute(
+        "data-state",
+        "idle",
+      );
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /create draft/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pipeline-node-review")).toHaveAttribute(
+        "data-state",
+        "done",
+      );
+      expect(screen.getByTestId("pipeline-node-report")).toHaveAttribute(
+        "data-state",
+        "active",
+      );
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /settings\.history\.finalizeReport|finalize report/i,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pipeline-node-report")).toHaveAttribute(
+        "data-state",
+        "done",
+      );
+    });
+
+    rerender(
+      <HistoryEntryComponent
+        entry={{
+          id: 150,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Body camera transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: "thread-150",
+          qa_status: "captured",
+          qa_current_question: null,
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        isExpanded={false}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByTestId("pipeline-node-record")).toHaveAttribute(
+      "data-state",
+      "done",
+    );
+    expect(screen.getByTestId("pipeline-node-review")).toHaveAttribute(
+      "data-state",
+      "done",
+    );
+    expect(screen.getByTestId("pipeline-node-report")).toHaveAttribute(
+      "data-state",
+      "done",
+    );
   });
 
   it("creates a new selected version on update draft and preserves prior content", async () => {
@@ -375,5 +782,60 @@ describe("review update draft versioning", () => {
     expect(versionsById.get("v1")?.content).toBe("Original officer draft");
     expect(mockGetVersion).toHaveBeenCalledWith("v1");
     expect(mockGetVersion).toHaveBeenCalledWith("v2");
+  });
+
+  it("shows report as done in collapsed view when a final version exists", async () => {
+    mockListVersions.mockResolvedValue([
+      {
+        id: "final-v1",
+        history_entry_id: 222,
+        version_number: 1,
+        status: "final",
+        source_type: "manual",
+        created_at: Date.now(),
+        manual_modified: true,
+      },
+    ]);
+
+    render(
+      <HistoryEntryComponent
+        entry={{
+          id: 222,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: "thread-222",
+          qa_status: "draft_ready",
+          qa_current_question: null,
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        isExpanded={false}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pipeline-node-report")).toHaveAttribute(
+        "data-state",
+        "done",
+      );
+    });
   });
 });

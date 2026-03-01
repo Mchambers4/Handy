@@ -209,9 +209,9 @@ impl HistoryManager {
         let label = Self::format_timestamp_label(timestamp);
         let trimmed = text.trim();
         if trimmed.is_empty() {
-            return format!("Recorded: {}", label);
+            return label;
         }
-        format!("Recorded: {}\n\n{}", label, trimmed)
+        format!("{}\n{}", label, trimmed)
     }
 
     pub fn format_initial_transcript_text(text: &str) -> String {
@@ -353,9 +353,9 @@ impl HistoryManager {
         let timestamp = Utc::now().timestamp();
         let file_name = format!("bp-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
-        let transcription_text = Self::format_initial_transcript_text(&transcription_text);
-        let post_processed_text =
-            post_processed_text.map(|text| Self::format_initial_transcript_text(&text));
+        let transcription_text = Self::format_transcript_text(timestamp, &transcription_text);
+        let post_processed_text = post_processed_text
+            .map(|text| Self::format_transcript_text(timestamp, &text));
 
         // Save WAV file
         let file_path = self.recordings_dir.join(&file_name);
@@ -1431,7 +1431,7 @@ impl HistoryManager {
     fn format_timestamp_label(timestamp: i64) -> String {
         if let Some(utc_datetime) = DateTime::from_timestamp(timestamp, 0) {
             let local_datetime = utc_datetime.with_timezone(&Local);
-            local_datetime.format("%B %e, %Y - %l:%M%p").to_string()
+            local_datetime.format("%B %-d, %Y at %H:%M").to_string()
         } else {
             format!("Recording {}", timestamp)
         }

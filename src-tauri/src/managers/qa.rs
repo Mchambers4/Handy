@@ -800,8 +800,13 @@ impl QAManager {
         next_text.push_str(block);
 
         conn.execute(
-            "UPDATE transcription_history SET transcription_text = ?1 WHERE id = ?2",
-            params![next_text, transcript_id],
+            "UPDATE transcription_history
+             SET transcription_text = ?1,
+                 transcript_clean = NULL,
+                 transcript_json = NULL,
+                 updated_at = ?2
+             WHERE id = ?3",
+            params![next_text, Utc::now().timestamp(), transcript_id],
         )?;
 
         self.emit_history_updated();

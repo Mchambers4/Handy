@@ -468,6 +468,7 @@
       "copyFullReportWithQa": "Copy Full Report (with Q&A)",
       "askFollowUpQuestions": "Ask Follow-Up Questions",
       "updateDraft": "Rewrite Draft",
+      "createDraft": "Create Draft",
       "draftReportLabel": "Draft Report",
       "finalReportLabel": "Final Report",
       "viewVersions": "View Versions",
@@ -493,7 +494,7 @@
       "moreQuestionsLoading": "Generating...",
       "moreQuestionsError": "Failed to generate more questions.",
       "regenerateNarrative": "Regenerate Narrative",
-      "regenerateNarrativeLoading": "Regenerating...",
+      "regenerateNarrativeLoading": "Please wait",
       "regenerateNarrativeError": "Failed to regenerate narrative.",
       "aiStatus": {
         "error": "AI error",
