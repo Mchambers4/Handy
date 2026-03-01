@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
@@ -62,15 +62,12 @@ export const PassOnsSettings: React.FC = () => {
     has_next: false,
   });
   const [loading, setLoading] = useState(true);
-  const [selectedPassOnId, setSelectedPassOnId] = useState<number | null>(null);
-  const [isCopying, setIsCopying] = useState(false);
-  const [isOverflowOpen, setIsOverflowOpen] = useState(false);
-  const [isRetracting, setIsRetracting] = useState(false);
+  const [copyingPassOnId, setCopyingPassOnId] = useState<number | null>(null);
+  const [retractingPassOnId, setRetractingPassOnId] = useState<number | null>(null);
   const [isGeneratingBriefing, setIsGeneratingBriefing] = useState(false);
   const [briefingError, setBriefingError] = useState<string | null>(null);
   const [briefing, setBriefing] = useState<PassOnBriefing | null>(null);
   const [isCopyingBriefing, setIsCopyingBriefing] = useState(false);
-  const overflowRef = useRef<HTMLDivElement | null>(null);
 
   const loadPassOns = useCallback(async (offset: number, search: string) => {
     setLoading(true);
@@ -113,85 +110,36 @@ export const PassOnsSettings: React.FC = () => {
     };
   }, [loadPassOns, page.offset]);
 
-  useEffect(() => {
-    if (page.items.length === 0) {
-      setSelectedPassOnId(null);
-      return;
-    }
-
-    const exists =
-      selectedPassOnId !== null &&
-      page.items.some((entry) => entry.id === selectedPassOnId);
-    if (!exists) {
-      setSelectedPassOnId(page.items[0].id);
-    }
-  }, [page.items, selectedPassOnId]);
-
-  useEffect(() => {
-    if (!isOverflowOpen) {
-      return;
-    }
-
-    const handleOutsideClick = (event: MouseEvent) => {
-      if (!overflowRef.current) {
-        return;
-      }
-
-      if (!overflowRef.current.contains(event.target as Node)) {
-        setIsOverflowOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
-  }, [isOverflowOpen]);
-
-  const selectedEntry = useMemo(
-    () => page.items.find((entry) => entry.id === selectedPassOnId) ?? null,
-    [page.items, selectedPassOnId],
-  );
-
-  const feedEntries = useMemo(() => {
-    if (!selectedEntry) {
-      return page.items;
-    }
-
-    return page.items.filter((entry) => entry.id !== selectedEntry.id);
-  }, [page.items, selectedEntry]);
-
-  const handleCopyForRms = useCallback(async () => {
-    if (!selectedEntry || isCopying) {
+  const handleCopyForRms = useCallback(async (entry: PassOnEntry) => {
+    if (copyingPassOnId !== null) {
       return;
     }
 
     try {
-      setIsCopying(true);
-      await navigator.clipboard.writeText(selectedEntry.narrative.trim());
-      window.setTimeout(() => setIsCopying(false), 1200);
+      setCopyingPassOnId(entry.id);
+      await navigator.clipboard.writeText(entry.narrative.trim());
+      window.setTimeout(() => setCopyingPassOnId(null), 1200);
     } catch (error) {
       console.error("Failed to copy pass-on narrative:", error);
-      setIsCopying(false);
+      setCopyingPassOnId(null);
     }
-  }, [isCopying, selectedEntry]);
+  }, [copyingPassOnId]);
 
-  const handleRetract = useCallback(async () => {
-    if (!selectedEntry || isRetracting) {
+  const handleRetract = useCallback(async (entryId: number) => {
+    if (retractingPassOnId !== null) {
       return;
     }
 
     try {
-      setIsRetracting(true);
-      setIsOverflowOpen(false);
-      await invoke("retract_pass_on_history_entry", { id: selectedEntry.id });
+      setRetractingPassOnId(entryId);
+      await invoke("retract_pass_on_history_entry", { id: entryId });
       await loadPassOns(page.offset, "");
     } catch (error) {
       console.error("Failed to retract pass-on:", error);
     } finally {
-      setIsRetracting(false);
+      setRetractingPassOnId(null);
     }
-  }, [isRetracting, loadPassOns, page.offset, selectedEntry]);
+  }, [loadPassOns, page.offset, retractingPassOnId]);
 
   const onPrev = useCallback(() => {
     const nextOffset = Math.max(0, page.offset - PAGE_SIZE);
@@ -223,7 +171,7 @@ export const PassOnsSettings: React.FC = () => {
     setBriefingError(null);
 
     try {
-      const officerName = selectedEntry?.officer_name?.trim() || undefined;
+      const officerName = page.items[0]?.officer_name?.trim() || undefined;
       const generatedBriefing = await mockGenerateBriefing({
         officerName,
         days: BRIEFING_DAYS,
@@ -247,7 +195,7 @@ export const PassOnsSettings: React.FC = () => {
     } finally {
       setIsGeneratingBriefing(false);
     }
-  }, [isGeneratingBriefing, passOnsInWindow, selectedEntry?.officer_name, t]);
+  }, [isGeneratingBriefing, page.items, passOnsInWindow, t]);
 
   const briefingPlainText = useMemo(() => {
     if (!briefing) {
@@ -418,91 +366,54 @@ export const PassOnsSettings: React.FC = () => {
             {t("settings.passOns.emptyHint", "Send a finalized report as a pass-on to see it here.")}
           </p>
         </div>
-      ) : selectedEntry ? (
-        <>
-          <div className="rounded-lg border border-mid-gray/20 bg-background p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-sm font-semibold text-text">
-                  {selectedEntry.officer_name.trim().length > 0
-                    ? selectedEntry.officer_name
-                    : t("settings.passOns.officerFallback", "Officer")}
-                </div>
-                <div className="text-xs text-text/65">
-                  {formatDateTime(String(selectedEntry.pass_on_at), i18n.language)}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyForRms()}
-                  disabled={isCopying || isRetracting}
-                  className="rounded-md border border-mid-gray/20 px-3 py-1.5 text-xs font-medium text-text hover:bg-mid-gray/10 disabled:opacity-60"
-                >
-                  {isCopying
-                    ? t("settings.passOns.copied", "Copied")
-                    : t("settings.history.copyForRms", "Copy for RMS")}
-                </button>
-                <div ref={overflowRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setIsOverflowOpen((open) => !open)}
-                    disabled={isRetracting}
-                    className="h-8 w-8 rounded-md border border-mid-gray/20 text-text hover:bg-mid-gray/10 disabled:opacity-60"
-                    aria-label={t("settings.passOns.more", "More")}
-                  >
-                    <span aria-hidden>⋯</span>
-                  </button>
-                  {isOverflowOpen ? (
-                    <div className="absolute right-0 top-9 z-10 min-w-[10rem] rounded-md border border-mid-gray/20 bg-background p-1 shadow-lg">
-                      <button
-                        type="button"
-                        onClick={() => void handleRetract()}
-                        disabled={isRetracting}
-                        className="w-full rounded px-2 py-1.5 text-left text-xs font-medium text-text hover:bg-mid-gray/10 disabled:opacity-60"
-                      >
-                        {t("settings.passOns.retract", "Retract")}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-            <p className="text-sm text-text/90 whitespace-pre-wrap">
-              {selectedEntry.narrative.trim().length > 0
-                ? selectedEntry.narrative
-                : t("settings.passOns.noNarrative", "No pass-on narrative available.")}
-            </p>
-          </div>
-
-          {feedEntries.length > 0 ? (
-            <div className="flex-1 overflow-auto rounded-md border border-mid-gray/20 p-3 space-y-3">
-              {feedEntries.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => setSelectedPassOnId(entry.id)}
-                  className="w-full rounded-md border border-mid-gray/20 bg-background px-4 py-3 text-left hover:bg-mid-gray/5"
-                >
+      ) : (
+        <div className="flex-1 overflow-auto space-y-3">
+          {page.items.map((entry) => (
+            <div
+              key={entry.id}
+              className="group rounded-lg border border-mid-gray/20 bg-background p-4 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
                   <div className="text-sm font-semibold text-text">
                     {entry.officer_name.trim().length > 0
                       ? entry.officer_name
                       : t("settings.passOns.officerFallback", "Officer")}
                   </div>
-                  <div className="text-xs text-text/65 mb-2">
+                  <div className="text-xs text-text/65">
                     {formatDateTime(String(entry.pass_on_at), i18n.language)}
                   </div>
-                  <p className="text-sm text-text/90 whitespace-pre-wrap">
-                    {entry.narrative.trim().length > 0
-                      ? entry.narrative
-                      : t("settings.passOns.noNarrative", "No pass-on narrative available.")}
-                  </p>
-                </button>
-              ))}
+                </div>
+                <div className="flex items-center gap-2 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyForRms(entry)}
+                    disabled={copyingPassOnId !== null || retractingPassOnId !== null}
+                    className="rounded-md border border-mid-gray/20 px-3 py-1.5 text-xs font-medium text-text hover:bg-mid-gray/10 disabled:opacity-60"
+                  >
+                    {copyingPassOnId === entry.id
+                      ? t("settings.passOns.copied", "Copied")
+                      : t("settings.history.copyForRms", "Copy for RMS")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRetract(entry.id)}
+                    disabled={retractingPassOnId !== null}
+                    className="rounded-md border border-mid-gray/20 px-3 py-1.5 text-xs font-medium text-text hover:bg-mid-gray/10 disabled:opacity-60"
+                  >
+                    {t("settings.passOns.retract", "Retract")}
+                  </button>
+                </div>
+              </div>
+              <p className="text-sm text-text/90 whitespace-pre-wrap">
+                {entry.narrative.trim().length > 0
+                  ? entry.narrative
+                  : t("settings.passOns.noNarrative", "No pass-on narrative available.")}
+              </p>
             </div>
-          ) : null}
-        </>
-      ) : null}
+          ))}
+        </div>
+      )}
 
       <div className="flex items-center justify-end gap-2">
         <button

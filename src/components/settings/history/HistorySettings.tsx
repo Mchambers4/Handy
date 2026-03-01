@@ -68,6 +68,10 @@ export const HistorySettings: React.FC = () => {
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousActiveRecordingId = useRef<number | null>(null);
+  const previousIsRecordingActiveRef = useRef(false);
+  const isHeroArmedRef = useRef(false);
+  const armedThreadIdRef = useRef<string | null>(null);
+  const isInterviewModeRef = useRef(false);
   const historyEntriesRef = useRef<HistoryEntry[]>([]);
   const lastAutoArmedThreadIdRef = useRef<string | null>(null);
   const {
@@ -83,6 +87,12 @@ export const HistorySettings: React.FC = () => {
   } = useHistoryUiStore();
 
   useAppendArmingSafety();
+
+  const clearHeroArmUiOnly = useCallback(() => {
+    setIsHeroArmed(false);
+    setArmedThreadId(null);
+    setHeroRecordError(null);
+  }, []);
 
   useEffect(() => {
     historyEntriesRef.current = historyEntries;
@@ -334,6 +344,18 @@ export const HistorySettings: React.FC = () => {
           if (!threadId) {
             return;
           }
+
+          if (
+            isHeroArmedRef.current &&
+            !isInterviewModeRef.current &&
+            armedThreadIdRef.current === threadId
+          ) {
+            clearHeroArmUiOnly();
+            commands.clearQaAnswerThread().catch((error) => {
+              console.error("Failed to clear QA answer target:", error);
+            });
+          }
+
           setQaThreadDetails((prev) => {
             if (!prev[threadId]) {
               return prev;
@@ -362,7 +384,7 @@ export const HistorySettings: React.FC = () => {
         }
       });
     };
-  }, [loadHistoryEntries]);
+  }, [clearHeroArmUiOnly, loadHistoryEntries]);
 
   useEffect(() => {
     let isMounted = true;
@@ -472,6 +494,12 @@ export const HistorySettings: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    isHeroArmedRef.current = isHeroArmed;
+    armedThreadIdRef.current = armedThreadId;
+    isInterviewModeRef.current = isInterviewMode;
+  }, [armedThreadId, isHeroArmed, isInterviewMode]);
+
+  useEffect(() => {
     if (!isInterviewMode || !selectedEntry) {
       return;
     }
@@ -493,14 +521,14 @@ export const HistorySettings: React.FC = () => {
     setInterviewMode,
   ]);
 
-  const handleEnterInterviewMode = () => {
-    if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
-      return;
-    }
-    setInterviewMode(true);
-    refreshArmTtl();
-    armAnswerThread(selectedEntry.qa_thread_id);
-  };
+  const handleArmSingleQuestion = useCallback(
+    (threadId: string) => {
+      setInterviewMode(false);
+      refreshArmTtl();
+      armAnswerThread(threadId);
+    },
+    [armAnswerThread, refreshArmTtl, setInterviewMode],
+  );
 
   const handleExitInterviewMode = useCallback(() => {
     setInterviewMode(false);
@@ -539,6 +567,17 @@ export const HistorySettings: React.FC = () => {
   }, [activeRecordingId, handleCancelHeroArm, isHeroArmed]);
 
   useEffect(() => {
+    const wasRecording = previousIsRecordingActiveRef.current;
+    const stoppedRecording = wasRecording && !isRecordingActive;
+
+    if (stoppedRecording && isHeroArmed && !isInterviewMode) {
+      clearHeroArmUiOnly();
+    }
+
+    previousIsRecordingActiveRef.current = isRecordingActive;
+  }, [clearHeroArmUiOnly, isHeroArmed, isInterviewMode, isRecordingActive]);
+
+  useEffect(() => {
     if (!isHeroArmed || !armedThreadId) {
       return;
     }
@@ -574,8 +613,11 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
-    const shouldStayArmed =
-      isInterviewMode && armedEntry.qa_thread_id === activeThreadId;
+    if (!isInterviewMode) {
+      return;
+    }
+
+    const shouldStayArmed = armedEntry.qa_thread_id === activeThreadId;
     if (!shouldStayArmed && armedEntry.qa_status !== "needs_answer") {
       setIsHeroArmed(false);
       setArmedThreadId(null);
@@ -1032,9 +1074,6 @@ export const HistorySettings: React.FC = () => {
                       )}
                     </div>
                   </div>
-                  <Button onClick={handleEnterInterviewMode}>
-                    {t("settings.history.answerQuestions", "Answer questions")}
-                  </Button>
                   <div className="text-xs text-text/60">
                     {appendHotkeyInstruction}
                   </div>
@@ -1106,6 +1145,15 @@ export const HistorySettings: React.FC = () => {
               onCopyContent={copyToClipboard}
               getAudioUrl={getAudioUrl}
               deleteAudio={archiveAudioEntry}
+              onArmQuestion={handleArmSingleQuestion}
+              isQuestionArmActive={
+                !isInterviewMode &&
+                isHeroArmed &&
+                armedThreadId === activeEntry.qa_thread_id
+              }
+              onCancelQuestionArm={handleCancelHeroArm}
+              answerHotkeyInstruction={answerHotkeyInstruction}
+              questionArmError={heroRecordError}
             />
           ) : null}
           {queueGroups.needsAttention.length > 0 ? (
@@ -1133,6 +1181,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1163,6 +1220,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1193,6 +1259,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1223,6 +1298,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1245,6 +1329,11 @@ interface HistoryEntryProps {
   onCopyContent: (text: string) => void;
   getAudioUrl: (fileName: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
+  onArmQuestion?: (threadId: string) => void;
+  isQuestionArmActive?: boolean;
+  onCancelQuestionArm?: () => void;
+  answerHotkeyInstruction?: string;
+  questionArmError?: string | null;
 }
 
 export const HistoryEntryComponent = React.forwardRef<
@@ -1263,6 +1352,11 @@ export const HistoryEntryComponent = React.forwardRef<
       onCopyContent,
       getAudioUrl,
       deleteAudio,
+      onArmQuestion,
+      isQuestionArmActive = false,
+      onCancelQuestionArm,
+      answerHotkeyInstruction,
+      questionArmError,
     },
     ref,
   ) => {
@@ -1311,6 +1405,7 @@ export const HistoryEntryComponent = React.forwardRef<
     const [reportVersionError, setReportVersionError] = useState<string | null>(
       null,
     );
+    const [armedQuestionKey, setArmedQuestionKey] = useState<string | null>(null);
     const notAnsweredLabel = "Not yet answered.";
     const canRegenerateQuestions = Boolean(entry.qa_thread_id);
     const canRegenerateNarrative = Boolean(entry.qa_thread_id);
@@ -1660,8 +1755,6 @@ export const HistoryEntryComponent = React.forwardRef<
       Boolean(threadDetail?.pending_questions?.length);
     const shouldShowInitialRewriteDraft =
       hasTranscript &&
-      !hasAnalyzeContext &&
-      !hasDraftNarrative &&
       !hasSelectedVersion &&
       reportVersions.length === 0 &&
       canRegenerateNarrative;
@@ -1950,6 +2043,20 @@ export const HistoryEntryComponent = React.forwardRef<
       }
     };
 
+    const handleArmQuestion = useCallback((questionKey: string) => {
+      if (!entry.qa_thread_id || !onArmQuestion) {
+        return;
+      }
+      setArmedQuestionKey(questionKey);
+      onArmQuestion(entry.qa_thread_id);
+    }, [entry.qa_thread_id, onArmQuestion]);
+
+    useEffect(() => {
+      if (!isQuestionArmActive) {
+        setArmedQuestionKey(null);
+      }
+    }, [isQuestionArmActive]);
+
     const handleRegenerateNarrative = async () => {
       if (!entry.qa_thread_id || isRegeneratingNarrative) {
         return;
@@ -2192,8 +2299,12 @@ export const HistoryEntryComponent = React.forwardRef<
                 {qaItems.length > 0 ? (
                   <div className="space-y-1.5">
                     {qaItems.map((item, index) => (
+                      (() => {
+                        const questionKey = `${item.question}-${index}`;
+                        const isRowArmed = isQuestionArmActive && armedQuestionKey === questionKey;
+                        return (
                       <div
-                        key={`${item.question}-${index}`}
+                        key={questionKey}
                         className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
                       >
                         {item.status ? (
@@ -2221,7 +2332,47 @@ export const HistoryEntryComponent = React.forwardRef<
                             </span>
                           )}
                         </div>
+                        <div className="pt-1">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleArmQuestion(questionKey)}
+                            disabled={
+                              item.status === "answered" ||
+                              !entry.qa_thread_id ||
+                              isRecordingActive ||
+                              isQuestionArmActive
+                            }
+                          >
+                            {isRowArmed
+                              ? t(
+                                  "settings.history.waitingForHotkey",
+                                  "Waiting for hotkey...",
+                                )
+                              : t("settings.history.answerQuestion", "Answer Question")}
+                          </Button>
+                          {isRowArmed ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={onCancelQuestionArm}
+                              className="ml-2 text-text/70 hover:text-text"
+                            >
+                              {t("settings.history.cancel", "Cancel")}
+                            </Button>
+                          ) : null}
+                        </div>
+                        {isRowArmed && answerHotkeyInstruction ? (
+                          <div className="text-xs text-text/60">
+                            {answerHotkeyInstruction}
+                          </div>
+                        ) : null}
+                        {isRowArmed && questionArmError ? (
+                          <div className="text-xs text-red-300">{questionArmError}</div>
+                        ) : null}
                       </div>
+                        );
+                      })()
                     ))}
                   </div>
                 ) : null}

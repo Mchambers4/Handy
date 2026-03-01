@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HistoryEntryComponent,
@@ -89,6 +89,144 @@ describe("review update draft versioning", () => {
     );
 
     expect(await screen.findByRole("button", { name: /rewrite draft/i })).toBeInTheDocument();
+  });
+
+  it("shows Rewrite Draft even when Q&A is incomplete", async () => {
+    mockListVersions.mockResolvedValue([]);
+
+    render(
+      <HistoryEntryComponent
+        entry={{
+          id: 104,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Narrative base transcript.",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: "thread-104",
+          qa_status: "needs_answer",
+          qa_current_question: "What direction was travel?",
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        threadDetail={{
+          thread_id: "thread-104",
+          transcript_id: 104,
+          status: "needs_answer",
+          step_index: 0,
+          current_question: "What direction was travel?",
+          draft_narrative: null,
+          last_error: null,
+          qa_entries: [],
+          pending_questions: [
+            {
+              id: 1,
+              thread_id: "thread-104",
+              field: "travel_direction",
+              question: "What direction was travel?",
+              status: "unanswered",
+              order_index: 0,
+              created_at: new Date().toISOString(),
+              answered_at: null,
+            },
+          ],
+        }}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(
+      await screen.findByRole("button", { name: /rewrite draft/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows Answer Question per pending Q&A item and arms that thread", async () => {
+    mockListVersions.mockResolvedValue([]);
+
+    const onArmQuestion = vi.fn();
+
+    render(
+      <HistoryEntryComponent
+        entry={{
+          id: 103,
+          file_name: "sample.wav",
+          timestamp: Date.now(),
+          updated_at: Date.now(),
+          archived_at: null,
+          saved: false,
+          title: "Entry",
+          transcription_text: "Body camera transcript",
+          post_processed_text: null,
+          post_process_prompt: null,
+          draft_narrative: null,
+          qa_thread_id: "thread-103",
+          qa_status: "needs_answer",
+          qa_current_question: "What was the driver speed?",
+          qa_last_error: null,
+          sync_status: "pending",
+          sync_attempts: 0,
+          last_sync_at: null,
+          last_sync_error: null,
+        }}
+        threadDetail={{
+          thread_id: "thread-103",
+          transcript_id: 103,
+          status: "needs_answer",
+          step_index: 0,
+          current_question: "What was the driver speed?",
+          draft_narrative: null,
+          last_error: null,
+          qa_entries: [],
+          pending_questions: [
+            {
+              id: 1,
+              thread_id: "thread-103",
+              field: "speed",
+              question: "What was the driver speed?",
+              order_index: 0,
+              status: "unanswered",
+              created_at: new Date().toISOString(),
+              answered_at: null,
+            },
+          ],
+        }}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+        onArmQuestion={onArmQuestion}
+      />,
+    );
+
+    const answerButton = await screen.findByRole("button", {
+      name: /answer question/i,
+    });
+    expect(answerButton).toBeInTheDocument();
+
+    fireEvent.click(answerButton);
+
+    await waitFor(() => {
+      expect(onArmQuestion).toHaveBeenCalledWith("thread-103");
+    });
   });
 
   it("creates a new selected version on update draft and preserves prior content", async () => {

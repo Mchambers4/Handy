@@ -643,16 +643,6 @@ impl ShortcutAction for TranscribeAction {
                                     tts_manager_for_cleanup
                                         .delete_question_audio_cache(&thread_id, &question);
 
-                                    let transcript_text = match qa_clone
-                                        .get_transcript_text(thread_record.transcript_id)
-                                    {
-                                        Ok(text) => text,
-                                        Err(e) => {
-                                            error!("Failed to load transcript text: {}", e);
-                                            return;
-                                        }
-                                    };
-
                                     let next_pending = match qa_clone
                                         .next_unanswered_question(&thread_id)
                                     {
@@ -705,84 +695,6 @@ impl ShortcutAction for TranscribeAction {
                                             &thread_id,
                                             current_question.as_deref(),
                                         );
-                                    }
-
-                                    let settings = get_settings(&ah_for_qa);
-
-                                    if ready_for_final {
-                                        let qa_entries = match qa_clone
-                                            .list_entries_for_thread(&thread_id)
-                                        {
-                                            Ok(entries) => entries,
-                                            Err(e) => {
-                                                let _ = qa_clone.update_thread_question(
-                                                    &thread_id,
-                                                    QaThreadStatus::Error,
-                                                    pending_question.order_index,
-                                                    None,
-                                                    Some(e.to_string()),
-                                                );
-                                                return;
-                                            }
-                                        };
-
-                                        let report_transcript = if settings.post_process_cleanup_enabled {
-                                            match run_cleanup_step(
-                                                &ah_for_qa,
-                                                &settings,
-                                                &thread_id,
-                                                &transcript_text,
-                                            )
-                                            .await
-                                            {
-                                                Ok(cleaned) => cleaned,
-                                                Err(err) => {
-                                                    let _ = qa_clone.update_thread_question(
-                                                        &thread_id,
-                                                        QaThreadStatus::Error,
-                                                        pending_question.order_index,
-                                                        None,
-                                                        Some(err),
-                                                    );
-                                                    return;
-                                                }
-                                            }
-                                        } else {
-                                            transcript_text.clone()
-                                        };
-
-                                        let final_result = run_report_step(
-                                            &ah_for_qa,
-                                            &settings,
-                                            &thread_id,
-                                            &transcript_text,
-                                            &report_transcript,
-                                            &qa_entries,
-                                        )
-                                        .await;
-
-                                        match final_result {
-                                            Ok(narrative) => {
-                                                if let Err(e) = qa_clone.set_draft_narrative(
-                                                    &thread_id,
-                                                    narrative,
-                                                ) {
-                                                    error!(
-                                                        "Failed to set draft narrative: {}",
-                                                        e
-                                                    );
-                                                }
-                                            }
-                                            Err(err) => {
-                                                let _ = qa_clone.update_thread_question(
-                                                    &thread_id,
-                                                    QaThreadStatus::Error,
-                                                    pending_question.order_index,
-                                                    None,
-                                                    Some(err),
-                                                );
-                                            }
-                                        }
                                     }
 
                                     set_idle_like_tray_icon(&ah_for_qa);
