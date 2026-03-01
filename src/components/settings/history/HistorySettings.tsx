@@ -59,6 +59,12 @@ export const HistorySettings: React.FC = () => {
   const [moreMenuIndex, setMoreMenuIndex] = useState(0);
   const [isHeroDeleteArmed, setIsHeroDeleteArmed] = useState(false);
   const [isRecordingActive, setIsRecordingActive] = useState(false);
+  const [heroTypedAnswer, setHeroTypedAnswer] = useState("");
+  const [isSubmittingHeroTypedAnswer, setIsSubmittingHeroTypedAnswer] =
+    useState(false);
+  const [heroTypedAnswerError, setHeroTypedAnswerError] = useState<
+    string | null
+  >(null);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
@@ -484,6 +490,65 @@ export const HistorySettings: React.FC = () => {
     armAnswerThread(threadId);
   };
 
+  const handleSubmitHeroTypedAnswer = useCallback(async () => {
+    const threadId = heroQuestionEntry?.qa_thread_id ?? activeThreadId;
+    if (!threadId || isSubmittingHeroTypedAnswer) {
+      return;
+    }
+
+    const answer = heroTypedAnswer.trim();
+    if (!answer) {
+      setHeroTypedAnswerError(
+        t("settings.history.answerRequired", "Please enter an answer."),
+      );
+      return;
+    }
+
+    setHeroTypedAnswerError(null);
+    setIsSubmittingHeroTypedAnswer(true);
+
+    try {
+      if (isHeroArmed) {
+        setIsHeroArmed(false);
+        setArmedThreadId(null);
+        setHeroRecordError(null);
+        commands.clearQaAnswerThread().catch((error) => {
+          console.error("Failed to clear QA answer target:", error);
+        });
+      }
+
+      await invoke("submit_qa_text_answer", {
+        threadId,
+        answer,
+      });
+
+      setHeroTypedAnswer("");
+      setHeroRecordError(null);
+    } catch (error) {
+      console.error("Failed to submit typed QA answer:", error);
+      setHeroTypedAnswerError(
+        t(
+          "settings.history.answerSubmitError",
+          "Failed to submit answer. Please try again.",
+        ),
+      );
+    } finally {
+      setIsSubmittingHeroTypedAnswer(false);
+    }
+  }, [
+    activeThreadId,
+    heroQuestionEntry?.qa_thread_id,
+    heroTypedAnswer,
+    isHeroArmed,
+    isSubmittingHeroTypedAnswer,
+    t,
+  ]);
+
+  useEffect(() => {
+    setHeroTypedAnswer("");
+    setHeroTypedAnswerError(null);
+  }, [activeThreadId, currentQuestionText]);
+
   const handleCancelHeroArm = useCallback(() => {
     setIsHeroArmed(false);
     setArmedThreadId(null);
@@ -846,12 +911,10 @@ export const HistorySettings: React.FC = () => {
     return (
       <div className="max-w-3xl w-full mx-auto space-y-6">
         <div className="space-y-2">
-          <div className="px-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-                {t("settings.history.title")}
-              </h2>
-            </div>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-text">
+              {t("settings.history.title")}
+            </h2>
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -867,12 +930,10 @@ export const HistorySettings: React.FC = () => {
     return (
       <div className="max-w-3xl w-full mx-auto space-y-6">
         <div className="space-y-2">
-          <div className="px-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-                {t("settings.history.title")}
-              </h2>
-            </div>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-text">
+              {t("settings.history.title")}
+            </h2>
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -887,12 +948,10 @@ export const HistorySettings: React.FC = () => {
   return (
     <div ref={containerRef} className="max-w-3xl w-full mx-auto space-y-6">
       <div className="space-y-2">
-        <div className="px-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-              {t("settings.history.title")}
-            </h2>
-          </div>
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-semibold text-text">
+            {t("settings.history.title")}
+          </h2>
         </div>
         {selectedEntry ? (
           <div className="recordings-hero rounded-lg border border-mid-gray/30 bg-background p-6 shadow-md">
@@ -1015,7 +1074,43 @@ export const HistorySettings: React.FC = () => {
                         "Waiting for next question...",
                       )}
                   </div>
-                  <div className="mt-4">
+                  <div className="mt-4 space-y-3">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        type="text"
+                        value={heroTypedAnswer}
+                        onChange={(event) => {
+                          setHeroTypedAnswer(event.target.value);
+                          if (heroTypedAnswerError) {
+                            setHeroTypedAnswerError(null);
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleSubmitHeroTypedAnswer();
+                          }
+                        }}
+                        placeholder={t(
+                          "settings.history.typeAnswerPlaceholder",
+                          "Type your answer",
+                        )}
+                        className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+                        disabled={isSubmittingHeroTypedAnswer}
+                      />
+                      <Button
+                        onClick={() => void handleSubmitHeroTypedAnswer()}
+                        disabled={
+                          isSubmittingHeroTypedAnswer ||
+                          heroTypedAnswer.trim().length === 0
+                        }
+                        className="whitespace-nowrap"
+                      >
+                        {isSubmittingHeroTypedAnswer
+                          ? t("settings.history.confirmingAnswer", "Confirming...")
+                          : t("settings.history.confirmAnswer", "Confirm")}
+                      </Button>
+                    </div>
                     <div className="flex flex-wrap items-center gap-3">
                       <Button
                         onClick={handleAnswerNextQuestion}
@@ -1050,6 +1145,9 @@ export const HistorySettings: React.FC = () => {
                     <div className="mt-2 text-xs text-text/60">
                       {answerHotkeyInstruction}
                     </div>
+                    {heroTypedAnswerError ? (
+                      <div className="text-xs text-red-300">{heroTypedAnswerError}</div>
+                    ) : null}
                   </div>
                   {heroRecordError ? (
                     <div className="pt-3 text-xs text-red-300">
@@ -1406,6 +1504,13 @@ export const HistoryEntryComponent = React.forwardRef<
       null,
     );
     const [armedQuestionKey, setArmedQuestionKey] = useState<string | null>(null);
+    const [typedAnswersByQuestionKey, setTypedAnswersByQuestionKey] = useState<
+      Record<string, string>
+    >({});
+    const [submittingQuestionKey, setSubmittingQuestionKey] = useState<
+      string | null
+    >(null);
+    const [typedAnswerError, setTypedAnswerError] = useState<string | null>(null);
     const notAnsweredLabel = "Not yet answered.";
     const canRegenerateQuestions = Boolean(entry.qa_thread_id);
     const canRegenerateNarrative = Boolean(entry.qa_thread_id);
@@ -2054,14 +2159,74 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
       setArmedQuestionKey(questionKey);
+      setTypedAnswerError(null);
       onArmQuestion(entry.qa_thread_id);
     }, [entry.qa_thread_id, onArmQuestion]);
+
+    const handleSubmitTypedAnswer = useCallback(
+      async (questionKey: string) => {
+        if (!entry.qa_thread_id) {
+          return;
+        }
+
+        const answer = (typedAnswersByQuestionKey[questionKey] ?? "").trim();
+        if (!answer) {
+          setTypedAnswerError(
+            t("settings.history.answerRequired", "Please enter an answer."),
+          );
+          return;
+        }
+
+        setTypedAnswerError(null);
+        setSubmittingQuestionKey(questionKey);
+
+        try {
+          if (isQuestionArmActive && armedQuestionKey === questionKey) {
+            onCancelQuestionArm?.();
+          }
+
+          await invoke("submit_qa_text_answer", {
+            threadId: entry.qa_thread_id,
+            answer,
+          });
+
+          setTypedAnswersByQuestionKey((prev) => ({
+            ...prev,
+            [questionKey]: "",
+          }));
+        } catch (error) {
+          console.error("Failed to submit typed QA answer:", error);
+          setTypedAnswerError(
+            t(
+              "settings.history.answerSubmitError",
+              "Failed to submit answer. Please try again.",
+            ),
+          );
+        } finally {
+          setSubmittingQuestionKey(null);
+        }
+      },
+      [
+        armedQuestionKey,
+        entry.qa_thread_id,
+        isQuestionArmActive,
+        onCancelQuestionArm,
+        t,
+        typedAnswersByQuestionKey,
+      ],
+    );
 
     useEffect(() => {
       if (!isQuestionArmActive) {
         setArmedQuestionKey(null);
       }
     }, [isQuestionArmActive]);
+
+    useEffect(() => {
+      setTypedAnswersByQuestionKey({});
+      setTypedAnswerError(null);
+      setSubmittingQuestionKey(null);
+    }, [entry.id]);
 
     const handleRegenerateNarrative = async () => {
       if (!entry.qa_thread_id || isRegeneratingNarrative) {
@@ -2347,40 +2512,93 @@ export const HistoryEntryComponent = React.forwardRef<
                             </span>
                           )}
                         </div>
-                        <div className="pt-1">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleArmQuestion(questionKey)}
-                            disabled={
-                              item.status === "answered" ||
-                              !entry.qa_thread_id ||
-                              isRecordingActive ||
-                              isQuestionArmActive
-                            }
-                          >
-                            {isRowArmed
-                              ? t(
-                                  "settings.history.waitingForHotkey",
-                                  "Waiting for hotkey...",
-                                )
-                              : t("settings.history.answerQuestion", "Answer Question")}
-                          </Button>
+                        <div className="pt-1 space-y-2">
                           {isRowArmed ? (
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                              <input
+                                type="text"
+                                value={typedAnswersByQuestionKey[questionKey] ?? ""}
+                                onChange={(event) => {
+                                  const value = event.target.value;
+                                  setTypedAnswersByQuestionKey((prev) => ({
+                                    ...prev,
+                                    [questionKey]: value,
+                                  }));
+                                  if (typedAnswerError) {
+                                    setTypedAnswerError(null);
+                                  }
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    void handleSubmitTypedAnswer(questionKey);
+                                  }
+                                }}
+                                placeholder={t(
+                                  "settings.history.typeAnswerPlaceholder",
+                                  "Type your answer",
+                                )}
+                                className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+                                disabled={submittingQuestionKey === questionKey}
+                              />
+                              <Button
+                                size="sm"
+                                onClick={() => void handleSubmitTypedAnswer(questionKey)}
+                                disabled={
+                                  submittingQuestionKey === questionKey ||
+                                  (typedAnswersByQuestionKey[questionKey] ?? "")
+                                    .trim()
+                                    .length === 0
+                                }
+                                className="whitespace-nowrap"
+                              >
+                                {submittingQuestionKey === questionKey
+                                  ? t(
+                                      "settings.history.confirmingAnswer",
+                                      "Confirming...",
+                                    )
+                                  : t("settings.history.confirmAnswer", "Confirm")}
+                              </Button>
+                            </div>
+                          ) : null}
+                          <div className="flex flex-wrap items-center gap-2">
                             <Button
                               size="sm"
-                              variant="ghost"
-                              onClick={onCancelQuestionArm}
-                              className="ml-2 text-text/70 hover:text-text"
+                              variant="secondary"
+                              onClick={() => handleArmQuestion(questionKey)}
+                              disabled={
+                                item.status === "answered" ||
+                                !entry.qa_thread_id ||
+                                isRecordingActive ||
+                                isQuestionArmActive
+                              }
                             >
-                              {t("settings.history.cancel", "Cancel")}
+                              {isRowArmed
+                                ? t(
+                                    "settings.history.waitingForHotkey",
+                                    "Waiting for hotkey...",
+                                  )
+                                : t("settings.history.answerQuestion", "Answer Question")}
                             </Button>
-                          ) : null}
+                            {isRowArmed ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={onCancelQuestionArm}
+                                className="text-text/70 hover:text-text"
+                              >
+                                {t("settings.history.cancel", "Cancel")}
+                              </Button>
+                            ) : null}
+                          </div>
                         </div>
                         {isRowArmed && answerHotkeyInstruction ? (
                           <div className="text-xs text-text/60">
                             {answerHotkeyInstruction}
                           </div>
+                        ) : null}
+                        {isRowArmed && typedAnswerError ? (
+                          <div className="text-xs text-red-300">{typedAnswerError}</div>
                         ) : null}
                         {isRowArmed && questionArmError ? (
                           <div className="text-xs text-red-300">{questionArmError}</div>

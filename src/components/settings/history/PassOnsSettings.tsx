@@ -54,6 +54,7 @@ const formatBriefBuiltAt = (builtAt: number, locale: string) => {
 
 export const PassOnsSettings: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState<PassOnPage>({
     items: [],
     offset: 0,
@@ -76,7 +77,7 @@ export const PassOnsSettings: React.FC = () => {
         query: {
           limit: PAGE_SIZE,
           offset,
-          query: null,
+          query: search.trim().length > 0 ? search.trim() : null,
           date_from: null,
           date_to: null,
         },
@@ -95,11 +96,38 @@ export const PassOnsSettings: React.FC = () => {
   }, [loadPassOns]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadPassOns(0, searchTerm);
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loadPassOns, searchTerm]);
+
+  useEffect(() => {
+    const resetHandler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ section?: string }>;
+      if (customEvent.detail?.section !== "passOns") {
+        return;
+      }
+
+      setSearchTerm("");
+      void loadPassOns(0, "");
+    };
+
+    window.addEventListener("history-list-reset-filter", resetHandler);
+    return () => {
+      window.removeEventListener("history-list-reset-filter", resetHandler);
+    };
+  }, [loadPassOns]);
+
+  useEffect(() => {
     let unlisten: (() => void) | undefined;
 
     void (async () => {
       unlisten = await listen("history-updated", () => {
-        void loadPassOns(page.offset, "");
+        void loadPassOns(page.offset, searchTerm);
       });
     })();
 
@@ -108,7 +136,7 @@ export const PassOnsSettings: React.FC = () => {
         unlisten();
       }
     };
-  }, [loadPassOns, page.offset]);
+  }, [loadPassOns, page.offset, searchTerm]);
 
   const handleCopyForRms = useCallback(async (entry: PassOnEntry) => {
     if (copyingPassOnId !== null) {
@@ -133,26 +161,26 @@ export const PassOnsSettings: React.FC = () => {
     try {
       setRetractingPassOnId(entryId);
       await invoke("retract_pass_on_history_entry", { id: entryId });
-      await loadPassOns(page.offset, "");
+      await loadPassOns(page.offset, searchTerm);
     } catch (error) {
       console.error("Failed to retract pass-on:", error);
     } finally {
       setRetractingPassOnId(null);
     }
-  }, [loadPassOns, page.offset, retractingPassOnId]);
+  }, [loadPassOns, page.offset, retractingPassOnId, searchTerm]);
 
   const onPrev = useCallback(() => {
     const nextOffset = Math.max(0, page.offset - PAGE_SIZE);
-    void loadPassOns(nextOffset, "");
-  }, [loadPassOns, page.offset]);
+    void loadPassOns(nextOffset, searchTerm);
+  }, [loadPassOns, page.offset, searchTerm]);
 
   const onNext = useCallback(() => {
     if (!page.has_next) {
       return;
     }
 
-    void loadPassOns(page.offset + PAGE_SIZE, "");
-  }, [loadPassOns, page.has_next, page.offset]);
+    void loadPassOns(page.offset + PAGE_SIZE, searchTerm);
+  }, [loadPassOns, page.has_next, page.offset, searchTerm]);
 
   const passOnsInWindow = useMemo(() => {
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -243,6 +271,16 @@ export const PassOnsSettings: React.FC = () => {
         <h2 className="text-lg font-semibold text-text">
           {t("settings.passOns.title", "Pass Ons")}
         </h2>
+      </div>
+
+      <div>
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder={t("settings.passOns.searchPlaceholder", "Search pass-ons")}
+          className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+        />
       </div>
 
       <section className="recordings-hero rounded-lg border border-mid-gray/30 p-6 shadow-md space-y-4">

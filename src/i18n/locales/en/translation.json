@@ -446,7 +446,7 @@
       }
     },
     "history": {
-      "title": "Recordings",
+      "title": "Field Notes",
       "openFolder": "Open Recordings Folder",
       "loading": "Loading recordings...",
       "empty": "No recordings yet. Start recording to build your list!",

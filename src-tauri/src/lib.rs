@@ -629,6 +629,7 @@ pub fn run() {
         commands::qa::get_qa_thread,
         commands::qa::arm_qa_answer_thread,
         commands::qa::clear_qa_answer_thread,
+        commands::qa::submit_qa_text_answer,
         commands::qa::set_active_thread,
         commands::qa::clear_active_thread,
         commands::qa::regenerate_qa_questions,

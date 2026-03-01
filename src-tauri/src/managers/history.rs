@@ -972,9 +972,12 @@ impl HistoryManager {
                WHERE h.record_state = 'archived'
                AND (?1 IS NULL
                     OR instr(h.transcription_text, ?1) > 0
-                    OR instr(COALESCE(h.post_processed_text, ''), ?1) > 0
-                    OR instr(COALESCE(h.transcript_clean, ''), ?1) > 0
-                    OR instr(h.title, ?1) > 0)
+                                        OR EXISTS (
+                                            SELECT 1
+                                            FROM report_versions rv
+                                            WHERE rv.history_entry_id = h.id
+                                                AND instr(COALESCE(rv.content, ''), ?1) > 0
+                                        ))
                AND (?2 IS NULL OR h.archived_at >= ?2)
                AND (?3 IS NULL OR h.archived_at <= ?3)
                ORDER BY h.timestamp DESC, h.id DESC
@@ -1169,9 +1172,7 @@ impl HistoryManager {
              WHERE record_state = 'passed_on'
                AND pass_on_at IS NOT NULL
                AND (?1 IS NULL
-                    OR instr(COALESCE(pass_on_narrative, ''), ?1) > 0
-                    OR instr(COALESCE(pass_on_officer_name, ''), ?1) > 0
-                    OR instr(title, ?1) > 0)
+                                        OR instr(COALESCE(pass_on_narrative, ''), ?1) > 0)
                AND (?2 IS NULL OR pass_on_at >= ?2)
                AND (?3 IS NULL OR pass_on_at <= ?3)
              ORDER BY pass_on_at DESC, id DESC

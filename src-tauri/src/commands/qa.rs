@@ -129,6 +129,88 @@ pub fn clear_qa_answer_thread(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 #[specta::specta]
+pub async fn submit_qa_text_answer(
+    app: AppHandle,
+    qa_manager: State<'_, Arc<QAManager>>,
+    tts_manager: State<'_, Arc<TtsManager>>,
+    thread_id: String,
+    answer: String,
+) -> Result<(), String> {
+    let trimmed_answer = answer.trim().to_string();
+    if trimmed_answer.is_empty() {
+        return Err("Answer cannot be empty".to_string());
+    }
+
+    let thread_record = qa_manager
+        .get_thread_record(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "QA thread not found".to_string())?;
+
+    let pending_question = qa_manager
+        .next_unanswered_question(&thread_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "No pending question to answer".to_string())?;
+
+    let question = pending_question.question.clone();
+
+    let inserted = qa_manager
+        .insert_qa_entry(
+            &thread_id,
+            pending_question.order_index,
+            Some(pending_question.id),
+            &question,
+            &trimmed_answer,
+        )
+        .map_err(|e| e.to_string())?;
+
+    if inserted {
+        let raw_block = QAManager::format_qa_append_block(&question, &trimmed_answer);
+        qa_manager
+            .append_to_transcript(thread_record.transcript_id, &raw_block)
+            .map_err(|e| e.to_string())?;
+    }
+
+    qa_manager
+        .mark_pending_question_answered(&thread_id, pending_question.id)
+        .map_err(|e| e.to_string())?;
+
+    tts_manager.delete_question_audio_cache(&thread_id, &question);
+
+    let next_pending = qa_manager
+        .next_unanswered_question(&thread_id)
+        .map_err(|e| e.to_string())?;
+    let ready_for_final = next_pending.is_none();
+    let thread_status = if ready_for_final {
+        QaThreadStatus::ReadyForFinal
+    } else {
+        QaThreadStatus::NeedsAnswer
+    };
+
+    if ready_for_final {
+        app.state::<QaAnswerState>().clear_active();
+    }
+
+    qa_manager
+        .update_thread_question(
+            &thread_id,
+            thread_status,
+            next_pending
+                .as_ref()
+                .map(|question| question.order_index)
+                .unwrap_or(pending_question.order_index),
+            next_pending
+                .as_ref()
+                .map(|question| question.question.clone()),
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+
+    set_idle_like_tray_icon(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn rerun_qa_thread(
     app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,

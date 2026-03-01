@@ -16,6 +16,7 @@ const PAGE_SIZE = 50;
 
 export const ArchiveSettings: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState<ArchivePage>({
     items: [],
     offset: 0,
@@ -32,7 +33,7 @@ export const ArchiveSettings: React.FC = () => {
         const result = await commands.listArchivedHistoryEntries({
           limit: PAGE_SIZE,
           offset,
-          query: null,
+          query: search.trim().length > 0 ? search.trim() : null,
           date_from: null,
           date_to: null,
         });
@@ -54,11 +55,38 @@ export const ArchiveSettings: React.FC = () => {
   }, [loadArchived]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadArchived(0, searchTerm);
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loadArchived, searchTerm]);
+
+  useEffect(() => {
+    const resetHandler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ section?: string }>;
+      if (customEvent.detail?.section !== "archive") {
+        return;
+      }
+
+      setSearchTerm("");
+      void loadArchived(0, "");
+    };
+
+    window.addEventListener("history-list-reset-filter", resetHandler);
+    return () => {
+      window.removeEventListener("history-list-reset-filter", resetHandler);
+    };
+  }, [loadArchived]);
+
+  useEffect(() => {
     let unlisten: (() => void) | undefined;
 
     void (async () => {
       unlisten = await listen("history-updated", () => {
-        void loadArchived(page.offset, "");
+        void loadArchived(page.offset, searchTerm);
       });
     })();
 
@@ -67,33 +95,33 @@ export const ArchiveSettings: React.FC = () => {
         unlisten();
       }
     };
-  }, [loadArchived, page.offset]);
+  }, [loadArchived, page.offset, searchTerm]);
 
   const onUnarchive = useCallback(
     async (id: number) => {
       try {
         const result = await commands.unarchiveHistoryEntry(id);
         if (result.status === "ok") {
-          await loadArchived(page.offset, "");
+          await loadArchived(page.offset, searchTerm);
         }
       } catch (error) {
         console.error("Failed to unarchive entry:", error);
       }
     },
-    [loadArchived, page.offset],
+    [loadArchived, page.offset, searchTerm],
   );
 
   const onPrev = useCallback(() => {
     const nextOffset = Math.max(0, page.offset - PAGE_SIZE);
-    void loadArchived(nextOffset, "");
-  }, [loadArchived, page.offset]);
+    void loadArchived(nextOffset, searchTerm);
+  }, [loadArchived, page.offset, searchTerm]);
 
   const onNext = useCallback(() => {
     if (!page.has_next) {
       return;
     }
-    void loadArchived(page.offset + PAGE_SIZE, "");
-  }, [loadArchived, page.has_next, page.offset]);
+    void loadArchived(page.offset + PAGE_SIZE, searchTerm);
+  }, [loadArchived, page.has_next, page.offset, searchTerm]);
 
   const rows = useMemo(() => page.items, [page.items]);
 
@@ -103,6 +131,16 @@ export const ArchiveSettings: React.FC = () => {
         <h2 className="text-lg font-semibold text-text">
           {t("settings.archive.title", "Archive")}
         </h2>
+      </div>
+
+      <div>
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder={t("settings.archive.searchPlaceholder", "Search archive")}
+          className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+        />
       </div>
 
       {loading && rows.length === 0 ? (
