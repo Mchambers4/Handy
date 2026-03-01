@@ -151,7 +151,7 @@ export const ArchiveSettings: React.FC = () => {
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-text/70">
           <p>{t("settings.archive.empty", "No archived transcripts yet.")}</p>
           <p className="text-xs text-text/60">
-            {t("settings.archive.emptyHint", "Archive items from Recordings to see them here.")}
+            {t("settings.archive.emptyHint", "Archive items from Field Notes to see them here.")}
           </p>
         </div>
       ) : (

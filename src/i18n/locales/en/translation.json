@@ -508,7 +508,7 @@
       "loading": "Loading archive...",
       "search": "Search archived transcripts",
       "empty": "No archived transcripts yet.",
-      "emptyHint": "Archive items from Recordings to see them here.",
+      "emptyHint": "Archive items from Field Notes to see them here.",
       "unarchive": "Unarchive",
       "previous": "Previous",
       "next": "Next"

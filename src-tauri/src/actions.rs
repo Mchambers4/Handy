@@ -10,7 +10,7 @@ use crate::local_llm::{
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::managers::qa::{
-    ActiveThreadState, QAManager, QaAnswerState, QaSessionAudioMode, QaThreadStatus,
+    ActiveThreadState, QAManager, QaAnswerState, QaEntry, QaSessionAudioMode, QaThreadStatus,
 };
 use crate::managers::tts::TtsManager;
 use crate::managers::transcription::TranscriptionManager;
@@ -122,6 +122,7 @@ pub(crate) async fn resolve_or_generate_cleanup_transcript(
     thread_id: &str,
     transcript_id: i64,
     transcript: &str,
+    qa_entries: &[QaEntry],
 ) -> Result<ResolvedCleanupTranscript, String> {
     let stored_data = history_manager
         .get_cleanup_transcript_data(transcript_id)
@@ -148,7 +149,7 @@ pub(crate) async fn resolve_or_generate_cleanup_transcript(
         });
     }
 
-    let raw_output = run_cleanup_step(app, settings, thread_id, transcript).await?;
+    let raw_output = run_cleanup_step(app, settings, thread_id, transcript, qa_entries).await?;
     let payload = parse_cleanup_payload(&raw_output);
     let cleaned_transcript = normalize_optional_trimmed(payload.transcript_clean.as_deref())
         .ok_or_else(|| "Cleanup prompt returned an empty output".to_string())?;
@@ -238,6 +239,7 @@ pub(crate) async fn run_cleanup_step(
     settings: &AppSettings,
     thread_id: &str,
     transcript: &str,
+    qa_entries: &[QaEntry],
 ) -> Result<String, String> {
     let prompt = resolve_post_process_prompt(settings, "cleanup", "Cleanup")?;
     let provider = settings
@@ -258,6 +260,7 @@ pub(crate) async fn run_cleanup_step(
             thread_id,
             &prompt,
             transcript,
+            qa_entries,
             &settings.username,
             &settings.rank,
             &settings.agency,
@@ -267,11 +270,12 @@ pub(crate) async fn run_cleanup_step(
         .map_err(|err| err.message);
     }
 
+    let qa_block = render_qa_block(qa_entries);
     let processed_prompt = render_prompt_template(
         &prompt,
         transcript,
         transcript,
-        "",
+        &qa_block,
         "",
         &settings.username,
         &settings.rank,
@@ -953,6 +957,7 @@ impl ShortcutAction for TranscribeAction {
                                         &thread_id,
                                         entry_id,
                                         &final_text_for_qa,
+                                        &[],
                                     )
                                     .await;
 

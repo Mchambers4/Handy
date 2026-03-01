@@ -344,6 +344,7 @@ pub async fn run_cleanup_prompt_server(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
     agency: &str,
@@ -354,11 +355,12 @@ pub async fn run_cleanup_prompt_server(
         cleanup_settings.max_tokens = 256;
     }
 
+    let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(
         prompt_template,
         transcript,
         transcript,
-        "",
+        &qa_block,
         "",
         username,
         rank,

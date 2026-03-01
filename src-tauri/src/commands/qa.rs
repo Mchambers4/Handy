@@ -256,6 +256,7 @@ pub async fn rerun_qa_thread(
         &thread_id,
         thread.transcript_id,
         &transcript_text,
+        &qa_entries,
     )
     .await
     .map_err(|err| err.to_string())?;
@@ -380,6 +381,7 @@ pub async fn regenerate_qa_questions(
         &thread_id,
         thread.transcript_id,
         &transcript_text,
+        &qa_entries,
     )
     .await
     .map_err(|err| err.to_string())?;
@@ -548,6 +550,7 @@ pub async fn regenerate_qa_narrative(
         &thread_id,
         thread.transcript_id,
         &transcript_text,
+        &qa_entries,
     )
     .await
     .map_err(|err| err.to_string())?;
