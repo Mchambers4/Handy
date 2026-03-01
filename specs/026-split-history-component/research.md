@@ -52,3 +52,8 @@
 ## Baseline Metrics (Phase 2)
 - `HistorySettings.tsx` measured line count: **2826** lines on 2026-03-01 after foundational queue-rendering wiring changes.
 - Parity intent: no user-visible behavior changes; extraction-only mechanics in progress.
+
+## Progress Metrics (Phase 4)
+- `HistorySettings.tsx` measured line count: **2294** lines on 2026-03-01 after entry panel extraction.
+- Reduction from Phase 2 baseline (2826): **532 lines (~18.8%)**.
+- Reduction target status for >=30% threshold: **not yet met** in this phase.

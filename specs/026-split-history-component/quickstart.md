@@ -82,3 +82,17 @@ Expected:
 - Wired `HistorySettings.tsx` to use extracted components while preserving existing callbacks and state ownership.
 - Ran `bunx tsc --noEmit` → PASS.
 - Ran `bun run vitest --run src/test/history/reviewUpdateDraftVersioning.test.tsx` → PASS (8 tests).
+
+### Phase 4 In Progress (2026-03-01)
+- Extracted follow-up Q&A expanded panel into `HistoryEntryFollowUpPanel.tsx`.
+- Extracted report version/editor expanded panel into `HistoryEntryReportPanel.tsx`.
+- Rewired `HistoryEntryComponent` to pass callback/state props to extracted panels with behavior preserved.
+- Ran `bunx tsc --noEmit` → PASS.
+- Ran `bun run vitest --run src/test/history/reviewUpdateDraftVersioning.test.tsx` → PASS (8 tests).
+- Ran `bun run lint` → PASS.
+
+### Phase 5–6 Static Verification (2026-03-01)
+- Verified more-menu accessibility semantics preserved in `HistoryHeroSection.tsx` (`aria-haspopup`, `aria-expanded`, `aria-controls`, `role=menu`, keyboard handlers).
+- Verified collapsed-entry keyboard activation semantics preserved in `HistorySettings.tsx` (`role=button`, `tabIndex`, `handleCollapsedKeyDown`).
+- Verified focus restoration/menu-item focus behavior remains in `HistorySettings.tsx`.
+- Reconciled command/event identifier parity against `contracts/history-screen-refactor.openapi.yaml`; no renames introduced in `HistorySettings.tsx`.

@@ -29,6 +29,8 @@ import { useReportVersions } from "@/hooks/useReportVersions";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
 import { HistoryHeroSection } from "./HistoryHeroSection";
+import { HistoryEntryFollowUpPanel } from "./HistoryEntryFollowUpPanel";
+import { HistoryEntryReportPanel } from "./HistoryEntryReportPanel";
 import { HistoryQueueGroupSection } from "./HistoryQueueGroupSection";
 import {
   HISTORY_QUEUE_GROUP_ORDER,
@@ -1479,7 +1481,9 @@ export const HistoryEntryComponent = React.forwardRef<
       }
     };
 
-    const showAiError = entry.qa_status === "error" && entry.qa_last_error;
+    const showAiError = Boolean(
+      entry.qa_status === "error" && entry.qa_last_error,
+    );
 
     const qaBlockPattern = /---\s*Q:\s*([\s\S]*?)\s*A:\s*([\s\S]*?)\s*---/g;
     const qaPairs = useMemo(() => {
@@ -2182,6 +2186,34 @@ export const HistoryEntryComponent = React.forwardRef<
       setSubmittingQuestionKey(null);
     }, [entry.id]);
 
+    const handleTypedAnswerChange = useCallback(
+      (questionKey: string, value: string) => {
+        setTypedAnswersByQuestionKey((prev) => ({
+          ...prev,
+          [questionKey]: value,
+        }));
+        if (typedAnswerError) {
+          setTypedAnswerError(null);
+        }
+      },
+      [typedAnswerError],
+    );
+
+    const handleTypedAnswerSubmit = useCallback(
+      (questionKey: string, pendingQuestionId?: number) => {
+        void handleSubmitTypedAnswer(questionKey, pendingQuestionId);
+      },
+      [handleSubmitTypedAnswer],
+    );
+
+    const handleDraftReportContentChange = useCallback(
+      (nextContent: string) => {
+        setDraftReportContent(nextContent);
+        setIsDraftDirty(nextContent.trim() !== selectedVersionContent.trim());
+      },
+      [selectedVersionContent],
+    );
+
     const handleRegenerateNarrative = async () => {
       if (!entry.qa_thread_id || isRegeneratingNarrative) {
         return;
@@ -2415,421 +2447,64 @@ export const HistoryEntryComponent = React.forwardRef<
               </div>
             </section>
 
-            {qaItems.length > 0 || canRegenerateQuestions ? (
-              <section className="space-y-2.5 border-t border-mid-gray/20 pt-4 text-text/85">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
-                    {t("settings.history.followUpLabel")}
-                  </div>
-                  {canRegenerateQuestions ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleRegenerateQuestions()}
-                      disabled={isRegeneratingQuestions}
-                    >
-                      {isRegeneratingQuestions
-                        ? t("settings.history.moreQuestionsLoading", "Generating...")
-                        : t(
-                            "settings.history.askFollowUpQuestions",
-                            "Ask Follow-Up Questions",
-                          )}
-                    </Button>
-                  ) : null}
-                </div>
-                {regenerateError ? (
-                  <div className="text-xs text-red-300">{regenerateError}</div>
-                ) : null}
-                {qaItems.length > 0 ? (
-                  <div className="space-y-1.5">
-                    {qaItems.map((item, index) => (
-                      (() => {
-                        const questionKey = `${item.question}-${index}`;
-                        const isRowArmed = isQuestionArmActive && armedQuestionKey === questionKey;
-                        return (
-                      <div
-                        key={questionKey}
-                        className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
-                      >
-                        {item.status ? (
-                          <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
-                            {item.status === "answered"
-                              ? t("settings.history.answeredLabel", "Answered")
-                              : t("settings.history.pendingLabel", "Pending")}
-                          </div>
-                        ) : null}
-                        <div className="text-sm text-text/90">
-                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                            {t("settings.history.questionPrefix")}
-                          </span>{" "}
-                          {item.question}
-                        </div>
-                        <div className="text-sm text-text/80">
-                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                            {t("settings.history.answerPrefix")}
-                          </span>{" "}
-                          {item.answer && item.answer.length > 0 ? (
-                            item.answer
-                          ) : (
-                            <span className="text-text/50">
-                              {notAnsweredLabel}
-                            </span>
-                          )}
-                        </div>
-                        <div className="pt-1 space-y-2">
-                          {isRowArmed ? (
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                              <input
-                                type="text"
-                                value={typedAnswersByQuestionKey[questionKey] ?? ""}
-                                onChange={(event) => {
-                                  const value = event.target.value;
-                                  setTypedAnswersByQuestionKey((prev) => ({
-                                    ...prev,
-                                    [questionKey]: value,
-                                  }));
-                                  if (typedAnswerError) {
-                                    setTypedAnswerError(null);
-                                  }
-                                }}
-                                onKeyDown={(event) => {
-                                  if (event.key === "Enter") {
-                                    event.preventDefault();
-                                    void handleSubmitTypedAnswer(
-                                      questionKey,
-                                      item.pendingQuestionId,
-                                    );
-                                  }
-                                }}
-                                placeholder={t(
-                                  "settings.history.typeAnswerPlaceholder",
-                                  "Type your answer",
-                                )}
-                                className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
-                                disabled={submittingQuestionKey === questionKey}
-                              />
-                              <Button
-                                size="sm"
-                                onClick={() =>
-                                  void handleSubmitTypedAnswer(
-                                    questionKey,
-                                    item.pendingQuestionId,
-                                  )
-                                }
-                                disabled={
-                                  submittingQuestionKey === questionKey ||
-                                  (typedAnswersByQuestionKey[questionKey] ?? "")
-                                    .trim()
-                                    .length === 0
-                                }
-                                className="whitespace-nowrap"
-                              >
-                                {submittingQuestionKey === questionKey
-                                  ? t(
-                                      "settings.history.confirmingAnswer",
-                                      "Confirming...",
-                                    )
-                                  : t("settings.history.confirmAnswer", "Confirm")}
-                              </Button>
-                            </div>
-                          ) : null}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => handleArmQuestion(questionKey)}
-                              disabled={
-                                !entry.qa_thread_id ||
-                                isRecordingActive ||
-                                isQuestionArmActive
-                              }
-                            >
-                              {isRowArmed
-                                ? t(
-                                    "settings.history.waitingForHotkey",
-                                    "Waiting for hotkey...",
-                                  )
-                                : t("settings.history.answerQuestion", "Answer Question")}
-                            </Button>
-                            {isRowArmed ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={onCancelQuestionArm}
-                                className="text-text/70 hover:text-text"
-                              >
-                                {t("settings.history.cancel", "Cancel")}
-                              </Button>
-                            ) : null}
-                          </div>
-                        </div>
-                        {isRowArmed && answerHotkeyInstruction ? (
-                          <div className="text-xs text-text/60">
-                            {answerHotkeyInstruction}
-                          </div>
-                        ) : null}
-                        {isRowArmed && typedAnswerError ? (
-                          <div className="text-xs text-red-300">{typedAnswerError}</div>
-                        ) : null}
-                        {isRowArmed && questionArmError ? (
-                          <div className="text-xs text-red-300">{questionArmError}</div>
-                        ) : null}
-                      </div>
-                        );
-                      })()
-                    ))}
-                  </div>
-                ) : null}
-                {showAiError ? (
-                  <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
-                    {entry.qa_last_error}
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
+            <HistoryEntryFollowUpPanel
+              qaItems={qaItems}
+              canRegenerateQuestions={canRegenerateQuestions}
+              isRegeneratingQuestions={isRegeneratingQuestions}
+              onRegenerateQuestions={() => void handleRegenerateQuestions()}
+              regenerateError={regenerateError}
+              showAiError={showAiError}
+              qaLastError={entry.qa_last_error}
+              isQuestionArmActive={isQuestionArmActive}
+              armedQuestionKey={armedQuestionKey}
+              typedAnswersByQuestionKey={typedAnswersByQuestionKey}
+              onTypedAnswerChange={handleTypedAnswerChange}
+              onSubmitTypedAnswer={handleTypedAnswerSubmit}
+              submittingQuestionKey={submittingQuestionKey}
+              hasQaThread={Boolean(entry.qa_thread_id)}
+              isRecordingActive={isRecordingActive}
+              onArmQuestion={handleArmQuestion}
+              onCancelQuestionArm={onCancelQuestionArm}
+              answerHotkeyInstruction={answerHotkeyInstruction}
+              typedAnswerError={typedAnswerError}
+              questionArmError={questionArmError}
+              notAnsweredLabel={notAnsweredLabel}
+            />
 
-            <section className="space-y-3 border-t border-mid-gray/20 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {isSelectedFinal
-                    ? t("settings.history.finalReportLabel", "Final Report")
-                    : t("settings.history.draftReportLabel")}
-                </div>
-                {shouldShowVersionSelector ? (
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor={`report-version-${entry.id}`}
-                      className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
-                    >
-                      {t("settings.history.viewVersions")}
-                    </label>
-                    <select
-                      id={`report-version-${entry.id}`}
-                      className="rounded border border-mid-gray/30 bg-background px-2 py-1 text-xs text-text/85"
-                      value={selectedVersionId ?? ""}
-                      onChange={(event) => void handleSelectVersion(event)}
-                      disabled={isLoadingVersions || reportVersions.length === 0}
-                    >
-                      {reportVersions.length === 0 ? (
-                        <option value="">{t("settings.history.draftReportLabel")}</option>
-                      ) : (
-                        reportVersions.map((version) => (
-                          <option key={version.id} value={version.id}>
-                            {`Version ${version.version_number} (${ 
-                              version.status === "final"
-                                ? version.id === latestFinalVersionId
-                                  ? t("settings.history.finalTag", "Final")
-                                  : t(
-                                      "settings.history.previousFinalTag",
-                                      "Previous Final",
-                                    )
-                                : version.id === currentDraft?.id
-                                  ? t(
-                                      "settings.history.currentDraftTag",
-                                      "Current Draft",
-                                    )
-                                  : t("settings.history.draftTag", "Draft")
-                            })`}
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  </div>
-                ) : null}
-              </div>
-              {reportVersionError ? (
-                <div className="text-xs text-red-300">{reportVersionError}</div>
-              ) : null}
-              <textarea
-                value={draftReportContent}
-                onChange={(event) => {
-                  const nextContent = event.target.value;
-                  setDraftReportContent(nextContent);
-                  setIsDraftDirty(
-                    nextContent.trim() !== selectedVersionContent.trim(),
-                  );
-                }}
-                readOnly={isSelectedFinal || isOlderDraftSelected}
-                rows={8}
-                className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
-              />
-              {isSelectedFinal ? (
-                <div className="text-xs text-text/60">
-                  {t(
-                    "settings.history.finalVersionReadOnly",
-                    "Final versions are read-only.",
-                  )}
-                </div>
-              ) : null}
-              {isOlderDraftSelected ? (
-                <div className="text-xs text-text/60">
-                  {t(
-                    "settings.history.olderDraftReadOnlyHelper",
-                    "Viewing an earlier draft. Continue from this draft to make changes.",
-                  )}
-                </div>
-              ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                {shouldShowInitialRewriteDraft ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void handleRegenerateNarrative()}
-                    disabled={isRegeneratingNarrative || isLoadingVersions}
-                  >
-                    {isRegeneratingNarrative
-                      ? t(
-                          "settings.history.regenerateNarrativeLoading",
-                          "Regenerating...",
-                        )
-                      : t("settings.history.createDraft", "Create Draft")}
-                  </Button>
-                ) : null}
-                {isCurrentDraftSelected ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleFinalizeReport()}
-                      disabled={
-                        isFinalizingReport ||
-                        isSavingDraft ||
-                        draftReportContent.trim().length === 0 ||
-                        isSaveDraftEnabled
-                      }
-                    >
-                      {isFinalizingReport
-                        ? t("settings.history.finalizing", "Finalizing...")
-                        : t("settings.history.finalizeReport")}
-                    </Button>
-                    {canRegenerateNarrative ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void handleRegenerateNarrative()}
-                        disabled={isRegeneratingNarrative || isSaveDraftEnabled}
-                      >
-                        {isRegeneratingNarrative
-                          ? t(
-                              "settings.history.regenerateNarrativeLoading",
-                              "Regenerating...",
-                            )
-                          : t("settings.history.updateDraft", "Update Draft")}
-                      </Button>
-                    ) : null}
-                    <Button
-                      size="sm"
-                      className="ml-auto"
-                      onClick={() => void handleSaveDraft()}
-                      disabled={!isSaveDraftEnabled}
-                    >
-                      {isSavingDraft
-                        ? t("settings.history.saving", "Saving...")
-                        : t("settings.history.saveDraft")}
-                    </Button>
-                  </>
-                ) : null}
-                {isOlderDraftSelected ? (
-                  <>
-                    <Button
-                      size="sm"
-                      title={t(
-                        "settings.history.onlyCurrentDraftEditable",
-                        "Only the current draft can be edited.",
-                      )}
-                      disabled={true}
-                    >
-                      {t("settings.history.saveDraft")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      title={t(
-                        "settings.history.onlyCurrentDraftEditable",
-                        "Only the current draft can be edited.",
-                      )}
-                      disabled={true}
-                    >
-                      {t("settings.history.finalizeReport")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="ml-auto"
-                      onClick={() => void handleContinueFromThisDraft()}
-                      disabled={isMakingEditableCopy}
-                    >
-                      {isMakingEditableCopy
-                        ? t("settings.history.saving", "Saving...")
-                        : t(
-                            "settings.history.continueFromThisDraft",
-                            "Continue From This Draft",
-                          )}
-                    </Button>
-                  </>
-                ) : null}
-                {isSelectedFinal ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void handleMakeEditableCopy()}
-                    disabled={
-                      isMakingEditableCopy ||
-                      isSavingDraft ||
-                      isFinalizingReport ||
-                      !hasSelectedVersion
-                    }
-                  >
-                    {t("settings.history.makeEditableCopy", "Start New Draft")}
-                  </Button>
-                ) : null}
-                {isSelectedFinal && canRegenerateNarrative ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void handleRegenerateNarrative()}
-                    disabled={isRegeneratingNarrative}
-                    className="text-text/70"
-                  >
-                    {isRegeneratingNarrative
-                      ? t(
-                          "settings.history.regenerateNarrativeLoading",
-                          "Regenerating...",
-                        )
-                      : t("settings.history.updateDraft", "Update Draft")}
-                  </Button>
-                ) : null}
-                {isSelectedFinal ? (
-                  <Button
-                    size="sm"
-                    className="ml-auto"
-                    data-testid={`send-pass-on-${entry.id}`}
-                    onClick={() => void handleSendPassOn()}
-                    disabled={
-                      isSubmittingPassOn ||
-                      passOnUiState === "sending" ||
-                      passOnUiState === "sent" ||
-                      passOnStatus === "queued" ||
-                      !sendTargetFinalVersionId
-                    }
-                  >
-                    {passOnUiState === "sending"
-                      ? t("settings.history.sending", "Sending...")
-                      : passOnUiState === "sent"
-                        ? t("settings.history.passOnSent", "Pass-On Sent")
-                        : t("settings.history.sendPassOn")}
-                  </Button>
-                ) : null}
-                {passOnUiState === "sent" ? (
-                  <span
-                    data-testid={`pass-on-status-${entry.id}`}
-                    className="text-xs text-text/60 uppercase tracking-[0.12em]"
-                  >
-                    {t("settings.history.passOnSent", "Pass-On Sent")}
-                  </span>
-                ) : null}
-              </div>
-            </section>
+            <HistoryEntryReportPanel
+              entryId={entry.id}
+              isSelectedFinal={isSelectedFinal}
+              shouldShowVersionSelector={shouldShowVersionSelector}
+              selectedVersionId={selectedVersionId}
+              isLoadingVersions={isLoadingVersions}
+              reportVersions={reportVersions}
+              latestFinalVersionId={latestFinalVersionId}
+              currentDraftId={currentDraft?.id ?? null}
+              reportVersionError={reportVersionError}
+              draftReportContent={draftReportContent}
+              isOlderDraftSelected={isOlderDraftSelected}
+              isCurrentDraftSelected={isCurrentDraftSelected}
+              shouldShowInitialRewriteDraft={shouldShowInitialRewriteDraft}
+              isRegeneratingNarrative={isRegeneratingNarrative}
+              isSaveDraftEnabled={isSaveDraftEnabled}
+              isSavingDraft={isSavingDraft}
+              isFinalizingReport={isFinalizingReport}
+              canRegenerateNarrative={canRegenerateNarrative}
+              isMakingEditableCopy={isMakingEditableCopy}
+              hasSelectedVersion={hasSelectedVersion}
+              isSubmittingPassOn={isSubmittingPassOn}
+              passOnUiState={passOnUiState}
+              passOnStatus={passOnStatus}
+              sendTargetFinalVersionId={sendTargetFinalVersionId}
+              onSelectVersion={(event) => void handleSelectVersion(event)}
+              onDraftReportContentChange={handleDraftReportContentChange}
+              onRegenerateNarrative={() => void handleRegenerateNarrative()}
+              onFinalizeReport={() => void handleFinalizeReport()}
+              onSaveDraft={() => void handleSaveDraft()}
+              onContinueFromThisDraft={() => void handleContinueFromThisDraft()}
+              onMakeEditableCopy={() => void handleMakeEditableCopy()}
+              onSendPassOn={() => void handleSendPassOn()}
+            />
           </div>
         ) : (
           <div>

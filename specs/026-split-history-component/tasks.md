@@ -69,12 +69,12 @@
 
 ### Implementation for User Story 2
 
-- [ ] T016 [P] [US2] Extract follow-up Q&A expanded panel presentational section to `src/components/settings/history/HistoryEntryFollowUpPanel.tsx`
-- [ ] T017 [P] [US2] Extract draft/final report expanded panel presentational section to `src/components/settings/history/HistoryEntryReportPanel.tsx`
-- [ ] T018 [US2] Integrate extracted entry panels without changing exported API in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T019 [US2] Verify exact `HistoryEntryComponent` and `HistoryEntryActionsHandle` export/signature compatibility in `src/components/settings/history/HistorySettings.tsx`
+- [X] T016 [P] [US2] Extract follow-up Q&A expanded panel presentational section to `src/components/settings/history/HistoryEntryFollowUpPanel.tsx`
+- [X] T017 [P] [US2] Extract draft/final report expanded panel presentational section to `src/components/settings/history/HistoryEntryReportPanel.tsx`
+- [X] T018 [US2] Integrate extracted entry panels without changing exported API in `src/components/settings/history/HistorySettings.tsx`
+- [X] T019 [US2] Verify exact `HistoryEntryComponent` and `HistoryEntryActionsHandle` export/signature compatibility in `src/components/settings/history/HistorySettings.tsx`
 - [ ] T020 [US2] Update refactor notes with measured line-count reduction (>=30%) in `specs/026-split-history-component/research.md`
-- [ ] T021 [US2] Run type/lint validation commands referenced in `package.json` and record outcomes in `specs/026-split-history-component/quickstart.md`
+- [X] T021 [US2] Run type/lint validation commands referenced in `package.json` and record outcomes in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Maintainability and size goals met while preserving external compatibility.
 
@@ -88,9 +88,9 @@
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] Verify and preserve more-menu role/aria/keyboard handlers in `src/components/settings/history/HistoryHeroSection.tsx`
-- [ ] T023 [P] [US3] Verify and preserve collapsed-entry keyboard activation semantics in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T024 [US3] Verify focus restoration behavior after menu close in `src/components/settings/history/HistorySettings.tsx`
+- [X] T022 [US3] Verify and preserve more-menu role/aria/keyboard handlers in `src/components/settings/history/HistoryHeroSection.tsx`
+- [X] T023 [P] [US3] Verify and preserve collapsed-entry keyboard activation semantics in `src/components/settings/history/HistorySettings.tsx`
+- [X] T024 [US3] Verify focus restoration behavior after menu close in `src/components/settings/history/HistorySettings.tsx`
 - [ ] T025 [US3] Execute accessibility and keyboard smoke checks and document results in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Accessibility and interaction fidelity verified with no regressions.
@@ -101,7 +101,7 @@
 
 **Purpose**: Final parity lock and completion evidence across all stories.
 
-- [ ] T026 [P] Reconcile unchanged command/event contract list against `specs/026-split-history-component/contracts/history-screen-refactor.openapi.yaml`
+- [X] T026 [P] Reconcile unchanged command/event contract list against `specs/026-split-history-component/contracts/history-screen-refactor.openapi.yaml`
 - [ ] T027 [P] Run final end-to-end quickstart validation and log final sign-off in `specs/026-split-history-component/quickstart.md`
 - [ ] T028 Update implementation summary and completion notes in `specs/026-split-history-component/plan.md`
 
