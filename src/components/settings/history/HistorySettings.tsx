@@ -13,15 +13,19 @@ import { ChevronRight, ChevronUp } from "lucide-react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { toast } from "sonner";
 import {
   commands,
   type HistoryEntry,
+  type PassOnStatus,
   type QaThreadDetail,
+  type ReportVersionSummary,
 } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
 import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
+import { useReportVersions } from "@/hooks/useReportVersions";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
 
@@ -64,6 +68,10 @@ export const HistorySettings: React.FC = () => {
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousActiveRecordingId = useRef<number | null>(null);
+  const previousIsRecordingActiveRef = useRef(false);
+  const isHeroArmedRef = useRef(false);
+  const armedThreadIdRef = useRef<string | null>(null);
+  const isInterviewModeRef = useRef(false);
   const historyEntriesRef = useRef<HistoryEntry[]>([]);
   const lastAutoArmedThreadIdRef = useRef<string | null>(null);
   const {
@@ -79,6 +87,12 @@ export const HistorySettings: React.FC = () => {
   } = useHistoryUiStore();
 
   useAppendArmingSafety();
+
+  const clearHeroArmUiOnly = useCallback(() => {
+    setIsHeroArmed(false);
+    setArmedThreadId(null);
+    setHeroRecordError(null);
+  }, []);
 
   useEffect(() => {
     historyEntriesRef.current = historyEntries;
@@ -330,6 +344,18 @@ export const HistorySettings: React.FC = () => {
           if (!threadId) {
             return;
           }
+
+          if (
+            isHeroArmedRef.current &&
+            !isInterviewModeRef.current &&
+            armedThreadIdRef.current === threadId
+          ) {
+            clearHeroArmUiOnly();
+            commands.clearQaAnswerThread().catch((error) => {
+              console.error("Failed to clear QA answer target:", error);
+            });
+          }
+
           setQaThreadDetails((prev) => {
             if (!prev[threadId]) {
               return prev;
@@ -358,7 +384,7 @@ export const HistorySettings: React.FC = () => {
         }
       });
     };
-  }, [loadHistoryEntries]);
+  }, [clearHeroArmUiOnly, loadHistoryEntries]);
 
   useEffect(() => {
     let isMounted = true;
@@ -468,6 +494,12 @@ export const HistorySettings: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    isHeroArmedRef.current = isHeroArmed;
+    armedThreadIdRef.current = armedThreadId;
+    isInterviewModeRef.current = isInterviewMode;
+  }, [armedThreadId, isHeroArmed, isInterviewMode]);
+
+  useEffect(() => {
     if (!isInterviewMode || !selectedEntry) {
       return;
     }
@@ -489,14 +521,14 @@ export const HistorySettings: React.FC = () => {
     setInterviewMode,
   ]);
 
-  const handleEnterInterviewMode = () => {
-    if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
-      return;
-    }
-    setInterviewMode(true);
-    refreshArmTtl();
-    armAnswerThread(selectedEntry.qa_thread_id);
-  };
+  const handleArmSingleQuestion = useCallback(
+    (threadId: string) => {
+      setInterviewMode(false);
+      refreshArmTtl();
+      armAnswerThread(threadId);
+    },
+    [armAnswerThread, refreshArmTtl, setInterviewMode],
+  );
 
   const handleExitInterviewMode = useCallback(() => {
     setInterviewMode(false);
@@ -535,6 +567,17 @@ export const HistorySettings: React.FC = () => {
   }, [activeRecordingId, handleCancelHeroArm, isHeroArmed]);
 
   useEffect(() => {
+    const wasRecording = previousIsRecordingActiveRef.current;
+    const stoppedRecording = wasRecording && !isRecordingActive;
+
+    if (stoppedRecording && isHeroArmed && !isInterviewMode) {
+      clearHeroArmUiOnly();
+    }
+
+    previousIsRecordingActiveRef.current = isRecordingActive;
+  }, [clearHeroArmUiOnly, isHeroArmed, isInterviewMode, isRecordingActive]);
+
+  useEffect(() => {
     if (!isHeroArmed || !armedThreadId) {
       return;
     }
@@ -570,8 +613,11 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
-    const shouldStayArmed =
-      isInterviewMode && armedEntry.qa_thread_id === activeThreadId;
+    if (!isInterviewMode) {
+      return;
+    }
+
+    const shouldStayArmed = armedEntry.qa_thread_id === activeThreadId;
     if (!shouldStayArmed && armedEntry.qa_status !== "needs_answer") {
       setIsHeroArmed(false);
       setArmedThreadId(null);
@@ -740,16 +786,6 @@ export const HistorySettings: React.FC = () => {
     window.setTimeout(() => setCopyIndicator(null), 2000);
   }, [hasHeroNarrative]);
 
-  const handleHeroRegenerateNarrative = useCallback(() => {
-    activeEntryActionsRef.current?.regenerateNarrative();
-    closeMoreMenu();
-  }, [closeMoreMenu]);
-
-  const handleHeroRegenerateQuestions = useCallback(() => {
-    activeEntryActionsRef.current?.regenerateQuestions();
-    closeMoreMenu();
-  }, [closeMoreMenu]);
-
   const handleHeroDeleteEntry = useCallback(() => {
     const nextArmed = activeEntryActionsRef.current?.deleteEntry() ?? false;
     setIsHeroDeleteArmed(nextArmed);
@@ -794,21 +830,6 @@ export const HistorySettings: React.FC = () => {
   }, [focusMenuItem, isMoreMenuOpen]);
 
   const moreMenuItems = [
-    {
-      key: "regenerate-narrative",
-      label: t("settings.history.regenerateNarrative", "Regenerate Narrative"),
-      onSelect: handleHeroRegenerateNarrative,
-      disabled: !canHeroRegenerate,
-    },
-    {
-      key: "generate-questions",
-      label: t(
-        "settings.history.generateNewQuestions",
-        "Generate New Questions",
-      ),
-      onSelect: handleHeroRegenerateQuestions,
-      disabled: !canHeroRegenerate,
-    },
     {
       key: "delete-entry",
       label: isHeroDeleteArmed
@@ -874,7 +895,7 @@ export const HistorySettings: React.FC = () => {
           </div>
         </div>
         {selectedEntry ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
+          <div className="recordings-hero rounded-lg border border-mid-gray/30 bg-background p-6 shadow-md">
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
@@ -894,8 +915,8 @@ export const HistorySettings: React.FC = () => {
                     <>
                       <div className="text-xs text-text/60">
                         {t(
-                          "settings.history.noFollowUp",
-                          "No follow-up questions.",
+                          "settings.history.followUpCompleteStatus",
+                          "No follow-ups needed.",
                         )}
                       </div>
                       <div className="text-[10px] text-text/50">
@@ -913,7 +934,7 @@ export const HistorySettings: React.FC = () => {
                   >
                     {copyIndicator === "narrative"
                       ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyNarrative")}
+                      : t("settings.history.copyForRms")}
                   </Button>
                   <Button
                     size="sm"
@@ -924,7 +945,7 @@ export const HistorySettings: React.FC = () => {
                   >
                     {copyIndicator === "report"
                       ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyFullReport")}
+                      : t("settings.history.copyFullReportWithQa")}
                   </Button>
                   <div className="relative" ref={moreMenuRef}>
                     <button
@@ -964,37 +985,13 @@ export const HistorySettings: React.FC = () => {
                           role="menuitem"
                           ref={registerMoreMenuItem(0)}
                           onClick={moreMenuItems[0].onSelect}
-                          disabled={moreMenuItems[0].disabled}
-                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {moreMenuItems[0].label}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(1)}
-                          onClick={moreMenuItems[1].onSelect}
-                          disabled={moreMenuItems[1].disabled}
-                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {moreMenuItems[1].label}
-                        </button>
-                        <div
-                          role="separator"
-                          className="my-1 h-px bg-mid-gray/20"
-                        />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(2)}
-                          onClick={moreMenuItems[2].onSelect}
                           className={`w-full px-3 py-2 text-left text-sm transition-colors ${
                             isHeroDeleteArmed
                               ? "text-red-100 bg-red-500/15 border border-red-400/60"
                               : "text-red-200 hover:bg-red-500/10"
                           }`}
                         >
-                          {moreMenuItems[2].label}
+                          {moreMenuItems[0].label}
                         </button>
                       </div>
                     ) : null}
@@ -1077,9 +1074,6 @@ export const HistorySettings: React.FC = () => {
                       )}
                     </div>
                   </div>
-                  <Button onClick={handleEnterInterviewMode}>
-                    {t("settings.history.answerQuestions", "Answer questions")}
-                  </Button>
                   <div className="text-xs text-text/60">
                     {appendHotkeyInstruction}
                   </div>
@@ -1088,7 +1082,7 @@ export const HistorySettings: React.FC = () => {
             </div>
           </div>
         ) : needsAttentionCount > 0 ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+          <div className="recordings-hero rounded-lg border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.needsAttentionLabel", "Needs attention")}
             </div>
@@ -1112,7 +1106,7 @@ export const HistorySettings: React.FC = () => {
             </div>
           </div>
         ) : heroReadyEntry ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+          <div className="recordings-hero rounded-lg border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.readyLabel", "Nothing requires action.")}
             </div>
@@ -1151,6 +1145,15 @@ export const HistorySettings: React.FC = () => {
               onCopyContent={copyToClipboard}
               getAudioUrl={getAudioUrl}
               deleteAudio={archiveAudioEntry}
+              onArmQuestion={handleArmSingleQuestion}
+              isQuestionArmActive={
+                !isInterviewMode &&
+                isHeroArmed &&
+                armedThreadId === activeEntry.qa_thread_id
+              }
+              onCancelQuestionArm={handleCancelHeroArm}
+              answerHotkeyInstruction={answerHotkeyInstruction}
+              questionArmError={heroRecordError}
             />
           ) : null}
           {queueGroups.needsAttention.length > 0 ? (
@@ -1178,6 +1181,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1208,6 +1220,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1238,6 +1259,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1268,6 +1298,15 @@ export const HistorySettings: React.FC = () => {
                     onCopyContent={copyToClipboard}
                     getAudioUrl={getAudioUrl}
                     deleteAudio={archiveAudioEntry}
+                    onArmQuestion={handleArmSingleQuestion}
+                    isQuestionArmActive={
+                      !isInterviewMode &&
+                      isHeroArmed &&
+                      armedThreadId === entry.qa_thread_id
+                    }
+                    onCancelQuestionArm={handleCancelHeroArm}
+                    answerHotkeyInstruction={answerHotkeyInstruction}
+                    questionArmError={heroRecordError}
                   />
                 ))}
               </div>
@@ -1290,6 +1329,11 @@ interface HistoryEntryProps {
   onCopyContent: (text: string) => void;
   getAudioUrl: (fileName: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
+  onArmQuestion?: (threadId: string) => void;
+  isQuestionArmActive?: boolean;
+  onCancelQuestionArm?: () => void;
+  answerHotkeyInstruction?: string;
+  questionArmError?: string | null;
 }
 
 export const HistoryEntryComponent = React.forwardRef<
@@ -1308,10 +1352,23 @@ export const HistoryEntryComponent = React.forwardRef<
       onCopyContent,
       getAudioUrl,
       deleteAudio,
+      onArmQuestion,
+      isQuestionArmActive = false,
+      onCancelQuestionArm,
+      answerHotkeyInstruction,
+      questionArmError,
     },
     ref,
   ) => {
     const { t, i18n } = useTranslation();
+    const {
+      listVersions,
+      getVersion,
+      createFromLlm,
+      createFromManual,
+      finalizeVersion,
+      submitPassOn,
+    } = useReportVersions();
     const { settings } = useSettings();
     const [isDeleteArmed, setIsDeleteArmed] = useState(false);
     const deleteArmTimer = useRef<number | null>(null);
@@ -1323,9 +1380,35 @@ export const HistoryEntryComponent = React.forwardRef<
     const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
       string | null
     >(null);
+    const [reportVersions, setReportVersions] = useState<ReportVersionSummary[]>(
+      [],
+    );
+    const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
+      null,
+    );
+    const [selectedVersionStatus, setSelectedVersionStatus] = useState<
+      "draft" | "final" | null
+    >(null);
+    const [selectedVersionContent, setSelectedVersionContent] =
+      useState<string>("");
+    const [draftReportContent, setDraftReportContent] = useState<string>("");
+    const [isDraftDirty, setIsDraftDirty] = useState(false);
+    const [isLoadingVersions, setIsLoadingVersions] = useState(false);
+    const [isSavingDraft, setIsSavingDraft] = useState(false);
+    const [isFinalizingReport, setIsFinalizingReport] = useState(false);
+    const [isMakingEditableCopy, setIsMakingEditableCopy] = useState(false);
+    const [isSubmittingPassOn, setIsSubmittingPassOn] = useState(false);
+    const [passOnStatus, setPassOnStatus] = useState<PassOnStatus | null>(null);
+    const [passOnUiState, setPassOnUiState] = useState<
+      "idle" | "sending" | "sent"
+    >("idle");
+    const [reportVersionError, setReportVersionError] = useState<string | null>(
+      null,
+    );
+    const [armedQuestionKey, setArmedQuestionKey] = useState<string | null>(null);
     const notAnsweredLabel = "Not yet answered.";
-    const emptyNarrativeLabel = "No narrative yet";
     const canRegenerateQuestions = Boolean(entry.qa_thread_id);
+    const canRegenerateNarrative = Boolean(entry.qa_thread_id);
 
     const handleLoadAudio = useCallback(
       () => getAudioUrl(entry.file_name),
@@ -1467,17 +1550,194 @@ export const HistoryEntryComponent = React.forwardRef<
 
     const draftNarrativeText = (entry.draft_narrative ?? "").trim();
     const hasDraftNarrative = draftNarrativeText.length > 0;
-    const narrativeDisplayText = isNarrativeGenerating
-      ? emptyNarrativeLabel
-      : hasDraftNarrative
-        ? draftNarrativeText
-        : emptyNarrativeLabel;
+    const hasSelectedVersion = selectedVersionId !== null;
+    const isSelectedDraft = selectedVersionStatus === "draft";
+    const isSelectedFinal = selectedVersionStatus === "final";
+    const currentDraft = useMemo(() => {
+      const draftVersions = reportVersions.filter(
+        (version) => version.status === "draft",
+      );
+      if (draftVersions.length === 0) {
+        return null;
+      }
 
-    const handleCopyNarrative = () => {
-      if (!hasDraftNarrative) {
+      return [...draftVersions].sort((first, second) => {
+        if (first.version_number !== second.version_number) {
+          return second.version_number - first.version_number;
+        }
+        return second.created_at - first.created_at;
+      })[0];
+    }, [reportVersions]);
+    const isCurrentDraftSelected =
+      isSelectedDraft &&
+      selectedVersionId !== null &&
+      currentDraft?.id === selectedVersionId;
+    const isOlderDraftSelected =
+      isSelectedDraft &&
+      selectedVersionId !== null &&
+      currentDraft !== null &&
+      currentDraft.id !== selectedVersionId;
+    const latestFinalVersionId = useMemo(() => {
+      const finalVersions = reportVersions.filter(
+        (version) => version.status === "final",
+      );
+      if (finalVersions.length === 0) {
+        return null;
+      }
+
+      return [...finalVersions].sort(
+        (first, second) => second.version_number - first.version_number,
+      )[0].id;
+    }, [reportVersions]);
+    const sendTargetFinalVersionId = isSelectedFinal
+      ? selectedVersionId
+      : null;
+    const isSaveDraftEnabled =
+      isCurrentDraftSelected &&
+      !isSavingDraft &&
+      !isFinalizingReport &&
+      draftReportContent.trim().length > 0 &&
+      isDraftDirty;
+    const activeDraftContent = isDraftDirty
+      ? draftReportContent.trim()
+      : selectedVersionContent.trim();
+    const hasVersionDraftContent = activeDraftContent.length > 0;
+
+    const loadVersionById = useCallback(
+      async (versionId: string) => {
+        const version = await getVersion(versionId);
+        setSelectedVersionId(version.id);
+        setSelectedVersionStatus(version.status);
+        setSelectedVersionContent(version.content);
+        setDraftReportContent(version.content);
+        setIsDraftDirty(false);
+      },
+      [getVersion],
+    );
+
+    const loadReportVersions = useCallback(
+      async (preferredVersionId?: string) => {
+        setIsLoadingVersions(true);
+        setReportVersionError(null);
+        try {
+          const versions = await listVersions(entry.id);
+          setReportVersions(versions);
+
+          const defaultVersionId =
+            preferredVersionId ??
+            (selectedVersionId &&
+            versions.some((version) => version.id === selectedVersionId)
+              ? selectedVersionId
+              : versions[0]?.id ?? null);
+
+          if (defaultVersionId) {
+            await loadVersionById(defaultVersionId);
+            return;
+          }
+
+          setSelectedVersionId(null);
+          setSelectedVersionStatus(null);
+          setSelectedVersionContent(draftNarrativeText);
+          setDraftReportContent(draftNarrativeText);
+          setIsDraftDirty(false);
+        } catch (error) {
+          console.error("Failed to load report versions:", error);
+          setReportVersionError(
+            t(
+              "settings.history.reportVersionsLoadError",
+              "Failed to load report versions.",
+            ),
+          );
+        } finally {
+          setIsLoadingVersions(false);
+        }
+      },
+      [
+        draftNarrativeText,
+        entry.id,
+        listVersions,
+        loadVersionById,
+        selectedVersionId,
+        t,
+      ],
+    );
+
+    useEffect(() => {
+      setReportVersions([]);
+      setSelectedVersionId(null);
+      setSelectedVersionStatus(null);
+      setSelectedVersionContent(draftNarrativeText);
+      setDraftReportContent(draftNarrativeText);
+      setIsDraftDirty(false);
+      setPassOnStatus(null);
+      setPassOnUiState("idle");
+      setReportVersionError(null);
+    }, [entry.id, draftNarrativeText]);
+
+    useEffect(() => {
+      if (!isExpanded) {
         return;
       }
-      onCopyContent(draftNarrativeText);
+
+      void loadReportVersions();
+    }, [isExpanded, loadReportVersions]);
+
+    useEffect(() => {
+      if (!isExpanded) {
+        return;
+      }
+
+      let unlistenPassOn: (() => void) | null = null;
+      let unlistenVersions: (() => void) | null = null;
+
+      const setupListeners = async () => {
+        unlistenPassOn = await listen<{
+          history_entry_id: number;
+          status: PassOnStatus;
+          final_version_id?: string | null;
+        }>("pass-on-status-updated", (event) => {
+          if (event.payload.history_entry_id !== entry.id) {
+            return;
+          }
+
+          setPassOnStatus(event.payload.status);
+          if (event.payload.status === "failed" || event.payload.status === "cancelled") {
+            setPassOnUiState("idle");
+          }
+          if (event.payload.status === "sent") {
+            setPassOnUiState("sent");
+          }
+        });
+
+        unlistenVersions = await listen<{ history_entry_id: number }>(
+          "report-versions-updated",
+          (event) => {
+            if (event.payload.history_entry_id !== entry.id) {
+              return;
+            }
+
+            void loadReportVersions();
+          },
+        );
+      };
+
+      void setupListeners();
+
+      return () => {
+        if (unlistenPassOn) {
+          unlistenPassOn();
+        }
+        if (unlistenVersions) {
+          unlistenVersions();
+        }
+      };
+    }, [entry.id, isExpanded, loadReportVersions]);
+
+    const handleCopyNarrative = () => {
+      if (!hasVersionDraftContent) {
+        return;
+      }
+      onCopyContent(activeDraftContent);
     };
 
     type PipelineNodeState = "idle" | "active" | "done";
@@ -1493,6 +1753,11 @@ export const HistoryEntryComponent = React.forwardRef<
       qaItems.length > 0 ||
       Boolean(entry.qa_current_question) ||
       Boolean(threadDetail?.pending_questions?.length);
+    const shouldShowInitialRewriteDraft =
+      hasTranscript &&
+      !hasSelectedVersion &&
+      reportVersions.length === 0 &&
+      canRegenerateNarrative;
     const isAnalyzeActive = qaStatus === "captured" && !isManualIdleCaptured;
     const isAnalyzeDone =
       isManualIdleCaptured ||
@@ -1502,8 +1767,11 @@ export const HistoryEntryComponent = React.forwardRef<
       hasAnalyzeContext;
     const isDraftActive =
       isNarrativeGenerating ||
-      (qaStatus === "ready_for_final" && !hasDraftNarrative);
-    const isDraftDone = qaStatus === "draft_ready" || hasDraftNarrative;
+      isSavingDraft ||
+      isFinalizingReport ||
+      (qaStatus === "ready_for_final" && !hasVersionDraftContent);
+    const isDraftDone =
+      qaStatus === "draft_ready" || hasVersionDraftContent || hasDraftNarrative;
 
     const recordState: PipelineNodeState = isRecordingActive
       ? "active"
@@ -1544,7 +1812,7 @@ export const HistoryEntryComponent = React.forwardRef<
     };
 
     const handleCopyFullReport = () => {
-      if (!hasDraftNarrative) {
+      if (!hasVersionDraftContent) {
         return;
       }
       const sections: string[] = [];
@@ -1563,9 +1831,192 @@ export const HistoryEntryComponent = React.forwardRef<
           .join("\n\n");
         sections.push(`FOLLOW-UP Q&A\n${qaText}`);
       }
-      sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
+      sections.push(`DRAFT NARRATIVE\n${activeDraftContent}`);
 
       onCopyContent(sections.join("\n\n"));
+    };
+
+    const handleSelectVersion = async (
+      event: React.ChangeEvent<HTMLSelectElement>,
+    ) => {
+      const versionId = event.target.value;
+      if (!versionId || versionId === selectedVersionId) {
+        return;
+      }
+
+      setReportVersionError(null);
+      try {
+        await loadVersionById(versionId);
+      } catch (error) {
+        console.error("Failed to load selected report version:", error);
+        setReportVersionError(
+          t(
+            "settings.history.reportVersionLoadError",
+            "Failed to load selected version.",
+          ),
+        );
+      }
+    };
+
+    const handleSaveDraft = async () => {
+      const content = draftReportContent.trim();
+      if (!content || isSavingDraft) {
+        return;
+      }
+
+      setIsSavingDraft(true);
+      setReportVersionError(null);
+      try {
+        const result = await createFromManual({
+          historyEntryId: entry.id,
+          content,
+        });
+        await loadReportVersions(result.version_id);
+      } catch (error) {
+        console.error("Failed to save draft version:", error);
+        setReportVersionError(
+          t("settings.history.saveDraftError", "Failed to save draft."),
+        );
+      } finally {
+        setIsSavingDraft(false);
+      }
+    };
+
+    const handleMakeEditableCopy = async () => {
+      if (isMakingEditableCopy) {
+        return;
+      }
+
+      const sourceContent = selectedVersionContent.trim();
+      if (!sourceContent) {
+        return;
+      }
+
+      setIsMakingEditableCopy(true);
+      setReportVersionError(null);
+      try {
+        const result = await createFromManual({
+          historyEntryId: entry.id,
+          content: sourceContent,
+        });
+        await loadReportVersions(result.version_id);
+      } catch (error) {
+        console.error("Failed to create editable copy:", error);
+        setReportVersionError(
+          t(
+            "settings.history.makeEditableCopyError",
+            "Failed to create editable copy.",
+          ),
+        );
+      } finally {
+        setIsMakingEditableCopy(false);
+      }
+    };
+
+    const handleContinueFromThisDraft = async () => {
+      if (!isOlderDraftSelected || isMakingEditableCopy) {
+        return;
+      }
+
+      const sourceContent = selectedVersionContent.trim();
+      if (!sourceContent) {
+        return;
+      }
+
+      setIsMakingEditableCopy(true);
+      setReportVersionError(null);
+      try {
+        const result = await createFromManual({
+          historyEntryId: entry.id,
+          content: sourceContent,
+        });
+        await loadReportVersions(result.version_id);
+      } catch (error) {
+        console.error("Failed to continue from draft:", error);
+        setReportVersionError(
+          t(
+            "settings.history.continueFromDraftError",
+            "Failed to continue from this draft.",
+          ),
+        );
+      } finally {
+        setIsMakingEditableCopy(false);
+      }
+    };
+
+    const handleFinalizeReport = async () => {
+      if (isSelectedFinal || isFinalizingReport) {
+        return;
+      }
+
+      setIsFinalizingReport(true);
+      setReportVersionError(null);
+      try {
+        let sourceVersionId = selectedVersionId;
+
+        if (isDraftDirty || !sourceVersionId) {
+          const content = draftReportContent.trim();
+          if (!content) {
+            return;
+          }
+
+          const saved = await createFromManual({
+            historyEntryId: entry.id,
+            content,
+          });
+          sourceVersionId = saved.version_id;
+        }
+
+        if (!sourceVersionId) {
+          return;
+        }
+
+        const finalized = await finalizeVersion(sourceVersionId);
+        await loadReportVersions(finalized.version_id);
+      } catch (error) {
+        console.error("Failed to finalize report:", error);
+        setReportVersionError(
+          t(
+            "settings.history.finalizeReportError",
+            "Failed to finalize report.",
+          ),
+        );
+      } finally {
+        setIsFinalizingReport(false);
+      }
+    };
+
+    const handleSendPassOn = async () => {
+      if (!sendTargetFinalVersionId || isSubmittingPassOn) {
+        return;
+      }
+
+      if (passOnUiState === "sent") {
+        return;
+      }
+
+      setIsSubmittingPassOn(true);
+      setPassOnUiState("sending");
+      setReportVersionError(null);
+      try {
+        const status = await submitPassOn({
+          historyEntryId: entry.id,
+          finalVersionId: sendTargetFinalVersionId,
+        });
+        setPassOnStatus(status);
+        setPassOnUiState("sent");
+      } catch (error) {
+        console.error("Failed to send pass-on:", error);
+        setPassOnUiState("idle");
+        toast.error(
+          t("settings.history.sendPassOnError", "Failed to send pass-on."),
+        );
+        setReportVersionError(
+          t("settings.history.sendPassOnError", "Failed to send pass-on."),
+        );
+      } finally {
+        setIsSubmittingPassOn(false);
+      }
     };
 
     const handleRegenerateQuestions = async () => {
@@ -1592,6 +2043,20 @@ export const HistoryEntryComponent = React.forwardRef<
       }
     };
 
+    const handleArmQuestion = useCallback((questionKey: string) => {
+      if (!entry.qa_thread_id || !onArmQuestion) {
+        return;
+      }
+      setArmedQuestionKey(questionKey);
+      onArmQuestion(entry.qa_thread_id);
+    }, [entry.qa_thread_id, onArmQuestion]);
+
+    useEffect(() => {
+      if (!isQuestionArmActive) {
+        setArmedQuestionKey(null);
+      }
+    }, [isQuestionArmActive]);
+
     const handleRegenerateNarrative = async () => {
       if (!entry.qa_thread_id || isRegeneratingNarrative) {
         return;
@@ -1600,9 +2065,32 @@ export const HistoryEntryComponent = React.forwardRef<
       setIsRegeneratingNarrative(true);
       setRegenerateNarrativeError(null);
       try {
-        await invoke("regenerate_qa_narrative", {
-          threadId: entry.qa_thread_id,
+        const regenerateResult = await commands.regenerateQaNarrative(
+          entry.qa_thread_id,
+        );
+        if (regenerateResult.status === "error") {
+          throw new Error(regenerateResult.error);
+        }
+
+        const latestHistoryResult = await commands.getHistoryEntries();
+        if (latestHistoryResult.status === "error") {
+          throw new Error(latestHistoryResult.error);
+        }
+
+        const refreshedEntry = latestHistoryResult.data.find(
+          (historyEntry) => historyEntry.id === entry.id,
+        );
+        const generatedNarrative = refreshedEntry?.draft_narrative?.trim() ?? "";
+        if (generatedNarrative.length === 0) {
+          return;
+        }
+
+        const newVersion = await createFromLlm({
+          historyEntryId: entry.id,
+          content: generatedNarrative,
+          sourceType: "llm",
         });
+        await loadReportVersions(newVersion.version_id);
       } catch (error) {
         console.error("Failed to regenerate narrative:", error);
         setRegenerateNarrativeError(
@@ -1771,28 +2259,16 @@ export const HistoryEntryComponent = React.forwardRef<
         </button>
         {isExpanded ? (
           <div className="space-y-5">
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {t("settings.history.draftNarrativeLabel")}
-                </div>
-                {/* {isNarrativeGenerating ? (
-                  <span className="text-xs text-text/50">
-                    {t(
-                      "settings.history.regenerateNarrativeLoading",
-                      "Regenerating...",
-                    )}
-                  </span>
-                ) : null} */}
+            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
+              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
+                {t("settings.history.transcriptLabel")}
               </div>
-              {regenerateNarrativeError ? (
-                <div className="text-xs text-red-300">
-                  {regenerateNarrativeError}
-                </div>
-              ) : null}
-              <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {narrativeDisplayText}
+              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
+                {transcriptText.length > 0 ? transcriptText : "--"}
               </p>
+              <div className="pt-2">
+                <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+              </div>
             </section>
 
             {qaItems.length > 0 || canRegenerateQuestions ? (
@@ -1801,6 +2277,21 @@ export const HistoryEntryComponent = React.forwardRef<
                   <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
                     {t("settings.history.followUpLabel")}
                   </div>
+                  {canRegenerateQuestions ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleRegenerateQuestions()}
+                      disabled={isRegeneratingQuestions}
+                    >
+                      {isRegeneratingQuestions
+                        ? t("settings.history.moreQuestionsLoading", "Generating...")
+                        : t(
+                            "settings.history.askFollowUpQuestions",
+                            "Ask Follow-Up Questions",
+                          )}
+                    </Button>
+                  ) : null}
                 </div>
                 {regenerateError ? (
                   <div className="text-xs text-red-300">{regenerateError}</div>
@@ -1808,8 +2299,12 @@ export const HistoryEntryComponent = React.forwardRef<
                 {qaItems.length > 0 ? (
                   <div className="space-y-1.5">
                     {qaItems.map((item, index) => (
+                      (() => {
+                        const questionKey = `${item.question}-${index}`;
+                        const isRowArmed = isQuestionArmActive && armedQuestionKey === questionKey;
+                        return (
                       <div
-                        key={`${item.question}-${index}`}
+                        key={questionKey}
                         className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
                       >
                         {item.status ? (
@@ -1837,7 +2332,47 @@ export const HistoryEntryComponent = React.forwardRef<
                             </span>
                           )}
                         </div>
+                        <div className="pt-1">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleArmQuestion(questionKey)}
+                            disabled={
+                              item.status === "answered" ||
+                              !entry.qa_thread_id ||
+                              isRecordingActive ||
+                              isQuestionArmActive
+                            }
+                          >
+                            {isRowArmed
+                              ? t(
+                                  "settings.history.waitingForHotkey",
+                                  "Waiting for hotkey...",
+                                )
+                              : t("settings.history.answerQuestion", "Answer Question")}
+                          </Button>
+                          {isRowArmed ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={onCancelQuestionArm}
+                              className="ml-2 text-text/70 hover:text-text"
+                            >
+                              {t("settings.history.cancel", "Cancel")}
+                            </Button>
+                          ) : null}
+                        </div>
+                        {isRowArmed && answerHotkeyInstruction ? (
+                          <div className="text-xs text-text/60">
+                            {answerHotkeyInstruction}
+                          </div>
+                        ) : null}
+                        {isRowArmed && questionArmError ? (
+                          <div className="text-xs text-red-300">{questionArmError}</div>
+                        ) : null}
                       </div>
+                        );
+                      })()
                     ))}
                   </div>
                 ) : null}
@@ -1849,18 +2384,246 @@ export const HistoryEntryComponent = React.forwardRef<
               </section>
             ) : null}
 
-            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
-                {t("settings.history.transcriptLabel")}
+            <section className="space-y-3 border-t border-mid-gray/20 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
+                  {isSelectedFinal
+                    ? t("settings.history.finalReportLabel", "Final Report")
+                    : t("settings.history.draftReportLabel")}
+                </div>
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor={`report-version-${entry.id}`}
+                    className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
+                  >
+                    {t("settings.history.viewVersions")}
+                  </label>
+                  <select
+                    id={`report-version-${entry.id}`}
+                    className="rounded border border-mid-gray/30 bg-background px-2 py-1 text-xs text-text/85"
+                    value={selectedVersionId ?? ""}
+                    onChange={(event) => void handleSelectVersion(event)}
+                    disabled={isLoadingVersions || reportVersions.length === 0}
+                  >
+                    {reportVersions.length === 0 ? (
+                      <option value="">{t("settings.history.draftReportLabel")}</option>
+                    ) : (
+                      reportVersions.map((version) => (
+                        <option key={version.id} value={version.id}>
+                          {`Version ${version.version_number} (${
+                            version.status === "final"
+                              ? version.id === latestFinalVersionId
+                                ? t("settings.history.finalTag", "Final")
+                                : t(
+                                    "settings.history.previousFinalTag",
+                                    "Previous Final",
+                                  )
+                              : version.id === currentDraft?.id
+                                ? t(
+                                    "settings.history.currentDraftTag",
+                                    "Current Draft",
+                                  )
+                                : t("settings.history.draftTag", "Draft")
+                          })`}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
               </div>
-              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {transcriptText.length > 0 ? transcriptText : "--"}
-              </p>
+              {reportVersionError ? (
+                <div className="text-xs text-red-300">{reportVersionError}</div>
+              ) : null}
+              <textarea
+                value={draftReportContent}
+                onChange={(event) => {
+                  const nextContent = event.target.value;
+                  setDraftReportContent(nextContent);
+                  setIsDraftDirty(
+                    nextContent.trim() !== selectedVersionContent.trim(),
+                  );
+                }}
+                readOnly={isSelectedFinal || isOlderDraftSelected}
+                rows={8}
+                className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
+              />
+              {isSelectedFinal ? (
+                <div className="text-xs text-text/60">
+                  {t(
+                    "settings.history.finalVersionReadOnly",
+                    "Final versions are read-only.",
+                  )}
+                </div>
+              ) : null}
+              {isOlderDraftSelected ? (
+                <div className="text-xs text-text/60">
+                  {t(
+                    "settings.history.olderDraftReadOnlyHelper",
+                    "Viewing an earlier draft. Continue from this draft to make changes.",
+                  )}
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {shouldShowInitialRewriteDraft ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleRegenerateNarrative()}
+                    disabled={isRegeneratingNarrative || isLoadingVersions}
+                  >
+                    {isRegeneratingNarrative
+                      ? t(
+                          "settings.history.regenerateNarrativeLoading",
+                          "Regenerating...",
+                        )
+                      : t("settings.history.updateDraft", "Update Draft")}
+                  </Button>
+                ) : null}
+                {isCurrentDraftSelected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleFinalizeReport()}
+                      disabled={
+                        isFinalizingReport ||
+                        isSavingDraft ||
+                        draftReportContent.trim().length === 0 ||
+                        isSaveDraftEnabled
+                      }
+                    >
+                      {isFinalizingReport
+                        ? t("settings.history.finalizing", "Finalizing...")
+                        : t("settings.history.finalizeReport")}
+                    </Button>
+                    {canRegenerateNarrative ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void handleRegenerateNarrative()}
+                        disabled={isRegeneratingNarrative || isSaveDraftEnabled}
+                      >
+                        {isRegeneratingNarrative
+                          ? t(
+                              "settings.history.regenerateNarrativeLoading",
+                              "Regenerating...",
+                            )
+                          : t("settings.history.updateDraft", "Update Draft")}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      className="ml-auto"
+                      onClick={() => void handleSaveDraft()}
+                      disabled={!isSaveDraftEnabled}
+                    >
+                      {isSavingDraft
+                        ? t("settings.history.saving", "Saving...")
+                        : t("settings.history.saveDraft")}
+                    </Button>
+                  </>
+                ) : null}
+                {isOlderDraftSelected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      title={t(
+                        "settings.history.onlyCurrentDraftEditable",
+                        "Only the current draft can be edited.",
+                      )}
+                      disabled={true}
+                    >
+                      {t("settings.history.saveDraft")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      title={t(
+                        "settings.history.onlyCurrentDraftEditable",
+                        "Only the current draft can be edited.",
+                      )}
+                      disabled={true}
+                    >
+                      {t("settings.history.finalizeReport")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="ml-auto"
+                      onClick={() => void handleContinueFromThisDraft()}
+                      disabled={isMakingEditableCopy}
+                    >
+                      {isMakingEditableCopy
+                        ? t("settings.history.saving", "Saving...")
+                        : t(
+                            "settings.history.continueFromThisDraft",
+                            "Continue From This Draft",
+                          )}
+                    </Button>
+                  </>
+                ) : null}
+                {isSelectedFinal ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleMakeEditableCopy()}
+                    disabled={
+                      isMakingEditableCopy ||
+                      isSavingDraft ||
+                      isFinalizingReport ||
+                      !hasSelectedVersion
+                    }
+                  >
+                    {t("settings.history.makeEditableCopy", "Start New Draft")}
+                  </Button>
+                ) : null}
+                {isSelectedFinal && canRegenerateNarrative ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void handleRegenerateNarrative()}
+                    disabled={isRegeneratingNarrative}
+                    className="text-text/70"
+                  >
+                    {isRegeneratingNarrative
+                      ? t(
+                          "settings.history.regenerateNarrativeLoading",
+                          "Regenerating...",
+                        )
+                      : t("settings.history.updateDraft", "Update Draft")}
+                  </Button>
+                ) : null}
+                {isSelectedFinal ? (
+                  <Button
+                    size="sm"
+                    className="ml-auto"
+                    data-testid={`send-pass-on-${entry.id}`}
+                    onClick={() => void handleSendPassOn()}
+                    disabled={
+                      isSubmittingPassOn ||
+                      passOnUiState === "sending" ||
+                      passOnUiState === "sent" ||
+                      passOnStatus === "queued" ||
+                      !sendTargetFinalVersionId
+                    }
+                  >
+                    {passOnUiState === "sending"
+                      ? t("settings.history.sending", "Sending...")
+                      : passOnUiState === "sent"
+                        ? t("settings.history.passOnSent", "Pass-On Sent")
+                        : t("settings.history.sendPassOn")}
+                  </Button>
+                ) : null}
+                {passOnUiState === "sent" ? (
+                  <span
+                    data-testid={`pass-on-status-${entry.id}`}
+                    className="text-xs text-text/60 uppercase tracking-[0.12em]"
+                  >
+                    {t("settings.history.passOnSent", "Pass-On Sent")}
+                  </span>
+                ) : null}
+              </div>
             </section>
-
-            <div className="border-t border-mid-gray/20 pt-3">
-              <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
-            </div>
           </div>
         ) : (
           <div>

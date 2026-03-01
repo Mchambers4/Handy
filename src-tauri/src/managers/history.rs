@@ -105,6 +105,49 @@ static MIGRATIONS: &[M] = &[
         "CREATE INDEX IF NOT EXISTS idx_transcription_history_archived_updated
          ON transcription_history(archived_at, updated_at DESC);",
     ),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS report_versions (
+            id TEXT PRIMARY KEY,
+            history_entry_id INTEGER NOT NULL,
+            version_number INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            source_type TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            manual_modified INTEGER NOT NULL DEFAULT 0,
+            metadata_json TEXT,
+            FOREIGN KEY(history_entry_id) REFERENCES transcription_history(id)
+        );",
+    ),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_report_versions_history_entry_id
+         ON report_versions(history_entry_id);",
+    ),
+    M::up(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_versions_history_entry_version
+         ON report_versions(history_entry_id, version_number);",
+    ),
+    M::up("ALTER TABLE transcription_history ADD COLUMN record_state TEXT NOT NULL DEFAULT 'active';"),
+    M::up(
+        "UPDATE transcription_history
+         SET record_state = CASE
+             WHEN archived_at IS NOT NULL THEN 'archived'
+             ELSE 'active'
+         END
+         WHERE record_state IS NULL OR record_state = '';",
+    ),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_transcription_history_record_state_updated
+         ON transcription_history(record_state, updated_at DESC);",
+    ),
+    M::up("ALTER TABLE transcription_history ADD COLUMN pass_on_at INTEGER;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN pass_on_officer_name TEXT;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN pass_on_narrative TEXT;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN pass_on_final_version_id TEXT;"),
+    M::up(
+        "CREATE INDEX IF NOT EXISTS idx_transcription_history_pass_on_at
+         ON transcription_history(pass_on_at DESC);",
+    ),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -143,6 +186,18 @@ pub struct ArchivedListQuery {
     pub query: Option<String>,
     pub date_from: Option<i64>,
     pub date_to: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct PassOnEntry {
+    pub id: i64,
+    pub title: String,
+    pub timestamp: i64,
+    pub updated_at: i64,
+    pub pass_on_at: i64,
+    pub officer_name: String,
+    pub narrative: String,
+    pub final_version_id: Option<String>,
 }
 
 impl HistoryManager {
@@ -536,7 +591,7 @@ impl HistoryManager {
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
              LEFT JOIN qa_threads q ON q.transcript_id = h.id
-             WHERE h.archived_at IS NULL
+               WHERE h.record_state = 'active'
              ORDER BY h.timestamp DESC"
         )?;
 
@@ -593,7 +648,7 @@ impl HistoryManager {
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
              INNER JOIN qa_threads q ON q.transcript_id = h.id
-             WHERE h.archived_at IS NULL
+             WHERE h.record_state = 'active'
                                 AND (
                                     q.status = 'needs_answer'
                                 OR EXISTS (
@@ -723,25 +778,33 @@ impl HistoryManager {
     }
 
     fn archive_entry_with_conn(conn: &Connection, id: i64) -> Result<bool> {
-        let existing: Option<Option<i64>> = conn
+        let existing_state: Option<String> = conn
             .query_row(
-                "SELECT archived_at FROM transcription_history WHERE id = ?1",
+                "SELECT record_state FROM transcription_history WHERE id = ?1",
                 params![id],
                 |row| row.get(0),
             )
             .optional()?;
 
-        let Some(current_archived_at) = existing else {
+        let Some(current_state) = existing_state else {
             anyhow::bail!("History entry not found");
         };
 
-        if current_archived_at.is_some() {
+        if current_state == "archived" {
             return Ok(false);
         }
 
         let now = Utc::now().timestamp();
         conn.execute(
-            "UPDATE transcription_history SET archived_at = ?1, updated_at = ?2 WHERE id = ?3",
+            "UPDATE transcription_history
+             SET record_state = 'archived',
+                 archived_at = ?1,
+                 pass_on_at = NULL,
+                 pass_on_officer_name = NULL,
+                 pass_on_narrative = NULL,
+                 pass_on_final_version_id = NULL,
+                 updated_at = ?2
+             WHERE id = ?3",
             params![now, now, id],
         )?;
 
@@ -762,25 +825,33 @@ impl HistoryManager {
     }
 
     fn unarchive_entry_with_conn(conn: &Connection, id: i64) -> Result<bool> {
-        let existing: Option<Option<i64>> = conn
+        let existing_state: Option<String> = conn
             .query_row(
-                "SELECT archived_at FROM transcription_history WHERE id = ?1",
+                "SELECT record_state FROM transcription_history WHERE id = ?1",
                 params![id],
                 |row| row.get(0),
             )
             .optional()?;
 
-        let Some(current_archived_at) = existing else {
+        let Some(current_state) = existing_state else {
             anyhow::bail!("History entry not found");
         };
 
-        if current_archived_at.is_none() {
+        if current_state != "archived" {
             return Ok(false);
         }
 
         let now = Utc::now().timestamp();
         conn.execute(
-            "UPDATE transcription_history SET archived_at = NULL, updated_at = ?1 WHERE id = ?2",
+            "UPDATE transcription_history
+             SET record_state = 'active',
+                 archived_at = NULL,
+                 pass_on_at = NULL,
+                 pass_on_officer_name = NULL,
+                 pass_on_narrative = NULL,
+                 pass_on_final_version_id = NULL,
+                 updated_at = ?1
+             WHERE id = ?2",
             params![now, id],
         )?;
 
@@ -815,7 +886,7 @@ impl HistoryManager {
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
              LEFT JOIN qa_threads q ON q.transcript_id = h.id
-             WHERE h.archived_at IS NOT NULL
+               WHERE h.record_state = 'archived'
                AND (?1 IS NULL
                     OR instr(h.transcription_text, ?1) > 0
                     OR instr(COALESCE(h.post_processed_text, ''), ?1) > 0
@@ -849,6 +920,190 @@ impl HistoryManager {
                     sync_attempts: row.get("sync_attempts")?,
                     last_sync_at: row.get("last_sync_at")?,
                     last_sync_error: row.get("last_sync_error")?,
+                })
+            },
+        )?;
+
+        let mut entries = Vec::new();
+        for row in rows {
+            entries.push(row?);
+        }
+
+        let has_next = entries.len() > limit as usize;
+        if has_next {
+            entries.truncate(limit as usize);
+        }
+
+        Ok((entries, has_next))
+    }
+
+    pub async fn mark_entry_passed_on(
+        &self,
+        id: i64,
+        officer_name: &str,
+        narrative: &str,
+        final_version_id: &str,
+    ) -> Result<bool> {
+        let conn = self.get_connection()?;
+        let changed = Self::mark_entry_passed_on_with_conn(
+            &conn,
+            id,
+            officer_name,
+            narrative,
+            final_version_id,
+        )?;
+
+        if changed {
+            if let Err(e) = self.app_handle.emit("history-updated", ()) {
+                error!("Failed to emit history-updated event: {}", e);
+            }
+        }
+
+        Ok(changed)
+    }
+
+    fn mark_entry_passed_on_with_conn(
+        conn: &Connection,
+        id: i64,
+        officer_name: &str,
+        narrative: &str,
+        final_version_id: &str,
+    ) -> Result<bool> {
+        let existing_state: Option<String> = conn
+            .query_row(
+                "SELECT record_state FROM transcription_history WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let Some(current_state) = existing_state else {
+            anyhow::bail!("History entry not found");
+        };
+
+        if current_state == "passed_on" {
+            return Ok(false);
+        }
+
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE transcription_history
+             SET record_state = 'passed_on',
+                 archived_at = ?1,
+                 pass_on_at = ?1,
+                 pass_on_officer_name = ?2,
+                 pass_on_narrative = ?3,
+                 pass_on_final_version_id = ?4,
+                 updated_at = ?1
+             WHERE id = ?5",
+            params![now, officer_name.trim(), narrative.trim(), final_version_id, id],
+        )?;
+
+        Ok(true)
+    }
+
+    pub async fn retract_pass_on_entry(&self, id: i64) -> Result<bool> {
+        let conn = self.get_connection()?;
+        let changed = Self::retract_pass_on_entry_with_conn(&conn, id)?;
+
+        if changed {
+            if let Err(e) = self.app_handle.emit("history-updated", ()) {
+                error!("Failed to emit history-updated event: {}", e);
+            }
+        }
+
+        Ok(changed)
+    }
+
+    fn retract_pass_on_entry_with_conn(conn: &Connection, id: i64) -> Result<bool> {
+        let existing_state: Option<String> = conn
+            .query_row(
+                "SELECT record_state FROM transcription_history WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let Some(current_state) = existing_state else {
+            anyhow::bail!("History entry not found");
+        };
+
+        if current_state != "passed_on" {
+            return Ok(false);
+        }
+
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE transcription_history
+             SET record_state = 'active',
+                 archived_at = NULL,
+                 pass_on_at = NULL,
+                 pass_on_officer_name = NULL,
+                 pass_on_narrative = NULL,
+                 pass_on_final_version_id = NULL,
+                 updated_at = ?1
+             WHERE id = ?2",
+            params![now, id],
+        )?;
+
+        Ok(true)
+    }
+
+    pub async fn list_pass_on_entries(
+        &self,
+        query: ArchivedListQuery,
+    ) -> Result<(Vec<PassOnEntry>, bool)> {
+        let conn = self.get_connection()?;
+        Self::list_pass_on_entries_with_conn(&conn, query)
+    }
+
+    fn list_pass_on_entries_with_conn(
+        conn: &Connection,
+        query: ArchivedListQuery,
+    ) -> Result<(Vec<PassOnEntry>, bool)> {
+        let limit = query.limit.unwrap_or(50).clamp(1, 50) as i64;
+        let fetch_limit = limit + 1;
+        let offset = query.offset as i64;
+        let search = query
+            .query
+            .as_ref()
+            .map(|q| q.trim())
+            .filter(|q| !q.is_empty());
+
+        let mut stmt = conn.prepare(
+            "SELECT id,
+                    title,
+                    timestamp,
+                    COALESCE(updated_at, timestamp) AS updated_at,
+                    pass_on_at,
+                    COALESCE(pass_on_officer_name, '') AS pass_on_officer_name,
+                    COALESCE(pass_on_narrative, '') AS pass_on_narrative,
+                    pass_on_final_version_id
+             FROM transcription_history
+             WHERE record_state = 'passed_on'
+               AND pass_on_at IS NOT NULL
+               AND (?1 IS NULL
+                    OR instr(COALESCE(pass_on_narrative, ''), ?1) > 0
+                    OR instr(COALESCE(pass_on_officer_name, ''), ?1) > 0
+                    OR instr(title, ?1) > 0)
+               AND (?2 IS NULL OR pass_on_at >= ?2)
+               AND (?3 IS NULL OR pass_on_at <= ?3)
+             ORDER BY pass_on_at DESC, id DESC
+             LIMIT ?4 OFFSET ?5",
+        )?;
+
+        let rows = stmt.query_map(
+            params![search, query.date_from, query.date_to, fetch_limit, offset],
+            |row| {
+                Ok(PassOnEntry {
+                    id: row.get("id")?,
+                    title: row.get("title")?,
+                    timestamp: row.get("timestamp")?,
+                    updated_at: row.get("updated_at")?,
+                    pass_on_at: row.get("pass_on_at")?,
+                    officer_name: row.get("pass_on_officer_name")?,
+                    narrative: row.get("pass_on_narrative")?,
+                    final_version_id: row.get("pass_on_final_version_id")?,
                 })
             },
         )?;
@@ -1137,7 +1392,12 @@ mod tests {
                 file_name TEXT NOT NULL,
                 timestamp INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL,
+                record_state TEXT NOT NULL DEFAULT 'active',
                 archived_at INTEGER,
+                pass_on_at INTEGER,
+                pass_on_officer_name TEXT,
+                pass_on_narrative TEXT,
+                pass_on_final_version_id TEXT,
                 saved BOOLEAN NOT NULL DEFAULT 0,
                 title TEXT NOT NULL,
                 transcription_text TEXT NOT NULL,
@@ -1166,13 +1426,18 @@ mod tests {
 
     fn insert_entry(conn: &Connection, timestamp: i64, text: &str, post_processed: Option<&str>) {
         conn.execute(
-            "INSERT INTO transcription_history (file_name, timestamp, updated_at, archived_at, saved, title, transcription_text, post_processed_text, post_process_prompt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO transcription_history (file_name, timestamp, updated_at, record_state, archived_at, pass_on_at, pass_on_officer_name, pass_on_narrative, pass_on_final_version_id, saved, title, transcription_text, post_processed_text, post_process_prompt)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 format!("bp-{}.wav", timestamp),
                 timestamp,
                 timestamp,
+                "active",
                 Option::<i64>::None,
+                Option::<i64>::None,
+                Option::<String>::None,
+                Option::<String>::None,
+                Option::<String>::None,
                 false,
                 format!("Recording {}", timestamp),
                 text,
@@ -1201,6 +1466,8 @@ mod tests {
 
         let mut has_updated_at = false;
         let mut has_archived_at = false;
+        let mut has_record_state = false;
+        let mut has_pass_on_at = false;
 
         while let Some(row) = rows.next().expect("iterate table info") {
             let column_name: String = row.get(1).expect("column name");
@@ -1210,10 +1477,18 @@ mod tests {
             if column_name == "archived_at" {
                 has_archived_at = true;
             }
+            if column_name == "record_state" {
+                has_record_state = true;
+            }
+            if column_name == "pass_on_at" {
+                has_pass_on_at = true;
+            }
         }
 
         assert!(has_updated_at, "expected updated_at column to exist");
         assert!(has_archived_at, "expected archived_at column to exist");
+        assert!(has_record_state, "expected record_state column to exist");
+        assert!(has_pass_on_at, "expected pass_on_at column to exist");
     }
 
     #[test]
@@ -1594,5 +1869,60 @@ mod tests {
             HistoryManager::list_archived_entries_with_conn(&conn, case_sensitive_query)
                 .expect("query case-sensitive search");
         assert!(case_sensitive_results.is_empty());
+    }
+
+    #[test]
+    fn pass_on_entry_flow_moves_between_lists() {
+        let conn = setup_conn();
+        insert_entry(&conn, 1200, "pass on me", None);
+
+        let changed = HistoryManager::mark_entry_passed_on_with_conn(
+            &conn,
+            1,
+            "Officer Jane Doe",
+            "Full pass-on narrative",
+            "final-v1",
+        )
+        .expect("mark passed on");
+        assert!(changed);
+
+        let list_query = ArchivedListQuery {
+            limit: Some(50),
+            offset: 0,
+            query: None,
+            date_from: None,
+            date_to: None,
+        };
+
+        let (pass_ons, has_next) =
+            HistoryManager::list_pass_on_entries_with_conn(&conn, list_query)
+                .expect("list pass-ons");
+        assert!(!has_next);
+        assert_eq!(pass_ons.len(), 1);
+        assert_eq!(pass_ons[0].id, 1);
+        assert_eq!(pass_ons[0].officer_name, "Officer Jane Doe");
+        assert_eq!(pass_ons[0].narrative, "Full pass-on narrative");
+
+        let retracted =
+            HistoryManager::retract_pass_on_entry_with_conn(&conn, 1).expect("retract pass-on");
+        assert!(retracted);
+
+        let state: String = conn
+            .query_row(
+                "SELECT record_state FROM transcription_history WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .expect("read record_state");
+        assert_eq!(state, "active");
+
+        let pass_on_at: Option<i64> = conn
+            .query_row(
+                "SELECT pass_on_at FROM transcription_history WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .expect("read pass_on_at");
+        assert!(pass_on_at.is_none());
     }
 }

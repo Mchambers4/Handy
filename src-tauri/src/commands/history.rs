@@ -1,4 +1,6 @@
-use crate::managers::history::{ArchivedListQuery, HistoryEntry, HistoryManager};
+use crate::managers::history::{
+    ArchivedListQuery, HistoryEntry, HistoryManager, PassOnEntry,
+};
 use crate::tray::set_idle_like_tray_icon;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -44,6 +46,16 @@ pub struct ArchivedHistoryEntriesResponse {
     pub total: Option<usize>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct PassOnHistoryEntriesResponse {
+    pub items: Vec<PassOnEntry>,
+    pub offset: usize,
+    pub limit: usize,
+    pub has_previous: bool,
+    pub has_next: bool,
+    pub total: Option<usize>,
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_history_entries(
@@ -71,6 +83,30 @@ pub async fn list_archived_history_entries(
         .map_err(|e| e.to_string())?;
 
     Ok(ArchivedHistoryEntriesResponse {
+        items,
+        offset,
+        limit,
+        has_previous,
+        has_next,
+        total: None,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_pass_on_history_entries(
+    _app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    query: ArchivedListQuery,
+) -> Result<PassOnHistoryEntriesResponse, String> {
+    let (limit, offset, has_previous) = validate_archived_list_query(&query)?;
+
+    let (items, has_next) = history_manager
+        .list_pass_on_entries(query)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    Ok(PassOnHistoryEntriesResponse {
         items,
         offset,
         limit,
@@ -131,6 +167,22 @@ pub async fn unarchive_history_entry(
 ) -> Result<ArchiveMutationResult, String> {
     let changed = history_manager
         .unarchive_entry(id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    set_idle_like_tray_icon(&app);
+    Ok(build_archive_mutation_result(id, "active", changed))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn retract_pass_on_history_entry(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    id: i64,
+) -> Result<ArchiveMutationResult, String> {
+    let changed = history_manager
+        .retract_pass_on_entry(id)
         .await
         .map_err(|e| e.to_string())?;
 
