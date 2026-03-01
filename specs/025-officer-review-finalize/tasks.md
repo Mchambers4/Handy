@@ -75,18 +75,18 @@
 
 ### Tests for User Story 2
 
-- [ ] T027 [P] [US2] Add backend test ensuring `create_report_version_from_llm` increments version and preserves prior content in src-tauri/tests/report_versions_llm_create.rs
+- [x] T027 [P] [US2] Add backend test ensuring `create_report_version_from_llm` increments version and preserves prior content in src-tauri/tests/report_versions_llm_create.rs
 - [ ] T028 [P] [US2] Add frontend test ensuring `Update Draft` produces a new selected version without mutating prior version in src/test/history/reviewUpdateDraftVersioning.test.tsx
 
 ### Implementation for User Story 2
 
-- [ ] T029 [US2] Implement `create_report_version_from_llm(history_entry_id, content, source_type)` in src-tauri/src/managers/report_versions.rs
-- [ ] T030 [US2] Add `create_report_version_from_llm` command handler and event emission in src-tauri/src/commands/report_versions.rs
-- [ ] T031 [US2] Update regenerate-narrative flow to persist returned narrative as NEW version via bindings in src/components/settings/history/HistorySettings.tsx
-- [ ] T032 [US2] Keep follow-up question generation path isolated from draft mutation in src/components/settings/history/HistorySettings.tsx
-- [ ] T033 [US2] Rename officer-facing labels (`Ask Follow-Up Questions`, `Update Draft`, `Copy for RMS`, `Copy Full Report (with Q&A)`) in src/i18n/locales/en/translation.json and usage in src/components/settings/history/HistorySettings.tsx
-- [ ] T034 [US2] Replace empty follow-up status copy with `All required details appear complete.` in src/components/settings/history/HistorySettings.tsx and src/i18n/locales/en/translation.json
-- [ ] T035 [US2] Ensure copy actions use currently selected version content (`Copy for RMS` and full payload with transcript+Q&A) in src/components/settings/history/HistorySettings.tsx
+- [x] T029 [US2] Implement `create_report_version_from_llm(history_entry_id, content, source_type)` in src-tauri/src/managers/report_versions.rs
+- [x] T030 [US2] Add `create_report_version_from_llm` command handler and event emission in src-tauri/src/commands/report_versions.rs
+- [x] T031 [US2] Update regenerate-narrative flow to persist returned narrative as NEW version via bindings in src/components/settings/history/HistorySettings.tsx
+- [x] T032 [US2] Keep follow-up question generation path isolated from draft mutation in src/components/settings/history/HistorySettings.tsx
+- [x] T033 [US2] Rename officer-facing labels (`Ask Follow-Up Questions`, `Update Draft`, `Copy for RMS`, `Copy Full Report (with Q&A)`) in src/i18n/locales/en/translation.json and usage in src/components/settings/history/HistorySettings.tsx
+- [x] T034 [US2] Replace empty follow-up status copy with `All required details appear complete.` in src/components/settings/history/HistorySettings.tsx and src/i18n/locales/en/translation.json
+- [x] T035 [US2] Ensure copy actions use currently selected version content (`Copy for RMS` and full payload with transcript+Q&A) in src/components/settings/history/HistorySettings.tsx
 
 **Checkpoint**: US2 is independently functional and guarantees non-overwrite behavior for all regeneration/update paths.
 

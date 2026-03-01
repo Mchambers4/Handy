@@ -797,16 +797,13 @@ export const HistorySettings: React.FC = () => {
   const moreMenuItems = [
     {
       key: "regenerate-narrative",
-      label: t("settings.history.regenerateNarrative", "Regenerate Narrative"),
+      label: t("settings.history.updateDraft", "Update Draft"),
       onSelect: handleHeroRegenerateNarrative,
       disabled: !canHeroRegenerate,
     },
     {
       key: "generate-questions",
-      label: t(
-        "settings.history.generateNewQuestions",
-        "Generate New Questions",
-      ),
+      label: t("settings.history.askFollowUpQuestions", "Ask Follow-Up Questions"),
       onSelect: handleHeroRegenerateQuestions,
       disabled: !canHeroRegenerate,
     },
@@ -895,8 +892,8 @@ export const HistorySettings: React.FC = () => {
                     <>
                       <div className="text-xs text-text/60">
                         {t(
-                          "settings.history.noFollowUp",
-                          "No follow-up questions.",
+                          "settings.history.followUpCompleteStatus",
+                          "All required details appear complete.",
                         )}
                       </div>
                       <div className="text-[10px] text-text/50">
@@ -914,7 +911,7 @@ export const HistorySettings: React.FC = () => {
                   >
                     {copyIndicator === "narrative"
                       ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyNarrative")}
+                      : t("settings.history.copyForRms")}
                   </Button>
                   <Button
                     size="sm"
@@ -925,7 +922,7 @@ export const HistorySettings: React.FC = () => {
                   >
                     {copyIndicator === "report"
                       ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyFullReport")}
+                      : t("settings.history.copyFullReportWithQa")}
                   </Button>
                   <div className="relative" ref={moreMenuRef}>
                     <button
@@ -1313,8 +1310,13 @@ export const HistoryEntryComponent = React.forwardRef<
     ref,
   ) => {
     const { t, i18n } = useTranslation();
-    const { listVersions, getVersion, createFromManual, finalizeVersion } =
-      useReportVersions();
+    const {
+      listVersions,
+      getVersion,
+      createFromLlm,
+      createFromManual,
+      finalizeVersion,
+    } = useReportVersions();
     const { settings } = useSettings();
     const [isDeleteArmed, setIsDeleteArmed] = useState(false);
     const deleteArmTimer = useRef<number | null>(null);
@@ -1822,9 +1824,32 @@ export const HistoryEntryComponent = React.forwardRef<
       setIsRegeneratingNarrative(true);
       setRegenerateNarrativeError(null);
       try {
-        await invoke("regenerate_qa_narrative", {
-          threadId: entry.qa_thread_id,
+        const regenerateResult = await commands.regenerateQaNarrative(
+          entry.qa_thread_id,
+        );
+        if (regenerateResult.status === "error") {
+          throw new Error(regenerateResult.error);
+        }
+
+        const latestHistoryResult = await commands.getHistoryEntries();
+        if (latestHistoryResult.status === "error") {
+          throw new Error(latestHistoryResult.error);
+        }
+
+        const refreshedEntry = latestHistoryResult.data.find(
+          (historyEntry) => historyEntry.id === entry.id,
+        );
+        const generatedNarrative = refreshedEntry?.draft_narrative?.trim() ?? "";
+        if (generatedNarrative.length === 0) {
+          return;
+        }
+
+        const newVersion = await createFromLlm({
+          historyEntryId: entry.id,
+          content: generatedNarrative,
+          sourceType: "llm",
         });
+        await loadReportVersions(newVersion.version_id);
       } catch (error) {
         console.error("Failed to regenerate narrative:", error);
         setRegenerateNarrativeError(
