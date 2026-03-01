@@ -126,7 +126,7 @@ export const ArchiveSettings: React.FC = () => {
   const rows = useMemo(() => page.items, [page.items]);
 
   return (
-    <div className="w-full h-full flex flex-col gap-3 p-4 overflow-hidden">
+    <div className="max-w-3xl w-full mx-auto h-full flex flex-col gap-3 p-4 overflow-hidden">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-text">
           {t("settings.archive.title", "Archive")}

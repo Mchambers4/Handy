@@ -313,31 +313,33 @@ pub async fn rerun_qa_thread(
                 None,
             );
 
-            let report_transcript = cleaned_transcript.clone();
+            if settings.auto_ai_pipeline_enabled {
+                let report_transcript = cleaned_transcript.clone();
 
-            let final_result = run_report_step(
-                &app,
-                &settings,
-                &thread_id,
-                &transcript_text,
-                &report_transcript,
-                transcript_json.as_deref(),
-                &qa_entries,
-            )
-            .await;
-            match final_result {
-                Ok(narrative) => qa_manager
-                    .set_draft_narrative(&thread_id, narrative)
-                    .map_err(|e| e.to_string())?,
-                Err(err) => qa_manager
-                    .update_thread_question(
-                        &thread_id,
-                        QaThreadStatus::Error,
-                        thread.step_index,
-                        None,
-                        Some(err),
-                    )
-                    .map_err(|e| e.to_string())?,
+                let final_result = run_report_step(
+                    &app,
+                    &settings,
+                    &thread_id,
+                    &transcript_text,
+                    &report_transcript,
+                    transcript_json.as_deref(),
+                    &qa_entries,
+                )
+                .await;
+                match final_result {
+                    Ok(narrative) => qa_manager
+                        .set_draft_narrative(&thread_id, narrative)
+                        .map_err(|e| e.to_string())?,
+                    Err(err) => qa_manager
+                        .update_thread_question(
+                            &thread_id,
+                            QaThreadStatus::Error,
+                            thread.step_index,
+                            None,
+                            Some(err),
+                        )
+                        .map_err(|e| e.to_string())?,
+                }
             }
         }
         Ok(output) => {
@@ -444,23 +446,25 @@ pub async fn regenerate_qa_questions(
                 )
                 .map_err(|e| e.to_string())?;
 
-            let report_transcript = cleaned_transcript.clone();
+            if settings.auto_ai_pipeline_enabled {
+                let report_transcript = cleaned_transcript.clone();
 
-            let narrative = run_report_step(
-                &app,
-                &settings,
-                &thread_id,
-                &transcript_text,
-                &report_transcript,
-                transcript_json.as_deref(),
-                &qa_entries,
-            )
-            .await
-            .map_err(|err| err.to_string())?;
+                let narrative = run_report_step(
+                    &app,
+                    &settings,
+                    &thread_id,
+                    &transcript_text,
+                    &report_transcript,
+                    transcript_json.as_deref(),
+                    &qa_entries,
+                )
+                .await
+                .map_err(|err| err.to_string())?;
 
-            qa_manager
-                .set_draft_narrative(&thread_id, narrative)
-                .map_err(|e| e.to_string())?;
+                qa_manager
+                    .set_draft_narrative(&thread_id, narrative)
+                    .map_err(|e| e.to_string())?;
+            }
         }
         Ok(output) => {
             let answered_questions: HashSet<String> = qa_entries
@@ -487,23 +491,25 @@ pub async fn regenerate_qa_questions(
                     )
                     .map_err(|e| e.to_string())?;
 
-                let report_transcript = cleaned_transcript.clone();
+                if settings.auto_ai_pipeline_enabled {
+                    let report_transcript = cleaned_transcript.clone();
 
-                let narrative = run_report_step(
-                    &app,
-                    &settings,
-                    &thread_id,
-                    &transcript_text,
-                    &report_transcript,
-                    transcript_json.as_deref(),
-                    &qa_entries,
-                )
-                .await
-                .map_err(|err| err.to_string())?;
+                    let narrative = run_report_step(
+                        &app,
+                        &settings,
+                        &thread_id,
+                        &transcript_text,
+                        &report_transcript,
+                        transcript_json.as_deref(),
+                        &qa_entries,
+                    )
+                    .await
+                    .map_err(|err| err.to_string())?;
 
-                qa_manager
-                    .set_draft_narrative(&thread_id, narrative)
-                    .map_err(|e| e.to_string())?;
+                    qa_manager
+                        .set_draft_narrative(&thread_id, narrative)
+                        .map_err(|e| e.to_string())?;
+                }
 
                 return Ok(());
             }

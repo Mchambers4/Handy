@@ -496,6 +496,7 @@
       "regenerateNarrative": "Regenerate Narrative",
       "regenerateNarrativeLoading": "Please wait",
       "regenerateNarrativeError": "Failed to regenerate narrative.",
+      "cleanupInProgress": "Cleaning transcript",
       "aiStatus": {
         "error": "AI error",
         "errorDetail": "AI error: {{error}}",

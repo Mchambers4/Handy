@@ -38,6 +38,11 @@ export interface HistoryEntryActionsHandle {
   getDeleteArmed: () => boolean;
 }
 
+type HistoryEntryWithCleanup = HistoryEntry & {
+  transcript_clean?: string | null;
+  transcript_json?: string | null;
+};
+
 export const HistorySettings: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { settings } = useSettings();
@@ -1609,9 +1614,16 @@ export const HistoryEntryComponent = React.forwardRef<
       String(entry.timestamp),
       i18n.language,
     );
-    const cleanupJson = (
-      entry as HistoryEntry & { transcript_json?: string | null }
-    ).transcript_json;
+    const entryWithCleanup = entry as HistoryEntryWithCleanup;
+    const cleanupJson = entryWithCleanup.transcript_json;
+    const cleanedTranscript = (entryWithCleanup.transcript_clean ?? "").trim();
+    const hasCleanedTranscript = cleanedTranscript.length > 0;
+    const qaStatus = entry.qa_status ?? "";
+    const isCleanupActive =
+      (settings?.post_process_cleanup_enabled ?? false) &&
+      Boolean(entry.qa_thread_id) &&
+      qaStatus !== "error" &&
+      !hasCleanedTranscript;
     const entryTitle = entry.title?.trim() ?? "";
     const hasGeneratedTitle = Boolean(cleanupJson && entryTitle.length > 0);
     const collapsedPrimaryTitle = hasGeneratedTitle ? entryTitle : formattedDate;
@@ -1630,6 +1642,8 @@ export const HistoryEntryComponent = React.forwardRef<
       (entry.qa_status === "captured" && !isManualIdleCaptured);
     const entryStateLabel = needsAttention
       ? "Needs attention"
+      : isCleanupActive
+        ? t("settings.history.cleanupInProgress", "Cleaning transcript")
       : isFinalizing
         ? "Finalizing report"
         : isReadyForReview
@@ -1689,6 +1703,9 @@ export const HistoryEntryComponent = React.forwardRef<
         .replace(/\n{3,}/g, "\n\n")
         .trim();
     }, [entry.transcription_text, qaPairs.length]);
+    const displayTranscriptText = hasCleanedTranscript
+      ? cleanedTranscript
+      : transcriptText;
 
     const qaItems = useMemo(() => {
       if (threadDetail?.pending_questions.length) {
@@ -1968,8 +1985,7 @@ export const HistoryEntryComponent = React.forwardRef<
       state: PipelineNodeState;
     };
 
-    const qaStatus = entry.qa_status ?? "";
-    const hasTranscript = transcriptText.length > 0;
+    const hasTranscript = displayTranscriptText.length > 0;
     const hasAnalyzeContext =
       qaItems.length > 0 ||
       Boolean(entry.qa_current_question) ||
@@ -2031,6 +2047,7 @@ export const HistoryEntryComponent = React.forwardRef<
       isRegeneratingNarrative ||
       isSavingDraft ||
       isFinalizingReport ||
+      isCleanupActive ||
       isLoadingVersions;
 
     const toPipelineGlyph = (state: PipelineNodeState) => {
@@ -2045,8 +2062,8 @@ export const HistoryEntryComponent = React.forwardRef<
         return;
       }
       const sections: string[] = [];
-      if (transcriptText.length > 0) {
-        sections.push(`TRANSCRIPT\n${transcriptText}`);
+      if (displayTranscriptText.length > 0) {
+        sections.push(`TRANSCRIPT\n${displayTranscriptText}`);
       }
       if (qaItems.length > 0) {
         const qaText = qaItems
@@ -2584,7 +2601,7 @@ export const HistoryEntryComponent = React.forwardRef<
                 {t("settings.history.transcriptLabel")}
               </div>
               <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {transcriptText.length > 0 ? transcriptText : "--"}
+                {displayTranscriptText.length > 0 ? displayTranscriptText : "--"}
               </p>
               <div className="pt-2">
                 <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
@@ -3010,7 +3027,7 @@ export const HistoryEntryComponent = React.forwardRef<
         ) : (
           <div>
             <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap cursor-pointer">
-              {transcriptText.length > 0 ? transcriptText : "--"}
+              {displayTranscriptText.length > 0 ? displayTranscriptText : "--"}
             </p>
           </div>
         )}
