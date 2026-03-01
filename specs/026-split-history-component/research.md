@@ -57,3 +57,8 @@
 - `HistorySettings.tsx` measured line count: **2294** lines on 2026-03-01 after entry panel extraction.
 - Reduction from Phase 2 baseline (2826): **532 lines (~18.8%)**.
 - Reduction target status for >=30% threshold: **not yet met** in this phase.
+
+## Progress Metrics (Phase 5)
+- `HistorySettings.tsx` measured line count: **1148** lines on 2026-03-01 after extracting `HistoryEntryComponent` into its own module and keeping export compatibility.
+- Reduction from Phase 2 baseline (2826): **1678 lines (~59.4%)**.
+- Reduction target status for >=30% threshold: **met**.

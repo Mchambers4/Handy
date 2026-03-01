@@ -73,7 +73,7 @@
 - [X] T017 [P] [US2] Extract draft/final report expanded panel presentational section to `src/components/settings/history/HistoryEntryReportPanel.tsx`
 - [X] T018 [US2] Integrate extracted entry panels without changing exported API in `src/components/settings/history/HistorySettings.tsx`
 - [X] T019 [US2] Verify exact `HistoryEntryComponent` and `HistoryEntryActionsHandle` export/signature compatibility in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T020 [US2] Update refactor notes with measured line-count reduction (>=30%) in `specs/026-split-history-component/research.md`
+- [X] T020 [US2] Update refactor notes with measured line-count reduction (>=30%) in `specs/026-split-history-component/research.md`
 - [X] T021 [US2] Run type/lint validation commands referenced in `package.json` and record outcomes in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Maintainability and size goals met while preserving external compatibility.
