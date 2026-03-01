@@ -48,6 +48,49 @@ describe("review update draft versioning", () => {
     vi.clearAllMocks();
   });
 
+  it("shows Rewrite Draft when transcript exists without Q&A or draft", async () => {
+    mockListVersions.mockResolvedValue([]);
+    mockGetVersion.mockResolvedValue(null);
+
+    const entry = {
+      id: 102,
+      file_name: "sample.wav",
+      timestamp: Date.now(),
+      updated_at: Date.now(),
+      archived_at: null,
+      saved: false,
+      title: "Entry",
+      transcription_text: "Officer advised driver of citation and released.",
+      post_processed_text: null,
+      post_process_prompt: null,
+      draft_narrative: null,
+      qa_thread_id: "thread-2",
+      qa_status: "captured",
+      qa_current_question: null,
+      qa_last_error: null,
+      sync_status: "pending",
+      sync_attempts: 0,
+      last_sync_at: null,
+      last_sync_error: null,
+    };
+
+    render(
+      <HistoryEntryComponent
+        entry={entry}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onCollapse={vi.fn()}
+        showStatusIndicators={false}
+        isRecordingActive={false}
+        onCopyContent={vi.fn()}
+        getAudioUrl={vi.fn().mockResolvedValue(null)}
+        deleteAudio={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(await screen.findByRole("button", { name: /rewrite draft/i })).toBeInTheDocument();
+  });
+
   it("creates a new selected version on update draft and preserves prior content", async () => {
     const versionsById = new Map<string, { id: string; status: "draft" | "final"; content: string }>([
       ["v1", { id: "v1", status: "draft", content: "Original officer draft" }],

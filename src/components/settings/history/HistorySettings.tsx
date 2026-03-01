@@ -853,7 +853,7 @@ export const HistorySettings: React.FC = () => {
           </div>
         </div>
         {selectedEntry ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
+          <div className="recordings-hero rounded-lg border border-mid-gray/30 bg-background p-6 shadow-md">
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
@@ -1043,7 +1043,7 @@ export const HistorySettings: React.FC = () => {
             </div>
           </div>
         ) : needsAttentionCount > 0 ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+          <div className="recordings-hero rounded-lg border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.needsAttentionLabel", "Needs attention")}
             </div>
@@ -1067,7 +1067,7 @@ export const HistorySettings: React.FC = () => {
             </div>
           </div>
         ) : heroReadyEntry ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
+          <div className="recordings-hero rounded-lg border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
             <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
               {t("settings.history.readyLabel", "Nothing requires action.")}
             </div>
@@ -1658,6 +1658,13 @@ export const HistoryEntryComponent = React.forwardRef<
       qaItems.length > 0 ||
       Boolean(entry.qa_current_question) ||
       Boolean(threadDetail?.pending_questions?.length);
+    const shouldShowInitialRewriteDraft =
+      hasTranscript &&
+      !hasAnalyzeContext &&
+      !hasDraftNarrative &&
+      !hasSelectedVersion &&
+      reportVersions.length === 0 &&
+      canRegenerateNarrative;
     const isAnalyzeActive = qaStatus === "captured" && !isManualIdleCaptured;
     const isAnalyzeDone =
       isManualIdleCaptured ||
@@ -2306,6 +2313,21 @@ export const HistoryEntryComponent = React.forwardRef<
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
+                {shouldShowInitialRewriteDraft ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleRegenerateNarrative()}
+                    disabled={isRegeneratingNarrative || isLoadingVersions}
+                  >
+                    {isRegeneratingNarrative
+                      ? t(
+                          "settings.history.regenerateNarrativeLoading",
+                          "Regenerating...",
+                        )
+                      : t("settings.history.updateDraft", "Update Draft")}
+                  </Button>
+                ) : null}
                 {isCurrentDraftSelected ? (
                   <>
                     <Button

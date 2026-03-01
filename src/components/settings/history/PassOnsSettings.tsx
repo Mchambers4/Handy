@@ -297,7 +297,7 @@ export const PassOnsSettings: React.FC = () => {
         </h2>
       </div>
 
-      <section className="recordings-hero rounded-2xl border border-mid-gray/30 p-6 shadow-md space-y-4">
+      <section className="recordings-hero rounded-lg border border-mid-gray/30 p-6 shadow-md space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
             <h3 className="text-base font-semibold text-text">
@@ -475,30 +475,32 @@ export const PassOnsSettings: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex-1 overflow-auto rounded-md border border-mid-gray/20 p-3 space-y-3">
-            {feedEntries.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => setSelectedPassOnId(entry.id)}
-                className="w-full rounded-md border border-mid-gray/20 bg-background px-4 py-3 text-left hover:bg-mid-gray/5"
-              >
-                <div className="text-sm font-semibold text-text">
-                  {entry.officer_name.trim().length > 0
-                    ? entry.officer_name
-                    : t("settings.passOns.officerFallback", "Officer")}
-                </div>
-                <div className="text-xs text-text/65 mb-2">
-                  {formatDateTime(String(entry.pass_on_at), i18n.language)}
-                </div>
-                <p className="text-sm text-text/90 whitespace-pre-wrap">
-                  {entry.narrative.trim().length > 0
-                    ? entry.narrative
-                    : t("settings.passOns.noNarrative", "No pass-on narrative available.")}
-                </p>
-              </button>
-            ))}
-          </div>
+          {feedEntries.length > 0 ? (
+            <div className="flex-1 overflow-auto rounded-md border border-mid-gray/20 p-3 space-y-3">
+              {feedEntries.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => setSelectedPassOnId(entry.id)}
+                  className="w-full rounded-md border border-mid-gray/20 bg-background px-4 py-3 text-left hover:bg-mid-gray/5"
+                >
+                  <div className="text-sm font-semibold text-text">
+                    {entry.officer_name.trim().length > 0
+                      ? entry.officer_name
+                      : t("settings.passOns.officerFallback", "Officer")}
+                  </div>
+                  <div className="text-xs text-text/65 mb-2">
+                    {formatDateTime(String(entry.pass_on_at), i18n.language)}
+                  </div>
+                  <p className="text-sm text-text/90 whitespace-pre-wrap">
+                    {entry.narrative.trim().length > 0
+                      ? entry.narrative
+                      : t("settings.passOns.noNarrative", "No pass-on narrative available.")}
+                  </p>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </>
       ) : null}
 
