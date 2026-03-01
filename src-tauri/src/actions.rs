@@ -24,13 +24,152 @@ use crate::utils::{self, show_recording_overlay, show_transcribing_overlay};
 use crate::ManagedToggleState;
 use chrono::Utc;
 use ferrous_opencc::{config::BuiltinConfig, OpenCC};
-use log::{debug, error};
+use log::{debug, error, warn};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 use tauri::AppHandle;
 use tauri::Manager;
+
+#[derive(Clone, Debug)]
+struct CleanupPromptPayload {
+    transcript_clean: Option<String>,
+    title: Option<String>,
+    transcript_json: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ResolvedCleanupTranscript {
+    pub cleaned_transcript: String,
+    pub transcript_json: Option<String>,
+}
+
+fn normalize_optional_trimmed(value: Option<&str>) -> Option<String> {
+    value.and_then(|raw| {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    })
+}
+
+fn parse_cleanup_payload(raw_output: &str) -> CleanupPromptPayload {
+    let raw_trimmed = raw_output.trim();
+    if raw_trimmed.is_empty() {
+        return CleanupPromptPayload {
+            transcript_clean: None,
+            title: None,
+            transcript_json: None,
+        };
+    }
+
+    let parsed_value = serde_json::from_str::<serde_json::Value>(raw_trimmed)
+        .ok()
+        .or_else(|| {
+            raw_trimmed.find('{').and_then(|start| {
+                let mut stream =
+                    serde_json::Deserializer::from_str(&raw_trimmed[start..]).into_iter::<
+                        serde_json::Value,
+                    >();
+                match stream.next() {
+                    Some(Ok(value)) => Some(value),
+                    _ => None,
+                }
+            })
+        });
+
+    let Some(value) = parsed_value else {
+        return CleanupPromptPayload {
+            transcript_clean: Some(raw_trimmed.to_string()),
+            title: None,
+            transcript_json: None,
+        };
+    };
+
+    let transcript_clean = value
+        .as_object()
+        .and_then(|object| {
+            normalize_optional_trimmed(
+                object
+                    .get("transcript_clean")
+                    .and_then(serde_json::Value::as_str)
+                    .or_else(|| {
+                        object
+                            .get("narrative_clean")
+                            .and_then(serde_json::Value::as_str)
+                    }),
+            )
+        })
+        .or_else(|| normalize_optional_trimmed(Some(raw_trimmed)));
+    let title = value
+        .as_object()
+        .and_then(|object| normalize_optional_trimmed(object.get("title").and_then(serde_json::Value::as_str)));
+
+    CleanupPromptPayload {
+        transcript_clean,
+        title,
+        transcript_json: serde_json::to_string(&value).ok(),
+    }
+}
+
+pub(crate) async fn resolve_or_generate_cleanup_transcript(
+    app: &AppHandle,
+    settings: &AppSettings,
+    history_manager: &HistoryManager,
+    thread_id: &str,
+    transcript_id: i64,
+    transcript: &str,
+) -> Result<ResolvedCleanupTranscript, String> {
+    let stored_data = history_manager
+        .get_cleanup_transcript_data(transcript_id)
+        .map_err(|err| err.to_string())?;
+
+    let stored_cleanup = stored_data
+        .as_ref()
+        .and_then(|data| normalize_optional_trimmed(data.0.as_deref()));
+    let stored_transcript_json = stored_data
+        .as_ref()
+        .and_then(|data| normalize_optional_trimmed(data.1.as_deref()));
+
+    if let Some(cleaned) = stored_cleanup {
+        return Ok(ResolvedCleanupTranscript {
+            cleaned_transcript: cleaned,
+            transcript_json: stored_transcript_json,
+        });
+    }
+
+    if !settings.post_process_cleanup_enabled {
+        return Ok(ResolvedCleanupTranscript {
+            cleaned_transcript: transcript.to_string(),
+            transcript_json: stored_transcript_json,
+        });
+    }
+
+    let raw_output = run_cleanup_step(app, settings, thread_id, transcript).await?;
+    let payload = parse_cleanup_payload(&raw_output);
+    let cleaned_transcript = normalize_optional_trimmed(payload.transcript_clean.as_deref())
+        .ok_or_else(|| "Cleanup prompt returned an empty output".to_string())?;
+
+    if let Err(err) = history_manager.upsert_cleanup_transcript_data(
+        transcript_id,
+        payload.transcript_json.clone(),
+        Some(cleaned_transcript.clone()),
+        payload.title.clone(),
+    ) {
+        warn!(
+            "Failed to persist cleanup output for transcript {}: {}",
+            transcript_id, err
+        );
+    }
+
+    Ok(ResolvedCleanupTranscript {
+        cleaned_transcript,
+        transcript_json: payload.transcript_json,
+    })
+}
 
 // Shortcut Action Trait
 pub trait ShortcutAction: Send + Sync {
@@ -133,6 +272,7 @@ pub(crate) async fn run_cleanup_step(
         transcript,
         transcript,
         "",
+        "",
         &settings.username,
         &settings.rank,
         &settings.agency,
@@ -179,6 +319,7 @@ pub(crate) async fn run_question_step(
     thread_id: &str,
     transcript: &str,
     cleaned_transcript: &str,
+    transcript_json: Option<&str>,
     qa_entries: &[crate::managers::qa::QaEntry],
 ) -> Result<LlmQuestionsBatch, String> {
 
@@ -189,6 +330,7 @@ pub(crate) async fn run_question_step(
         transcript,
         cleaned_transcript,
         &qa_block,
+        transcript_json.unwrap_or(""),
         &settings.username,
         &settings.rank,
         &settings.agency,
@@ -213,6 +355,7 @@ pub(crate) async fn run_question_step(
             &prompt_template,
             transcript,
             cleaned_transcript,
+            transcript_json.unwrap_or(""),
             qa_entries,
             &settings.username,
             &settings.rank,
@@ -266,6 +409,7 @@ pub(crate) async fn run_report_step(
     thread_id: &str,
     transcript: &str,
     cleaned_transcript: &str,
+    transcript_json: Option<&str>,
     qa_entries: &[crate::managers::qa::QaEntry],
 ) -> Result<String, String> {
     let prompt_template = resolve_post_process_prompt(settings, "report", "Report")?;
@@ -275,6 +419,7 @@ pub(crate) async fn run_report_step(
         transcript,
         cleaned_transcript,
         &qa_block,
+        transcript_json.unwrap_or(""),
         &settings.username,
         &settings.rank,
         &settings.agency,
@@ -299,6 +444,7 @@ pub(crate) async fn run_report_step(
             &prompt_template,
             transcript,
             cleaned_transcript,
+            transcript_json.unwrap_or(""),
             qa_entries,
             &settings.username,
             &settings.rank,
@@ -798,31 +944,45 @@ impl ShortcutAction for TranscribeAction {
                                 );
 
                                 let settings = get_settings(&ah_for_qa);
+
+                                let cached_cleanup =
+                                    resolve_or_generate_cleanup_transcript(
+                                        &ah_for_qa,
+                                        &settings,
+                                        hm_clone.as_ref(),
+                                        &thread_id,
+                                        entry_id,
+                                        &final_text_for_qa,
+                                    )
+                                    .await;
+
                                 if !settings.auto_ai_pipeline_enabled {
+                                    if let Err(err) = cached_cleanup {
+                                        warn!(
+                                            "Cleanup cache warm-up failed for transcript {}: {}",
+                                            entry_id, err
+                                        );
+                                    }
                                     return;
                                 }
 
-                                let cleaned_transcript = if settings.post_process_cleanup_enabled {
-                                    match run_cleanup_step(&ah_for_qa, &settings, &thread_id, &final_text_for_qa)
-                                        .await
-                                    {
-                                        Ok(cleaned) => cleaned,
-                                        Err(err) => {
-                                            if let Err(e) = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                QaThreadStatus::Error,
-                                                0,
-                                                None,
-                                                Some(err),
-                                            ) {
-                                                error!("Failed to set QA thread error: {}", e);
-                                            }
-                                            return;
+                                let cleanup_context = match cached_cleanup {
+                                    Ok(cleaned) => cleaned,
+                                    Err(err) => {
+                                        if let Err(e) = qa_clone.update_thread_question(
+                                            &thread_id,
+                                            QaThreadStatus::Error,
+                                            0,
+                                            None,
+                                            Some(err),
+                                        ) {
+                                            error!("Failed to set QA thread error: {}", e);
                                         }
+                                        return;
                                     }
-                                } else {
-                                    final_text_for_qa.clone()
                                 };
+                                let cleaned_transcript = cleanup_context.cleaned_transcript;
+                                let transcript_json = cleanup_context.transcript_json;
 
                                 if let Err(e) = qa_clone.clear_pending_questions(&thread_id) {
                                     error!("Failed to clear pending questions: {}", e);
@@ -837,32 +997,7 @@ impl ShortcutAction for TranscribeAction {
                                         None,
                                     );
 
-                                    let report_transcript = if settings.post_process_cleanup_enabled {
-                                        match run_cleanup_step(
-                                            &ah_for_qa,
-                                            &settings,
-                                            &thread_id,
-                                            &final_text_for_qa,
-                                        )
-                                        .await
-                                        {
-                                            Ok(cleaned) => cleaned,
-                                            Err(err) => {
-                                                if let Err(e) = qa_clone.update_thread_question(
-                                                    &thread_id,
-                                                    QaThreadStatus::Error,
-                                                    0,
-                                                    None,
-                                                    Some(err),
-                                                ) {
-                                                    error!("Failed to set QA thread error: {}", e);
-                                                }
-                                                return;
-                                            }
-                                        }
-                                    } else {
-                                        final_text_for_qa.clone()
-                                    };
+                                    let report_transcript = cleaned_transcript.clone();
 
                                     let final_result = run_report_step(
                                         &ah_for_qa,
@@ -870,6 +1005,7 @@ impl ShortcutAction for TranscribeAction {
                                         &thread_id,
                                         &final_text_for_qa,
                                         &report_transcript,
+                                        transcript_json.as_deref(),
                                         &[],
                                     )
                                     .await;
@@ -902,6 +1038,7 @@ impl ShortcutAction for TranscribeAction {
                                     &thread_id,
                                     &final_text_for_qa,
                                     &cleaned_transcript,
+                                    transcript_json.as_deref(),
                                     &[],
                                 )
                                 .await;
@@ -916,32 +1053,7 @@ impl ShortcutAction for TranscribeAction {
                                             None,
                                         );
 
-                                        let report_transcript = if settings.post_process_cleanup_enabled {
-                                            match run_cleanup_step(
-                                                &ah_for_qa,
-                                                &settings,
-                                                &thread_id,
-                                                &final_text_for_qa,
-                                            )
-                                            .await
-                                            {
-                                                Ok(cleaned) => cleaned,
-                                                Err(err) => {
-                                                    if let Err(e) = qa_clone.update_thread_question(
-                                                        &thread_id,
-                                                        QaThreadStatus::Error,
-                                                        0,
-                                                        None,
-                                                        Some(err),
-                                                    ) {
-                                                        error!("Failed to set QA thread error: {}", e);
-                                                    }
-                                                    return;
-                                                }
-                                            }
-                                        } else {
-                                            final_text_for_qa.clone()
-                                        };
+                                        let report_transcript = cleaned_transcript.clone();
 
                                         let final_result = run_report_step(
                                             &ah_for_qa,
@@ -949,6 +1061,7 @@ impl ShortcutAction for TranscribeAction {
                                             &thread_id,
                                             &final_text_for_qa,
                                             &report_transcript,
+                                            transcript_json.as_deref(),
                                             &[],
                                         )
                                         .await;

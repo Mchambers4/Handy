@@ -148,6 +148,8 @@ static MIGRATIONS: &[M] = &[
         "CREATE INDEX IF NOT EXISTS idx_transcription_history_pass_on_at
          ON transcription_history(pass_on_at DESC);",
     ),
+    M::up("ALTER TABLE transcription_history ADD COLUMN transcript_clean TEXT;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN transcript_json TEXT;"),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -162,6 +164,8 @@ pub struct HistoryEntry {
     pub transcription_text: String,
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
+    pub transcript_clean: Option<String>,
+    pub transcript_json: Option<String>,
     pub draft_narrative: Option<String>,
     pub qa_thread_id: Option<String>,
     pub qa_status: Option<String>,
@@ -436,11 +440,13 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
+                transcript_clean,
+                transcript_json,
                 sync_status,
                 sync_attempts,
                 last_sync_at,
                 last_sync_error
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 file_name,
                 timestamp,
@@ -451,6 +457,8 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
+                Option::<String>::None,
+                Option::<String>::None,
                 "pending",
                 0,
                 Option::<i64>::None,
@@ -582,11 +590,80 @@ impl HistoryManager {
         Ok(())
     }
 
+    pub fn get_cleanup_transcript_data(
+        &self,
+        id: i64,
+    ) -> Result<Option<(Option<String>, Option<String>)>> {
+        let conn = self.get_connection()?;
+        let data = conn
+            .query_row(
+                "SELECT transcript_clean, transcript_json FROM transcription_history WHERE id = ?1",
+                params![id],
+                |row| {
+                    Ok((row.get("transcript_clean")?, row.get("transcript_json")?))
+                },
+            )
+            .optional()?;
+
+        Ok(data)
+    }
+
+    pub fn upsert_cleanup_transcript_data(
+        &self,
+        id: i64,
+        transcript_json: Option<String>,
+        transcript_clean: Option<String>,
+        title: Option<String>,
+    ) -> Result<()> {
+        let conn = self.get_connection()?;
+        let now = Utc::now().timestamp();
+        let cleaned_title = title.and_then(|value| {
+            let trimmed = value.trim().to_string();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed)
+            }
+        });
+        let cleaned_transcript_text = transcript_clean.clone().and_then(|value| {
+            let trimmed = value.trim().to_string();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(Self::format_initial_transcript_text(&trimmed))
+            }
+        });
+
+        conn.execute(
+            "UPDATE transcription_history
+             SET transcript_json = COALESCE(?1, transcript_json),
+                 transcript_clean = COALESCE(?2, transcript_clean),
+                 title = COALESCE(?3, title),
+                 transcription_text = COALESCE(?4, transcription_text),
+                 updated_at = ?5
+             WHERE id = ?6",
+            params![
+                transcript_json,
+                transcript_clean,
+                cleaned_title,
+                cleaned_transcript_text,
+                now,
+                id
+            ],
+        )?;
+
+        if let Err(e) = self.app_handle.emit("history-updated", ()) {
+            error!("Failed to emit history-updated event: {}", e);
+        }
+
+        Ok(())
+    }
+
     pub async fn get_history_entries(&self) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
                     "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
-                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt, h.transcript_clean, h.transcript_json,
                         q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -607,6 +684,8 @@ impl HistoryManager {
                 transcription_text: row.get("transcription_text")?,
                 post_processed_text: row.get("post_processed_text")?,
                 post_process_prompt: row.get("post_process_prompt")?,
+                transcript_clean: row.get("transcript_clean")?,
+                transcript_json: row.get("transcript_json")?,
                 draft_narrative: row.get("draft_narrative")?,
                 qa_thread_id: row.get("qa_thread_id")?,
                 qa_status: row.get("qa_status")?,
@@ -643,7 +722,7 @@ impl HistoryManager {
     ) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
             "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
-                    h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt, h.transcript_clean, h.transcript_json,
                     q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -675,6 +754,8 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    transcript_clean: row.get("transcript_clean")?,
+                    transcript_json: row.get("transcript_json")?,
                     draft_narrative: row.get("draft_narrative")?,
                     qa_thread_id: row.get("qa_thread_id")?,
                     qa_status: row.get("qa_status")?,
@@ -695,7 +776,7 @@ impl HistoryManager {
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
                     "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
-                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt, h.transcript_clean, h.transcript_json,
                         q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -717,6 +798,8 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    transcript_clean: row.get("transcript_clean")?,
+                    transcript_json: row.get("transcript_json")?,
                     draft_narrative: row.get("draft_narrative")?,
                     qa_thread_id: row.get("qa_thread_id")?,
                     qa_status: row.get("qa_status")?,
@@ -881,7 +964,7 @@ impl HistoryManager {
 
         let mut stmt = conn.prepare(
             "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
-                    h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                    h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt, h.transcript_clean, h.transcript_json,
                     q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -890,6 +973,7 @@ impl HistoryManager {
                AND (?1 IS NULL
                     OR instr(h.transcription_text, ?1) > 0
                     OR instr(COALESCE(h.post_processed_text, ''), ?1) > 0
+                    OR instr(COALESCE(h.transcript_clean, ''), ?1) > 0
                     OR instr(h.title, ?1) > 0)
                AND (?2 IS NULL OR h.archived_at >= ?2)
                AND (?3 IS NULL OR h.archived_at <= ?3)
@@ -911,6 +995,8 @@ impl HistoryManager {
                     transcription_text: row.get("transcription_text")?,
                     post_processed_text: row.get("post_processed_text")?,
                     post_process_prompt: row.get("post_process_prompt")?,
+                    transcript_clean: row.get("transcript_clean")?,
+                    transcript_json: row.get("transcript_json")?,
                     draft_narrative: row.get("draft_narrative")?,
                     qa_thread_id: row.get("qa_thread_id")?,
                     qa_status: row.get("qa_status")?,
@@ -1159,7 +1245,7 @@ impl HistoryManager {
         let conn = self.get_connection()?;
         let mut stmt = conn.prepare(
                     "SELECT h.id, h.file_name, h.timestamp, COALESCE(h.updated_at, h.timestamp) AS updated_at, h.archived_at,
-                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt,
+                        h.saved, h.title, h.transcription_text, h.post_processed_text, h.post_process_prompt, h.transcript_clean, h.transcript_json,
                         q.draft_narrative, q.id as qa_thread_id, q.status as qa_status, q.current_question as qa_current_question, q.last_error as qa_last_error,
                     h.sync_status, h.sync_attempts, h.last_sync_at, h.last_sync_error
              FROM transcription_history h
@@ -1180,6 +1266,8 @@ impl HistoryManager {
                 transcription_text: row.get("transcription_text")?,
                 post_processed_text: row.get("post_processed_text")?,
                 post_process_prompt: row.get("post_process_prompt")?,
+                transcript_clean: row.get("transcript_clean")?,
+                transcript_json: row.get("transcript_json")?,
                 draft_narrative: row.get("draft_narrative")?,
                 qa_thread_id: row.get("qa_thread_id")?,
                 qa_status: row.get("qa_status")?,
@@ -1270,6 +1358,8 @@ impl HistoryManager {
             "transcription_text": entry.transcription_text,
             "post_processed_text": entry.post_processed_text,
             "post_process_prompt": entry.post_process_prompt,
+            "transcript_clean": entry.transcript_clean,
+            "transcript_json": entry.transcript_json,
         });
 
         // Make HTTP POST request
@@ -1403,6 +1493,8 @@ mod tests {
                 transcription_text TEXT NOT NULL,
                 post_processed_text TEXT,
                 post_process_prompt TEXT,
+                transcript_clean TEXT,
+                transcript_json TEXT,
                 sync_status TEXT NOT NULL DEFAULT 'pending',
                 sync_attempts INTEGER NOT NULL DEFAULT 0,
                 last_sync_at INTEGER,
@@ -1426,8 +1518,8 @@ mod tests {
 
     fn insert_entry(conn: &Connection, timestamp: i64, text: &str, post_processed: Option<&str>) {
         conn.execute(
-            "INSERT INTO transcription_history (file_name, timestamp, updated_at, record_state, archived_at, pass_on_at, pass_on_officer_name, pass_on_narrative, pass_on_final_version_id, saved, title, transcription_text, post_processed_text, post_process_prompt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            "INSERT INTO transcription_history (file_name, timestamp, updated_at, record_state, archived_at, pass_on_at, pass_on_officer_name, pass_on_narrative, pass_on_final_version_id, saved, title, transcription_text, post_processed_text, post_process_prompt, transcript_clean, transcript_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 format!("bp-{}.wav", timestamp),
                 timestamp,
@@ -1442,6 +1534,8 @@ mod tests {
                 format!("Recording {}", timestamp),
                 text,
                 post_processed,
+                Option::<String>::None,
+                Option::<String>::None,
                 Option::<String>::None
             ],
         )

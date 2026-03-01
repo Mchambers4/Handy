@@ -1,6 +1,8 @@
 use crate::actions::{
-    ensure_thread_audio_mode_initialized, run_cleanup_step, run_question_step, run_report_step,
+    ensure_thread_audio_mode_initialized, resolve_or_generate_cleanup_transcript, run_question_step,
+    run_report_step,
 };
+use crate::managers::history::HistoryManager;
 use crate::managers::qa::{
     ActiveThreadState, QAManager, QaAnswerState, QaThreadDetail, QaThreadStatus,
 };
@@ -129,6 +131,7 @@ pub fn clear_qa_answer_thread(app: AppHandle) -> Result<(), String> {
 #[specta::specta]
 pub async fn rerun_qa_thread(
     app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
     qa_manager: State<'_, Arc<QAManager>>,
     thread_id: String,
 ) -> Result<(), String> {
@@ -164,13 +167,18 @@ pub async fn rerun_qa_thread(
         return Err(e.to_string());
     }
 
-    let cleaned_transcript = if settings.post_process_cleanup_enabled {
-        run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
-            .await
-            .map_err(|err| err.to_string())?
-    } else {
-        transcript_text.clone()
-    };
+    let cleanup_context = resolve_or_generate_cleanup_transcript(
+        &app,
+        &settings,
+        history_manager.inner().as_ref(),
+        &thread_id,
+        thread.transcript_id,
+        &transcript_text,
+    )
+    .await
+    .map_err(|err| err.to_string())?;
+    let cleaned_transcript = cleanup_context.cleaned_transcript;
+    let transcript_json = cleanup_context.transcript_json;
 
     let question_result = run_question_step(
         &app,
@@ -178,6 +186,7 @@ pub async fn rerun_qa_thread(
         &thread_id,
         &transcript_text,
         &cleaned_transcript,
+        transcript_json.as_deref(),
         &qa_entries,
     )
     .await;
@@ -192,13 +201,7 @@ pub async fn rerun_qa_thread(
                 None,
             );
 
-            let report_transcript = if settings.post_process_cleanup_enabled {
-                run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
-                    .await
-                    .map_err(|err| err.to_string())?
-            } else {
-                transcript_text.clone()
-            };
+            let report_transcript = cleaned_transcript.clone();
 
             let final_result = run_report_step(
                 &app,
@@ -206,6 +209,7 @@ pub async fn rerun_qa_thread(
                 &thread_id,
                 &transcript_text,
                 &report_transcript,
+                transcript_json.as_deref(),
                 &qa_entries,
             )
             .await;
@@ -270,6 +274,7 @@ pub async fn rerun_qa_thread(
 #[specta::specta]
 pub async fn regenerate_qa_questions(
     app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
     qa_manager: State<'_, Arc<QAManager>>,
     thread_id: String,
 ) -> Result<(), String> {
@@ -286,13 +291,18 @@ pub async fn regenerate_qa_questions(
         .map_err(|e| e.to_string())?;
 
     let settings = get_settings(&app);
-    let cleaned_transcript = if settings.post_process_cleanup_enabled {
-        run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
-            .await
-            .map_err(|err| err.to_string())?
-    } else {
-        transcript_text.clone()
-    };
+    let cleanup_context = resolve_or_generate_cleanup_transcript(
+        &app,
+        &settings,
+        history_manager.inner().as_ref(),
+        &thread_id,
+        thread.transcript_id,
+        &transcript_text,
+    )
+    .await
+    .map_err(|err| err.to_string())?;
+    let cleaned_transcript = cleanup_context.cleaned_transcript;
+    let transcript_json = cleanup_context.transcript_json;
 
     qa_manager
         .clear_unanswered_questions(&thread_id)
@@ -304,6 +314,7 @@ pub async fn regenerate_qa_questions(
         &thread_id,
         &transcript_text,
         &cleaned_transcript,
+        transcript_json.as_deref(),
         &qa_entries,
     )
     .await;
@@ -320,13 +331,7 @@ pub async fn regenerate_qa_questions(
                 )
                 .map_err(|e| e.to_string())?;
 
-            let report_transcript = if settings.post_process_cleanup_enabled {
-                run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
-                    .await
-                    .map_err(|err| err.to_string())?
-            } else {
-                transcript_text.clone()
-            };
+            let report_transcript = cleaned_transcript.clone();
 
             let narrative = run_report_step(
                 &app,
@@ -334,6 +339,7 @@ pub async fn regenerate_qa_questions(
                 &thread_id,
                 &transcript_text,
                 &report_transcript,
+                transcript_json.as_deref(),
                 &qa_entries,
             )
             .await
@@ -368,13 +374,7 @@ pub async fn regenerate_qa_questions(
                     )
                     .map_err(|e| e.to_string())?;
 
-                let report_transcript = if settings.post_process_cleanup_enabled {
-                    run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
-                        .await
-                        .map_err(|err| err.to_string())?
-                } else {
-                    transcript_text.clone()
-                };
+                let report_transcript = cleaned_transcript.clone();
 
                 let narrative = run_report_step(
                     &app,
@@ -382,6 +382,7 @@ pub async fn regenerate_qa_questions(
                     &thread_id,
                     &transcript_text,
                     &report_transcript,
+                    transcript_json.as_deref(),
                     &qa_entries,
                 )
                 .await
@@ -441,6 +442,7 @@ pub async fn regenerate_qa_questions(
 #[specta::specta]
 pub async fn regenerate_qa_narrative(
     app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
     qa_manager: State<'_, Arc<QAManager>>,
     thread_id: String,
 ) -> Result<(), String> {
@@ -457,13 +459,18 @@ pub async fn regenerate_qa_narrative(
         .map_err(|e| e.to_string())?;
 
     let settings = get_settings(&app);
-    let report_transcript = if settings.post_process_cleanup_enabled {
-        run_cleanup_step(&app, &settings, &thread_id, &transcript_text)
-            .await
-            .map_err(|err| err.to_string())?
-    } else {
-        transcript_text.clone()
-    };
+    let cleanup_context = resolve_or_generate_cleanup_transcript(
+        &app,
+        &settings,
+        history_manager.inner().as_ref(),
+        &thread_id,
+        thread.transcript_id,
+        &transcript_text,
+    )
+    .await
+    .map_err(|err| err.to_string())?;
+    let report_transcript = cleanup_context.cleaned_transcript;
+    let transcript_json = cleanup_context.transcript_json;
 
     let narrative = run_report_step(
         &app,
@@ -471,6 +478,7 @@ pub async fn regenerate_qa_narrative(
         &thread_id,
         &transcript_text,
         &report_transcript,
+        transcript_json.as_deref(),
         &qa_entries,
     )
     .await

@@ -1441,6 +1441,12 @@ export const HistoryEntryComponent = React.forwardRef<
       String(entry.timestamp),
       i18n.language,
     );
+    const cleanupJson = (
+      entry as HistoryEntry & { transcript_json?: string | null }
+    ).transcript_json;
+    const entryTitle = entry.title?.trim() ?? "";
+    const hasGeneratedTitle = Boolean(cleanupJson && entryTitle.length > 0);
+    const collapsedPrimaryTitle = hasGeneratedTitle ? entryTitle : formattedDate;
     const needsAttention = Boolean(
       entry.qa_current_question && entry.qa_thread_id,
     );
@@ -2197,20 +2203,29 @@ export const HistoryEntryComponent = React.forwardRef<
           <div className="flex flex-col items-start gap-1">
             <>
               {!isExpanded ? (
-                <div className="flex items-center gap-2">
-                  {showStatusIndicators ? (
-                    <>
-                      <div
-                        className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
-                        title={getSyncStatusTitle()}
-                      />
-                    </>
-                  ) : null}
-                  <p className="text-base font-semibold text-text/90">
-                    {formattedDate}
-                  </p>
+                <div className="flex items-start justify-between gap-3 w-full">
+                  <div className="flex items-start gap-2 min-w-0">
+                    {showStatusIndicators ? (
+                      <>
+                        <div
+                          className={`w-2 h-2 rounded-full mt-1.5 ${getSyncStatusColor()}`}
+                          title={getSyncStatusTitle()}
+                        />
+                      </>
+                    ) : null}
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold text-text/90 truncate">
+                        {collapsedPrimaryTitle}
+                      </p>
+                      {hasGeneratedTitle ? (
+                        <p className="text-xs text-text/60 mt-0.5 truncate">
+                          {formattedDate}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
                   <span
-                    className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${
+                    className={`text-[10px] font-semibold tracking-[0.2em] uppercase mt-0.5 shrink-0 ${
                       needsAttention ? "text-text/80" : "text-mid-gray/70"
                     }`}
                   >
