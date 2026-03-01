@@ -13,6 +13,7 @@ import { ChevronRight, ChevronUp } from "lucide-react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { toast } from "sonner";
 import {
   commands,
   type HistoryEntry,
@@ -742,16 +743,6 @@ export const HistorySettings: React.FC = () => {
     window.setTimeout(() => setCopyIndicator(null), 2000);
   }, [hasHeroNarrative]);
 
-  const handleHeroRegenerateNarrative = useCallback(() => {
-    activeEntryActionsRef.current?.regenerateNarrative();
-    closeMoreMenu();
-  }, [closeMoreMenu]);
-
-  const handleHeroRegenerateQuestions = useCallback(() => {
-    activeEntryActionsRef.current?.regenerateQuestions();
-    closeMoreMenu();
-  }, [closeMoreMenu]);
-
   const handleHeroDeleteEntry = useCallback(() => {
     const nextArmed = activeEntryActionsRef.current?.deleteEntry() ?? false;
     setIsHeroDeleteArmed(nextArmed);
@@ -796,18 +787,6 @@ export const HistorySettings: React.FC = () => {
   }, [focusMenuItem, isMoreMenuOpen]);
 
   const moreMenuItems = [
-    {
-      key: "regenerate-narrative",
-      label: t("settings.history.updateDraft", "Update Draft"),
-      onSelect: handleHeroRegenerateNarrative,
-      disabled: !canHeroRegenerate,
-    },
-    {
-      key: "generate-questions",
-      label: t("settings.history.askFollowUpQuestions", "Ask Follow-Up Questions"),
-      onSelect: handleHeroRegenerateQuestions,
-      disabled: !canHeroRegenerate,
-    },
     {
       key: "delete-entry",
       label: isHeroDeleteArmed
@@ -894,7 +873,7 @@ export const HistorySettings: React.FC = () => {
                       <div className="text-xs text-text/60">
                         {t(
                           "settings.history.followUpCompleteStatus",
-                          "All required details appear complete.",
+                          "No follow-ups needed.",
                         )}
                       </div>
                       <div className="text-[10px] text-text/50">
@@ -963,37 +942,13 @@ export const HistorySettings: React.FC = () => {
                           role="menuitem"
                           ref={registerMoreMenuItem(0)}
                           onClick={moreMenuItems[0].onSelect}
-                          disabled={moreMenuItems[0].disabled}
-                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {moreMenuItems[0].label}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(1)}
-                          onClick={moreMenuItems[1].onSelect}
-                          disabled={moreMenuItems[1].disabled}
-                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {moreMenuItems[1].label}
-                        </button>
-                        <div
-                          role="separator"
-                          className="my-1 h-px bg-mid-gray/20"
-                        />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(2)}
-                          onClick={moreMenuItems[2].onSelect}
                           className={`w-full px-3 py-2 text-left text-sm transition-colors ${
                             isHeroDeleteArmed
                               ? "text-red-100 bg-red-500/15 border border-red-400/60"
                               : "text-red-200 hover:bg-red-500/10"
                           }`}
                         >
-                          {moreMenuItems[2].label}
+                          {moreMenuItems[0].label}
                         </button>
                       </div>
                     ) : null}
@@ -1349,11 +1304,15 @@ export const HistoryEntryComponent = React.forwardRef<
     const [isMakingEditableCopy, setIsMakingEditableCopy] = useState(false);
     const [isSubmittingPassOn, setIsSubmittingPassOn] = useState(false);
     const [passOnStatus, setPassOnStatus] = useState<PassOnStatus | null>(null);
+    const [passOnUiState, setPassOnUiState] = useState<
+      "idle" | "sending" | "sent"
+    >("idle");
     const [reportVersionError, setReportVersionError] = useState<string | null>(
       null,
     );
     const notAnsweredLabel = "Not yet answered.";
     const canRegenerateQuestions = Boolean(entry.qa_thread_id);
+    const canRegenerateNarrative = Boolean(entry.qa_thread_id);
 
     const handleLoadAudio = useCallback(
       () => getAudioUrl(entry.file_name),
@@ -1497,6 +1456,21 @@ export const HistoryEntryComponent = React.forwardRef<
     const hasDraftNarrative = draftNarrativeText.length > 0;
     const hasSelectedVersion = selectedVersionId !== null;
     const isSelectedFinal = selectedVersionStatus === "final";
+    const latestFinalVersionId = useMemo(() => {
+      const finalVersions = reportVersions.filter(
+        (version) => version.status === "final",
+      );
+      if (finalVersions.length === 0) {
+        return null;
+      }
+
+      return [...finalVersions].sort(
+        (first, second) => second.version_number - first.version_number,
+      )[0].id;
+    }, [reportVersions]);
+    const sendTargetFinalVersionId = isSelectedFinal
+      ? selectedVersionId
+      : null;
     const activeDraftContent = isDraftDirty
       ? draftReportContent.trim()
       : selectedVersionContent.trim();
@@ -1569,6 +1543,7 @@ export const HistoryEntryComponent = React.forwardRef<
       setDraftReportContent(draftNarrativeText);
       setIsDraftDirty(false);
       setPassOnStatus(null);
+      setPassOnUiState("idle");
       setReportVersionError(null);
     }, [entry.id, draftNarrativeText]);
 
@@ -1599,6 +1574,12 @@ export const HistoryEntryComponent = React.forwardRef<
           }
 
           setPassOnStatus(event.payload.status);
+          if (event.payload.status === "failed" || event.payload.status === "cancelled") {
+            setPassOnUiState("idle");
+          }
+          if (event.payload.status === "sent") {
+            setPassOnUiState("sent");
+          }
         });
 
         unlistenVersions = await listen<{ history_entry_id: number }>(
@@ -1843,24 +1824,30 @@ export const HistoryEntryComponent = React.forwardRef<
     };
 
     const handleSendPassOn = async () => {
-      if (!selectedVersionId || !isSelectedFinal || isSubmittingPassOn) {
+      if (!sendTargetFinalVersionId || isSubmittingPassOn) {
         return;
       }
 
-      if (passOnStatus === "queued") {
+      if (passOnUiState === "sent") {
         return;
       }
 
       setIsSubmittingPassOn(true);
+      setPassOnUiState("sending");
       setReportVersionError(null);
       try {
         const status = await submitPassOn({
           historyEntryId: entry.id,
-          finalVersionId: selectedVersionId,
+          finalVersionId: sendTargetFinalVersionId,
         });
         setPassOnStatus(status);
+        setPassOnUiState("sent");
       } catch (error) {
         console.error("Failed to send pass-on:", error);
+        setPassOnUiState("idle");
+        toast.error(
+          t("settings.history.sendPassOnError", "Failed to send pass-on."),
+        );
         setReportVersionError(
           t("settings.history.sendPassOnError", "Failed to send pass-on."),
         );
@@ -2110,6 +2097,21 @@ export const HistoryEntryComponent = React.forwardRef<
                   <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
                     {t("settings.history.followUpLabel")}
                   </div>
+                  {canRegenerateQuestions ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleRegenerateQuestions()}
+                      disabled={isRegeneratingQuestions}
+                    >
+                      {isRegeneratingQuestions
+                        ? t("settings.history.moreQuestionsLoading", "Generating...")
+                        : t(
+                            "settings.history.askFollowUpQuestions",
+                            "Ask Follow-Up Questions",
+                          )}
+                    </Button>
+                  ) : null}
                 </div>
                 {regenerateError ? (
                   <div className="text-xs text-red-300">{regenerateError}</div>
@@ -2161,9 +2163,26 @@ export const HistoryEntryComponent = React.forwardRef<
             <section className="space-y-3 border-t border-mid-gray/20 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {t("settings.history.draftReportLabel")}
+                  {isSelectedFinal
+                    ? t("settings.history.finalReportLabel", "Final Report")
+                    : t("settings.history.draftReportLabel")}
                 </div>
                 <div className="flex items-center gap-2">
+                  {canRegenerateNarrative ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleRegenerateNarrative()}
+                      disabled={isRegeneratingNarrative}
+                    >
+                      {isRegeneratingNarrative
+                        ? t(
+                            "settings.history.regenerateNarrativeLoading",
+                            "Regenerating...",
+                          )
+                        : t("settings.history.updateDraft", "Update Draft")}
+                    </Button>
+                  ) : null}
                   <label
                     htmlFor={`report-version-${entry.id}`}
                     className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray"
@@ -2182,7 +2201,13 @@ export const HistoryEntryComponent = React.forwardRef<
                     ) : (
                       reportVersions.map((version) => (
                         <option key={version.id} value={version.id}>
-                          {`Version ${version.version_number} (${version.status === "final" ? "Final" : "Draft"})`}
+                          {`Version ${version.version_number} (${
+                            version.status === "final"
+                              ? version.id === latestFinalVersionId
+                                ? "Final"
+                                : "Previous Final"
+                              : "Draft"
+                          })`}
                         </option>
                       ))
                     )}
@@ -2214,73 +2239,79 @@ export const HistoryEntryComponent = React.forwardRef<
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => void handleSaveDraft()}
-                  disabled={
-                    isSavingDraft ||
-                    isFinalizingReport ||
-                    draftReportContent.trim().length === 0 ||
-                    !isDraftDirty
-                  }
-                >
-                  {isSavingDraft
-                    ? t("settings.history.saving", "Saving...")
-                    : t("settings.history.saveDraft")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void handleMakeEditableCopy()}
-                  disabled={
-                    isMakingEditableCopy ||
-                    isSavingDraft ||
-                    isFinalizingReport ||
-                    !hasSelectedVersion
-                  }
-                >
-                  {t("settings.history.makeEditableCopy")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void handleFinalizeReport()}
-                  disabled={
-                    isFinalizingReport ||
-                    isSavingDraft ||
-                    draftReportContent.trim().length === 0 ||
-                    isSelectedFinal
-                  }
-                >
-                  {isFinalizingReport
-                    ? t("settings.history.finalizing", "Finalizing...")
-                    : t("settings.history.finalizeReport")}
-                </Button>
-                <Button
-                  size="sm"
-                  data-testid={`send-pass-on-${entry.id}`}
-                  onClick={() => void handleSendPassOn()}
-                  disabled={
-                    isSubmittingPassOn ||
-                    !selectedVersionId ||
-                    !isSelectedFinal ||
-                    passOnStatus === "queued"
-                  }
-                >
-                  {isSubmittingPassOn
-                    ? t("settings.history.sendPassOnQueued")
-                    : passOnStatus === "queued"
-                      ? t("settings.history.sendPassOnQueued")
-                      : t("settings.history.sendPassOn")}
-                </Button>
-                {passOnStatus ? (
+                {!isSelectedFinal ? (
+                  <Button
+                    size="sm"
+                    onClick={() => void handleSaveDraft()}
+                    disabled={
+                      isSavingDraft ||
+                      isFinalizingReport ||
+                      draftReportContent.trim().length === 0 ||
+                      !isDraftDirty
+                    }
+                  >
+                    {isSavingDraft
+                      ? t("settings.history.saving", "Saving...")
+                      : t("settings.history.saveDraft")}
+                  </Button>
+                ) : null}
+                {isSelectedFinal ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleMakeEditableCopy()}
+                    disabled={
+                      isMakingEditableCopy ||
+                      isSavingDraft ||
+                      isFinalizingReport ||
+                      !hasSelectedVersion
+                    }
+                  >
+                    {t("settings.history.makeEditableCopy", "Start New Draft")}
+                  </Button>
+                ) : null}
+                {!isSelectedFinal ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleFinalizeReport()}
+                    disabled={
+                      isFinalizingReport ||
+                      isSavingDraft ||
+                      draftReportContent.trim().length === 0
+                    }
+                  >
+                    {isFinalizingReport
+                      ? t("settings.history.finalizing", "Finalizing...")
+                      : t("settings.history.finalizeReport")}
+                  </Button>
+                ) : null}
+                {isSelectedFinal ? (
+                  <Button
+                    size="sm"
+                    data-testid={`send-pass-on-${entry.id}`}
+                    onClick={() => void handleSendPassOn()}
+                    disabled={
+                      isSubmittingPassOn ||
+                      passOnUiState === "sending" ||
+                      passOnUiState === "sent" ||
+                      passOnStatus === "queued" ||
+                      !sendTargetFinalVersionId
+                    }
+                  >
+                    {passOnUiState === "sending"
+                      ? t("settings.history.sending", "Sending...")
+                      : passOnUiState === "sent"
+                        ? t("settings.history.passOnSent", "Pass-On Sent")
+                        : t("settings.history.sendPassOn")}
+                  </Button>
+                ) : null}
+                {passOnUiState === "sent" ? (
                   <span
                     data-testid={`pass-on-status-${entry.id}`}
                     className="text-xs text-text/60 uppercase tracking-[0.12em]"
                   >
-                    {passOnStatus === "queued"
-                      ? t("settings.history.sendPassOnQueued")
-                      : passOnStatus}
+                    {t("settings.history.passOnSent", "Pass-On Sent")}
                   </span>
                 ) : null}
               </div>

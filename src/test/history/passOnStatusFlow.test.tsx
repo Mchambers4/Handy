@@ -33,7 +33,7 @@ describe("pass-on status flow", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps send disabled when selected version is not final", async () => {
+  it("hides send when selected version is not final", async () => {
     mockListVersions.mockResolvedValue([
       {
         id: "draft-v1",
@@ -92,8 +92,9 @@ describe("pass-on status flow", () => {
       />, 
     );
 
-    const sendButton = await screen.findByTestId("send-pass-on-55");
-    expect(sendButton).toBeDisabled();
+    await waitFor(() => {
+      expect(screen.queryByTestId("send-pass-on-55")).not.toBeInTheDocument();
+    });
     expect(mockSubmitPassOn).not.toHaveBeenCalled();
   });
 
