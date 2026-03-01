@@ -48,3 +48,7 @@
 - Alternatives considered:
   - Internal call-sequence snapshot tests as hard acceptance (rejected: brittle and not required).
   - No parity checks beyond compile/lint (rejected: insufficient confidence).
+
+## Baseline Metrics (Phase 2)
+- `HistorySettings.tsx` measured line count: **2826** lines on 2026-03-01 after foundational queue-rendering wiring changes.
+- Parity intent: no user-visible behavior changes; extraction-only mechanics in progress.

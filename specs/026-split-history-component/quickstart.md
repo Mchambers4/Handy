@@ -69,3 +69,16 @@ Expected:
 - No command/event name or payload changes.
 - Queue group ordering/labels unchanged.
 - Manual smoke parity complete with no user-visible regressions.
+
+## Implementation Progress (Phased)
+
+### Phase 1–2 Started (2026-03-01)
+- Added shared history module scaffold and foundational presentational type/config files.
+- Wired queue group rendering to shared group-order metadata and a shared entry render adapter.
+- Preserved existing command/event/polling flow and queue-group ordering behavior.
+
+### Phase 3 In Progress (2026-03-01)
+- Extracted hero and queue-group presentational sections into `HistoryHeroSection.tsx` and `HistoryQueueGroupSection.tsx`.
+- Wired `HistorySettings.tsx` to use extracted components while preserving existing callbacks and state ownership.
+- Ran `bunx tsc --noEmit` → PASS.
+- Ran `bun run vitest --run src/test/history/reviewUpdateDraftVersioning.test.tsx` → PASS (8 tests).

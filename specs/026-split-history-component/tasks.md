@@ -19,9 +19,9 @@
 
 **Purpose**: Prepare refactor scaffolding and execution checklist.
 
-- [ ] T001 Create pass-1 module scaffold index in `src/components/settings/history/index.ts`
-- [ ] T002 Create shared presentational prop/type contracts in `src/components/settings/history/historyViewTypes.ts`
-- [ ] T003 Create refactor verification checklist section in `specs/026-split-history-component/quickstart.md`
+- [X] T001 Create pass-1 module scaffold index in `src/components/settings/history/index.ts`
+- [X] T002 Create shared presentational prop/type contracts in `src/components/settings/history/historyViewTypes.ts`
+- [X] T003 Create refactor verification checklist section in `specs/026-split-history-component/quickstart.md`
 
 ---
 
@@ -31,10 +31,10 @@
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete.
 
-- [ ] T004 Add shared queue group metadata mapping (stable order/labels) in `src/components/settings/history/historyQueueGroupConfig.ts`
-- [ ] T005 [P] Add shared History entry render callback contract in `src/components/settings/history/historyEntryRenderProps.ts`
-- [ ] T006 Wire shared queue metadata + callback adapters in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T007 Capture baseline line-count + parity notes in `specs/026-split-history-component/research.md`
+- [X] T004 Add shared queue group metadata mapping (stable order/labels) in `src/components/settings/history/historyQueueGroupConfig.ts`
+- [X] T005 [P] Add shared History entry render callback contract in `src/components/settings/history/historyEntryRenderProps.ts`
+- [X] T006 Wire shared queue metadata + callback adapters in `src/components/settings/history/HistorySettings.tsx`
+- [X] T007 Capture baseline line-count + parity notes in `specs/026-split-history-component/research.md`
 
 **Checkpoint**: Shared scaffolding is ready; story work can proceed.
 
@@ -48,13 +48,13 @@
 
 ### Implementation for User Story 1
 
-- [ ] T008 [P] [US1] Extract active/summary hero presentational component to `src/components/settings/history/HistoryHeroSection.tsx`
-- [ ] T009 [P] [US1] Extract reusable queue-group section renderer to `src/components/settings/history/HistoryQueueGroupSection.tsx`
-- [ ] T010 [US1] Replace inlined hero JSX with `HistoryHeroSection` wiring in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T011 [US1] Replace repeated queue-group blocks with `HistoryQueueGroupSection` usage in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T012 [US1] Preserve command/event/polling semantics during extraction in `src/components/settings/history/HistorySettings.tsx`
-- [ ] T013 [US1] Preserve queue order/labels and grouping parity in `src/components/settings/history/recordingsQueue.ts`
-- [ ] T014 [US1] Run targeted history test command from `package.json` and record outcome in `specs/026-split-history-component/quickstart.md`
+- [X] T008 [P] [US1] Extract active/summary hero presentational component to `src/components/settings/history/HistoryHeroSection.tsx`
+- [X] T009 [P] [US1] Extract reusable queue-group section renderer to `src/components/settings/history/HistoryQueueGroupSection.tsx`
+- [X] T010 [US1] Replace inlined hero JSX with `HistoryHeroSection` wiring in `src/components/settings/history/HistorySettings.tsx`
+- [X] T011 [US1] Replace repeated queue-group blocks with `HistoryQueueGroupSection` usage in `src/components/settings/history/HistorySettings.tsx`
+- [X] T012 [US1] Preserve command/event/polling semantics during extraction in `src/components/settings/history/HistorySettings.tsx`
+- [X] T013 [US1] Preserve queue order/labels and grouping parity in `src/components/settings/history/recordingsQueue.ts`
+- [X] T014 [US1] Run targeted history test command from `package.json` and record outcome in `specs/026-split-history-component/quickstart.md`
 - [ ] T015 [US1] Run manual smoke parity checklist for US1 and record evidence in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Hero + queue extraction complete with user-visible behavior parity.

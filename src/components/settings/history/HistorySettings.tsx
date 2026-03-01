@@ -28,6 +28,17 @@ import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
 import { useReportVersions } from "@/hooks/useReportVersions";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
+import { HistoryHeroSection } from "./HistoryHeroSection";
+import { HistoryQueueGroupSection } from "./HistoryQueueGroupSection";
+import {
+  HISTORY_QUEUE_GROUP_ORDER,
+  getHistoryQueueGroupLabel,
+} from "./historyQueueGroupConfig";
+import {
+  isEntryQuestionArmActive,
+  type HistoryEntryRenderProps,
+} from "./historyEntryRenderProps";
+import type { HistoryQueueGroupLabels } from "./historyViewTypes";
 
 export interface HistoryEntryActionsHandle {
   copyNarrative: () => void;
@@ -51,6 +62,15 @@ export const HistorySettings: React.FC = () => {
   const analyzingLabel = "";
   const readyForReviewLabel = "";
   const earlierLabel = "Earlier";
+  const queueGroupLabels = useMemo<HistoryQueueGroupLabels>(
+    () => ({
+      needsAttention: needsAttentionLabel,
+      analyzing: analyzingLabel,
+      readyForReview: readyForReviewLabel,
+      archived: earlierLabel,
+    }),
+    [analyzingLabel, earlierLabel, needsAttentionLabel, readyForReviewLabel],
+  );
   const moreMenuButtonIcon = "\u22ef";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1012,6 +1032,105 @@ export const HistorySettings: React.FC = () => {
     },
   ];
   const moreMenuId = "active-incident-menu";
+  const deleteMenuLabel = moreMenuItems[0].label;
+
+  const handleMoreMenuButtonKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setIsMoreMenuOpen(true);
+      }
+    },
+    [],
+  );
+
+  const handleHeroTypedAnswerChange = useCallback(
+    (value: string) => {
+      setHeroTypedAnswer(value);
+      if (heroTypedAnswerError) {
+        setHeroTypedAnswerError(null);
+      }
+    },
+    [heroTypedAnswerError],
+  );
+
+  const handleHeroTypedAnswerSubmit = useCallback(() => {
+    void handleSubmitHeroTypedAnswer();
+  }, [handleSubmitHeroTypedAnswer]);
+
+  const entryRenderProps = useMemo<HistoryEntryRenderProps>(
+    () => ({
+      activeRecordingId,
+      isInterviewMode,
+      isHeroArmed,
+      armedThreadId,
+      isRecordingActive,
+      showStatusIndicators: settings?.debug_mode ?? false,
+      qaThreadDetails,
+      onSelectEntry: armActiveIncident,
+      onCollapseEntry: () => disarmActiveIncident("unknown"),
+      onCopyContent: copyToClipboard,
+      getAudioUrl,
+      deleteAudio: archiveAudioEntry,
+      onArmQuestion: handleArmSingleQuestion,
+      onCancelQuestionArm: handleCancelHeroArm,
+      answerHotkeyInstruction,
+      questionArmError: heroRecordError,
+    }),
+    [
+      activeRecordingId,
+      archiveAudioEntry,
+      answerHotkeyInstruction,
+      armActiveIncident,
+      armedThreadId,
+      copyToClipboard,
+      disarmActiveIncident,
+      getAudioUrl,
+      handleArmSingleQuestion,
+      handleCancelHeroArm,
+      heroRecordError,
+      isHeroArmed,
+      isInterviewMode,
+      isRecordingActive,
+      qaThreadDetails,
+      settings?.debug_mode,
+    ],
+  );
+
+  const renderQueueEntry = useCallback(
+    (entry: HistoryEntry) => (
+      <HistoryEntryComponent
+        key={entry.id}
+        entry={entry}
+        threadDetail={
+          entry.qa_thread_id ? qaThreadDetails[entry.qa_thread_id] : undefined
+        }
+        isExpanded={activeRecordingId === entry.id}
+        onSelect={() => armActiveIncident(entry.id)}
+        onCollapse={() => disarmActiveIncident("unknown")}
+        showStatusIndicators={entryRenderProps.showStatusIndicators}
+        isRecordingActive={
+          entryRenderProps.isRecordingActive
+          && entryRenderProps.activeRecordingId === entry.id
+        }
+        onCopyContent={entryRenderProps.onCopyContent}
+        getAudioUrl={entryRenderProps.getAudioUrl}
+        deleteAudio={entryRenderProps.deleteAudio}
+        onArmQuestion={entryRenderProps.onArmQuestion}
+        isQuestionArmActive={isEntryQuestionArmActive(entry, entryRenderProps)}
+        onCancelQuestionArm={entryRenderProps.onCancelQuestionArm}
+        answerHotkeyInstruction={entryRenderProps.answerHotkeyInstruction}
+        questionArmError={entryRenderProps.questionArmError}
+      />
+    ),
+    [
+      activeRecordingId,
+      armActiveIncident,
+      disarmActiveIncident,
+      entryRenderProps,
+      qaThreadDetails,
+    ],
+  );
 
   if (loading) {
     return (
@@ -1059,275 +1178,47 @@ export const HistorySettings: React.FC = () => {
             {t("settings.history.title")}
           </h2>
         </div>
-        {selectedEntry ? (
-          <div className="recordings-hero rounded-lg border border-mid-gray/30 bg-background p-6 shadow-md">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                  <div className="text-base font-semibold text-text/90">
-                    {activeIncidentLabel ??
-                      t(
-                        "settings.history.activeIncidentFallback",
-                        "Selected recording",
-                      )}
-                  </div>
-                  <div className="text-xs text-text/60">
-                    {isInterviewMode || followUpAvailableCount > 0
-                      ? needsAttentionLabel
-                      : readyForReviewLabel}
-                  </div>
-                  {!isInterviewMode && followUpAvailableCount === 0 ? (
-                    <>
-                      <div className="text-xs text-text/60">
-                        {t(
-                          "settings.history.followUpCompleteStatus",
-                          "No follow-ups needed.",
-                        )}
-                      </div>
-                      <div className="text-[10px] text-text/50">
-                        {appendHotkeyInstruction}
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2 flex-wrap justify-end">
-                  <Button
-                    size="sm"
-                    onClick={handleHeroCopyNarrative}
-                    disabled={!hasHeroNarrative}
-                    className="h-7 whitespace-nowrap"
-                  >
-                    {copyIndicator === "narrative"
-                      ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyForRms")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleHeroCopyFullReport}
-                    disabled={!hasHeroNarrative}
-                    className="h-7 whitespace-nowrap"
-                  >
-                    {copyIndicator === "report"
-                      ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyFullReportWithQa")}
-                  </Button>
-                  <div className="relative" ref={moreMenuRef}>
-                    <button
-                      type="button"
-                      ref={moreMenuButtonRef}
-                      aria-haspopup="menu"
-                      aria-expanded={isMoreMenuOpen}
-                      aria-controls={moreMenuId}
-                      aria-label={t(
-                        "settings.history.moreMenuButton",
-                        "More options",
-                      )}
-                      className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
-                      onClick={() => setIsMoreMenuOpen((prev) => !prev)}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === "ArrowDown" ||
-                          event.key === "ArrowUp"
-                        ) {
-                          event.preventDefault();
-                          setIsMoreMenuOpen(true);
-                        }
-                      }}
-                    >
-                      <span aria-hidden="true">{moreMenuButtonIcon}</span>
-                    </button>
-                    {isMoreMenuOpen ? (
-                      <div
-                        id={moreMenuId}
-                        role="menu"
-                        aria-orientation="vertical"
-                        className="absolute right-0 top-full z-50 mt-2 w-56 rounded-md border border-mid-gray/30 bg-background shadow-lg"
-                        onKeyDown={handleMoreMenuKeyDown}
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(0)}
-                          onClick={moreMenuItems[0].onSelect}
-                          className={`w-full px-3 py-2 text-left text-sm transition-colors ${
-                            isHeroDeleteArmed
-                              ? "text-red-100 bg-red-500/15 border border-red-400/60"
-                              : "text-red-200 hover:bg-red-500/10"
-                          }`}
-                        >
-                          {moreMenuItems[0].label}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-              {isInterviewMode ? (
-                <div>
-                  <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                    {questionNumber && totalQuestionCount
-                      ? t(
-                          "settings.history.questionCountLabel",
-                          `Question ${questionNumber} of ${totalQuestionCount}`,
-                        )
-                      : t("settings.history.nextQuestionLabel")}
-                  </div>
-                  <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-                    {currentQuestionText ??
-                      t(
-                        "settings.history.waitingForQuestion",
-                        "Waiting for next question...",
-                      )}
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <input
-                        type="text"
-                        value={heroTypedAnswer}
-                        onChange={(event) => {
-                          setHeroTypedAnswer(event.target.value);
-                          if (heroTypedAnswerError) {
-                            setHeroTypedAnswerError(null);
-                          }
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            void handleSubmitHeroTypedAnswer();
-                          }
-                        }}
-                        placeholder={t(
-                          "settings.history.typeAnswerPlaceholder",
-                          "Type your answer",
-                        )}
-                        className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
-                        disabled={isSubmittingHeroTypedAnswer}
-                      />
-                      <Button
-                        onClick={() => void handleSubmitHeroTypedAnswer()}
-                        disabled={
-                          isSubmittingHeroTypedAnswer ||
-                          heroTypedAnswer.trim().length === 0
-                        }
-                        className="whitespace-nowrap"
-                      >
-                        {isSubmittingHeroTypedAnswer
-                          ? t("settings.history.confirmingAnswer", "Confirming...")
-                          : t("settings.history.confirmAnswer", "Confirm")}
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button
-                        onClick={handleAnswerNextQuestion}
-                        disabled={isHeroArmed}
-                      >
-                        {isHeroArmed
-                          ? t(
-                              "settings.history.waitingForHotkey",
-                              "Waiting for hotkey...",
-                            )
-                          : t("settings.history.answerQuestion")}
-                      </Button>
-                      {isHeroArmed ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={handleCancelHeroArm}
-                          className="text-text/70 hover:text-text"
-                        >
-                          {t("settings.history.cancel", "Cancel")}
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={handleExitInterviewMode}
-                        className="text-text/70 hover:text-text"
-                      >
-                        {t("settings.history.exitQuestions", "Exit questions")}
-                      </Button>
-                    </div>
-                    <div className="mt-2 text-xs text-text/60">
-                      {answerHotkeyInstruction}
-                    </div>
-                    {heroTypedAnswerError ? (
-                      <div className="text-xs text-red-300">{heroTypedAnswerError}</div>
-                    ) : null}
-                  </div>
-                  {heroRecordError ? (
-                    <div className="pt-3 text-xs text-red-300">
-                      {heroRecordError}
-                    </div>
-                  ) : null}
-                </div>
-              ) : followUpAvailableCount > 0 ? (
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-base text-text/90">
-                      {t(
-                        "settings.history.followUpAvailable",
-                        `${followUpAvailableCount} follow-up questions available`,
-                        { count: followUpAvailableCount },
-                      )}
-                    </div>
-                    <div className="mt-1 text-xs text-text/60">
-                      {t(
-                        "settings.history.followUpHelper",
-                        "Answering them will help complete the report.",
-                      )}
-                    </div>
-                  </div>
-                  <div className="text-xs text-text/60">
-                    {appendHotkeyInstruction}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : needsAttentionCount > 0 ? (
-          <div className="recordings-hero rounded-lg border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.needsAttentionLabel", "Needs attention")}
-            </div>
-            <div className="mt-2 text-base text-text/80">
-              {needsAttentionCount === 1
-                ? t(
-                    "settings.history.needsAttentionSingle",
-                    "1 incident needs clarification.",
-                  )
-                : t(
-                    "settings.history.needsAttentionPlural",
-                    `${needsAttentionCount} incidents need clarification.`,
-                    { count: needsAttentionCount },
-                  )}
-            </div>
-            <div className="mt-2 text-xs text-text/60">
-              {t(
-                "settings.history.needsAttentionSelect",
-                "Select an incident to answer follow-up questions.",
-              )}
-            </div>
-          </div>
-        ) : heroReadyEntry ? (
-          <div className="recordings-hero rounded-lg border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.readyLabel", "Nothing requires action.")}
-            </div>
-            <div className="mt-2 text-base text-text/80">
-              {t(
-                "settings.history.readyDetail",
-                "Select a note below to review or edit.",
-              )}
-            </div>
-            <div className="mt-2 text-xs text-text/50">
-              {t(
-                "settings.history.readyHint",
-                "Press Ctrl+Space to start a new note.",
-              )}
-            </div>
-          </div>
-        ) : null}
+        <HistoryHeroSection
+          selectedEntry={selectedEntry}
+          activeIncidentLabel={activeIncidentLabel}
+          isInterviewMode={isInterviewMode}
+          followUpAvailableCount={followUpAvailableCount}
+          needsAttentionLabel={needsAttentionLabel}
+          readyForReviewLabel={readyForReviewLabel}
+          appendHotkeyInstruction={appendHotkeyInstruction}
+          answerHotkeyInstruction={answerHotkeyInstruction}
+          hasHeroNarrative={hasHeroNarrative}
+          copyIndicator={copyIndicator}
+          onCopyNarrative={handleHeroCopyNarrative}
+          onCopyFullReport={handleHeroCopyFullReport}
+          moreMenuRef={moreMenuRef}
+          moreMenuButtonRef={moreMenuButtonRef}
+          isMoreMenuOpen={isMoreMenuOpen}
+          onToggleMoreMenu={() => setIsMoreMenuOpen((prev) => !prev)}
+          moreMenuId={moreMenuId}
+          moreMenuButtonIcon={moreMenuButtonIcon}
+          onMoreMenuKeyDown={handleMoreMenuKeyDown}
+          onMoreMenuButtonKeyDown={handleMoreMenuButtonKeyDown}
+          registerMoreMenuItem={registerMoreMenuItem}
+          isHeroDeleteArmed={isHeroDeleteArmed}
+          onSelectDelete={handleHeroDeleteEntry}
+          deleteMenuLabel={deleteMenuLabel}
+          questionNumber={questionNumber}
+          totalQuestionCount={totalQuestionCount}
+          currentQuestionText={currentQuestionText}
+          heroTypedAnswer={heroTypedAnswer}
+          onHeroTypedAnswerChange={handleHeroTypedAnswerChange}
+          onHeroTypedAnswerSubmit={handleHeroTypedAnswerSubmit}
+          isSubmittingHeroTypedAnswer={isSubmittingHeroTypedAnswer}
+          isHeroArmed={isHeroArmed}
+          onAnswerNextQuestion={handleAnswerNextQuestion}
+          onCancelHeroArm={handleCancelHeroArm}
+          onExitInterviewMode={handleExitInterviewMode}
+          heroTypedAnswerError={heroTypedAnswerError}
+          heroRecordError={heroRecordError}
+          needsAttentionCount={needsAttentionCount}
+          showReadyHero={Boolean(heroReadyEntry)}
+        />
         <div className="space-y-6">
           {activeEntry ? (
             <HistoryEntryComponent
@@ -1360,162 +1251,23 @@ export const HistorySettings: React.FC = () => {
               questionArmError={heroRecordError}
             />
           ) : null}
-          {queueGroups.needsAttention.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {needsAttentionLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.needsAttention.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                    onArmQuestion={handleArmSingleQuestion}
-                    isQuestionArmActive={
-                      !isInterviewMode &&
-                      isHeroArmed &&
-                      armedThreadId === entry.qa_thread_id
-                    }
-                    onCancelQuestionArm={handleCancelHeroArm}
-                    answerHotkeyInstruction={answerHotkeyInstruction}
-                    questionArmError={heroRecordError}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {queueGroups.analyzing.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {analyzingLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.analyzing.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                    onArmQuestion={handleArmSingleQuestion}
-                    isQuestionArmActive={
-                      !isInterviewMode &&
-                      isHeroArmed &&
-                      armedThreadId === entry.qa_thread_id
-                    }
-                    onCancelQuestionArm={handleCancelHeroArm}
-                    answerHotkeyInstruction={answerHotkeyInstruction}
-                    questionArmError={heroRecordError}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {queueGroups.readyForReview.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {readyForReviewLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.readyForReview.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                    onArmQuestion={handleArmSingleQuestion}
-                    isQuestionArmActive={
-                      !isInterviewMode &&
-                      isHeroArmed &&
-                      armedThreadId === entry.qa_thread_id
-                    }
-                    onCancelQuestionArm={handleCancelHeroArm}
-                    answerHotkeyInstruction={answerHotkeyInstruction}
-                    questionArmError={heroRecordError}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {queueGroups.archived.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {earlierLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.archived.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                    onArmQuestion={handleArmSingleQuestion}
-                    isQuestionArmActive={
-                      !isInterviewMode &&
-                      isHeroArmed &&
-                      armedThreadId === entry.qa_thread_id
-                    }
-                    onCancelQuestionArm={handleCancelHeroArm}
-                    answerHotkeyInstruction={answerHotkeyInstruction}
-                    questionArmError={heroRecordError}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
+          {HISTORY_QUEUE_GROUP_ORDER.map((groupKey) => {
+            const entries = queueGroups[groupKey];
+            if (entries.length === 0) {
+              return null;
+            }
+
+            const label = getHistoryQueueGroupLabel(groupKey, queueGroupLabels);
+
+            return (
+              <HistoryQueueGroupSection
+                key={groupKey}
+                label={label}
+                entries={entries}
+                renderEntry={renderQueueEntry}
+              />
+            );
+          })}
         </div>
       </div>
     </div>
