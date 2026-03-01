@@ -383,7 +383,34 @@ export const HistorySettings: React.FC = () => {
         }
         seedLastActivatedAt(result.data);
         setHistoryEntries(result.data);
-        setQaThreadDetails({});
+        setQaThreadDetails((prev) => {
+          const activeThreadIds = new Set(
+            result.data
+              .map((entry) => entry.qa_thread_id)
+              .filter((threadId): threadId is string => Boolean(threadId)),
+          );
+
+          if (activeThreadIds.size === 0) {
+            return Object.keys(prev).length === 0 ? prev : {};
+          }
+
+          let changed = false;
+          const next: Record<string, QaThreadDetail> = {};
+
+          for (const [threadId, detail] of Object.entries(prev)) {
+            if (activeThreadIds.has(threadId)) {
+              next[threadId] = detail;
+            } else {
+              changed = true;
+            }
+          }
+
+          if (!changed && Object.keys(next).length === Object.keys(prev).length) {
+            return prev;
+          }
+
+          return next;
+        });
       }
     } catch (error) {
       console.error("Failed to load history entries:", error);
@@ -426,14 +453,29 @@ export const HistorySettings: React.FC = () => {
             });
           }
 
-          setQaThreadDetails((prev) => {
-            if (!prev[threadId]) {
-              return prev;
-            }
-            const next = { ...prev };
-            delete next[threadId];
-            return next;
-          });
+          commands
+            .getQaThread(threadId)
+            .then((result) => {
+              if (result.status !== "ok") {
+                setQaThreadDetails((prev) => {
+                  if (!prev[threadId]) {
+                    return prev;
+                  }
+                  const next = { ...prev };
+                  delete next[threadId];
+                  return next;
+                });
+                return;
+              }
+
+              setQaThreadDetails((prev) => ({
+                ...prev,
+                [threadId]: result.data,
+              }));
+            })
+            .catch((error) => {
+              console.error("Failed to refresh QA thread detail:", error);
+            });
         },
       );
 
@@ -1619,10 +1661,12 @@ export const HistoryEntryComponent = React.forwardRef<
     const cleanedTranscript = (entryWithCleanup.transcript_clean ?? "").trim();
     const hasCleanedTranscript = cleanedTranscript.length > 0;
     const qaStatus = entry.qa_status ?? "";
+    const draftNarrativeText = (entry.draft_narrative ?? "").trim();
+    const hasDraftNarrative = draftNarrativeText.length > 0;
     const isCleanupActive =
       (settings?.post_process_cleanup_enabled ?? false) &&
       Boolean(entry.qa_thread_id) &&
-      qaStatus !== "error" &&
+      qaStatus === "captured" &&
       !hasCleanedTranscript;
     const entryTitle = entry.title?.trim() ?? "";
     const hasGeneratedTitle = Boolean(cleanupJson && entryTitle.length > 0);
@@ -1634,12 +1678,18 @@ export const HistoryEntryComponent = React.forwardRef<
     const isManualIdleCaptured =
       !autoAiPipelineEnabled &&
       entry.qa_status === "captured" &&
-      !entry.qa_current_question;
-    const isReadyForReview = isManualIdleCaptured;
+      !entry.qa_current_question &&
+      !hasDraftNarrative;
+    const isReadyForReview =
+      isManualIdleCaptured ||
+      (!autoAiPipelineEnabled && entry.qa_status === "ready_for_final");
+    const isAutoFinalizingState =
+      autoAiPipelineEnabled &&
+      (entry.qa_status === "ready_for_final" ||
+        (entry.qa_status === "captured" && !isManualIdleCaptured));
     const isFinalizing =
       isRegeneratingQuestions ||
-      entry.qa_status === "ready_for_final" ||
-      (entry.qa_status === "captured" && !isManualIdleCaptured);
+      isAutoFinalizingState;
     const entryStateLabel = needsAttention
       ? "Needs attention"
       : isCleanupActive
@@ -1750,8 +1800,6 @@ export const HistoryEntryComponent = React.forwardRef<
       return items;
     }, [qaPairs, entry.qa_current_question, threadDetail?.pending_questions]);
 
-    const draftNarrativeText = (entry.draft_narrative ?? "").trim();
-    const hasDraftNarrative = draftNarrativeText.length > 0;
     const hasSelectedVersion = selectedVersionId !== null;
     const isSelectedDraft = selectedVersionStatus === "draft";
     const isSelectedFinal = selectedVersionStatus === "final";
@@ -2008,7 +2056,9 @@ export const HistoryEntryComponent = React.forwardRef<
       isNarrativeGenerating ||
       isSavingDraft ||
       isFinalizingReport ||
-      (qaStatus === "ready_for_final" && !hasVersionDraftContent);
+      (autoAiPipelineEnabled &&
+        qaStatus === "ready_for_final" &&
+        !hasVersionDraftContent);
     const isDraftDone =
       qaStatus === "draft_ready" || hasVersionDraftContent || hasDraftNarrative;
 
@@ -2019,8 +2069,17 @@ export const HistoryEntryComponent = React.forwardRef<
       hasFinalizedReport ||
       latestFinalVersionId !== null ||
       selectedVersionStatus === "final";
+    const hasPersistedReviewState =
+      qaStatus === "needs_answer" ||
+      qaStatus === "ready_for_final" ||
+      qaStatus === "draft_ready" ||
+      Boolean(entry.qa_current_question) ||
+      qaItems.length > 0;
     const hasStartedReview =
-      hasAskedFollowUp || hasDraftStageStarted || hasFinalVersion;
+      hasAskedFollowUp ||
+      hasPersistedReviewState ||
+      hasDraftStageStarted ||
+      hasFinalVersion;
 
     const recordState: PipelineNodeState = hasStartedReview ? "done" : "active";
     const analyzeState: PipelineNodeState = hasDraftStageStarted || hasFinalVersion
@@ -2040,15 +2099,11 @@ export const HistoryEntryComponent = React.forwardRef<
       { key: "report", label: "Report", state: draftState },
     ];
     const hasActivePipelineNode =
-      isRecordingActive ||
       isAnalyzeActive ||
       isDraftActive ||
       isRegeneratingQuestions ||
       isRegeneratingNarrative ||
-      isSavingDraft ||
-      isFinalizingReport ||
-      isCleanupActive ||
-      isLoadingVersions;
+      isCleanupActive;
 
     const toPipelineGlyph = (state: PipelineNodeState) => {
       if (state === "done") {

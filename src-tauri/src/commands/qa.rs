@@ -570,43 +570,69 @@ pub async fn regenerate_qa_narrative(
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "QA thread not found".to_string())?;
 
-    let transcript_text = qa_manager
-        .get_transcript_text(thread.transcript_id)
-        .map_err(|e| e.to_string())?;
-    let qa_entries = qa_manager
-        .list_entries_for_thread(&thread_id)
-        .map_err(|e| e.to_string())?;
-
-    let settings = get_settings(&app);
-    let cleanup_context = resolve_or_generate_cleanup_transcript(
-        &app,
-        &settings,
-        history_manager.inner().as_ref(),
-        &thread_id,
-        thread.transcript_id,
-        &transcript_text,
-        &qa_entries,
-    )
-    .await
-    .map_err(|err| err.to_string())?;
-    let report_transcript = cleanup_context.cleaned_transcript;
-    let transcript_json = cleanup_context.transcript_json;
-
-    let narrative = run_report_step(
-        &app,
-        &settings,
-        &thread_id,
-        &transcript_text,
-        &report_transcript,
-        transcript_json.as_deref(),
-        &qa_entries,
-    )
-    .await
-    .map_err(|err| err)?;
-
     qa_manager
-        .set_draft_narrative(&thread_id, narrative)
+        .update_thread_question(
+            &thread_id,
+            QaThreadStatus::Captured,
+            thread.step_index,
+            None,
+            None,
+        )
         .map_err(|e| e.to_string())?;
+
+    let regenerate_result = async {
+        let transcript_text = qa_manager
+            .get_transcript_text(thread.transcript_id)
+            .map_err(|e| e.to_string())?;
+        let qa_entries = qa_manager
+            .list_entries_for_thread(&thread_id)
+            .map_err(|e| e.to_string())?;
+
+        let settings = get_settings(&app);
+        let cleanup_context = resolve_or_generate_cleanup_transcript(
+            &app,
+            &settings,
+            history_manager.inner().as_ref(),
+            &thread_id,
+            thread.transcript_id,
+            &transcript_text,
+            &qa_entries,
+        )
+        .await
+        .map_err(|err| err.to_string())?;
+        let report_transcript = cleanup_context.cleaned_transcript;
+        let transcript_json = cleanup_context.transcript_json;
+
+        let narrative = run_report_step(
+            &app,
+            &settings,
+            &thread_id,
+            &transcript_text,
+            &report_transcript,
+            transcript_json.as_deref(),
+            &qa_entries,
+        )
+        .await
+        .map_err(|err| err)?;
+
+        qa_manager
+            .set_draft_narrative(&thread_id, narrative)
+            .map_err(|e| e.to_string())?;
+
+        Ok::<(), String>(())
+    }
+    .await;
+
+    if let Err(err) = regenerate_result {
+        let _ = qa_manager.update_thread_question(
+            &thread_id,
+            QaThreadStatus::Error,
+            thread.step_index,
+            None,
+            Some(err.clone()),
+        );
+        return Err(err);
+    }
 
     set_idle_like_tray_icon(&app);
     Ok(())
