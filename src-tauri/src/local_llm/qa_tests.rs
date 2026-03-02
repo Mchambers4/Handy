@@ -32,6 +32,7 @@ fn question_prompt_errors_on_missing_model_path() {
         &question_prompt,
         transcript,
         transcript,
+        "",
         &qa_entries,
         "",
         "",
@@ -122,6 +123,7 @@ fn render_prompt_template_supports_cleaned_transcript_tag() {
         "",
         "",
         "",
+        "",
     );
 
     assert!(rendered.contains("Transcript: raw transcript"));
@@ -132,7 +134,17 @@ fn render_prompt_template_supports_cleaned_transcript_tag() {
 #[test]
 fn render_prompt_template_supports_agency_and_jurisdiction_tags() {
     let template = "Agency: {{agency}}\nJurisdiction: {{jurisdiction}}";
-    let rendered = render_prompt_template(template, "", "", "", "", "", "Metro PD", "District 12");
+    let rendered = render_prompt_template(
+        template,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Metro PD",
+        "District 12",
+    );
 
     assert!(rendered.contains("Agency: Metro PD"));
     assert!(rendered.contains("Jurisdiction: District 12"));

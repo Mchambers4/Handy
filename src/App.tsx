@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { Toaster, toast } from "sonner";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
@@ -318,6 +318,18 @@ function App() {
     setCurrentSection("history");
   };
 
+  const handleSectionChange = useCallback((section: SidebarSection) => {
+    setCurrentSection(section);
+
+    if (section === "passOns" || section === "archive") {
+      window.dispatchEvent(
+        new CustomEvent("history-list-reset-filter", {
+          detail: { section },
+        }),
+      );
+    }
+  }, []);
+
   useEffect(() => {
     const handleReplayOnboardingRequest = () => {
       handleReplayOnboarding();
@@ -383,7 +395,7 @@ function App() {
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           activeSection={currentSection}
-          onSectionChange={setCurrentSection}
+          onSectionChange={handleSectionChange}
         />
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">

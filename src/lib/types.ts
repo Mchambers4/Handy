@@ -101,6 +101,45 @@ export interface ModelBundleInstalledEvent {
   folders: InstalledModelBundleFolders;
 }
 
+export type ReportVersionStatus = "draft" | "final";
+
+export type ReportVersionSourceType = "llm" | "manual" | "hybrid";
+
+export interface ReportVersionSummary {
+  id: string;
+  historyEntryId: number;
+  versionNumber: number;
+  status: ReportVersionStatus;
+  sourceType: ReportVersionSourceType;
+  createdAt: number;
+  manualModified: boolean;
+}
+
+export interface ReportVersion extends ReportVersionSummary {
+  content: string;
+  metadataJson?: string | null;
+}
+
+export type PassOnStatus = "queued" | "failed" | "cancelled" | "sent";
+
+export interface ReportVersionsUpdatedEvent {
+  historyEntryId: number;
+}
+
+export interface PassOnStatusUpdatedEvent {
+  historyEntryId: number;
+  status: PassOnStatus;
+  finalVersionId?: string | null;
+}
+
+export interface CreateReportVersionResponse {
+  versionId: string;
+}
+
+export interface SubmitPassOnResponse {
+  status: PassOnStatus;
+}
+
 export type TtsProviderMode = "internal" | "external";
 
 export interface ExternalTtsSettings {

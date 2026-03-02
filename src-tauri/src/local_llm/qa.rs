@@ -38,6 +38,7 @@ pub fn run_question_prompt(
     prompt_template: &str,
     transcript: &str,
     cleaned_transcript: &str,
+    transcript_json: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -50,6 +51,7 @@ pub fn run_question_prompt(
         transcript,
         cleaned_transcript,
         &qa_block,
+        transcript_json,
         username,
         rank,
         agency,
@@ -103,6 +105,7 @@ pub async fn run_question_prompt_server(
     prompt_template: &str,
     transcript: &str,
     cleaned_transcript: &str,
+    transcript_json: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -115,6 +118,7 @@ pub async fn run_question_prompt_server(
         transcript,
         cleaned_transcript,
         &qa_block,
+        transcript_json,
         username,
         rank,
         agency,
@@ -159,6 +163,8 @@ pub fn run_final_prompt(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    cleaned_transcript: &str,
+    transcript_json: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -174,8 +180,9 @@ pub fn run_final_prompt(
     let prompt = render_prompt_template(
         prompt_template,
         transcript,
-        transcript,
+        cleaned_transcript,
         &qa_block,
+        transcript_json,
         username,
         rank,
         agency,
@@ -252,6 +259,7 @@ pub async fn run_final_prompt_server(
     prompt_template: &str,
     transcript: &str,
     cleaned_transcript: &str,
+    transcript_json: &str,
     qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
@@ -269,6 +277,7 @@ pub async fn run_final_prompt_server(
         transcript,
         cleaned_transcript,
         &qa_block,
+        transcript_json,
         username,
         rank,
         agency,
@@ -335,6 +344,7 @@ pub async fn run_cleanup_prompt_server(
     thread_id: &str,
     prompt_template: &str,
     transcript: &str,
+    qa_entries: &[QaEntry],
     username: &str,
     rank: &str,
     agency: &str,
@@ -345,10 +355,12 @@ pub async fn run_cleanup_prompt_server(
         cleanup_settings.max_tokens = 256;
     }
 
+    let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(
         prompt_template,
         transcript,
         transcript,
+        &qa_block,
         "",
         username,
         rank,
@@ -402,6 +414,7 @@ pub fn render_prompt_template(
     transcript: &str,
     cleaned_transcript: &str,
     qa_block: &str,
+    transcript_json: &str,
     username: &str,
     rank: &str,
     agency: &str,
@@ -412,6 +425,7 @@ pub fn render_prompt_template(
         .replace("{{output}}", transcript)
         .replace("${output}", transcript)
         .replace("{{cleaned_transcript}}", cleaned_transcript)
+        .replace("{{transcript_json}}", transcript_json)
         .replace("{{qa_block}}", qa_block)
         .replace("{{turn_index}}", "")
         .replace("{{username}}", username)

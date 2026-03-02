@@ -13,17 +13,35 @@ import { ChevronRight, ChevronUp } from "lucide-react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
+import { toast } from "sonner";
 import {
   commands,
   type HistoryEntry,
+  type PassOnStatus,
   type QaThreadDetail,
+  type ReportVersionSummary,
 } from "@/bindings";
 import { formatDateTime } from "@/utils/dateFormat";
 import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
 import { useAppendArmingSafety } from "@/hooks/useAppendArmingSafety";
+import { useReportVersions } from "@/hooks/useReportVersions";
 import { useHistoryUiStore } from "@/stores/historyUiStore";
 import { groupRecordings } from "./recordingsQueue";
+import { HistoryHeroSection } from "./HistoryHeroSection";
+import { HistoryEntryFollowUpPanel } from "./HistoryEntryFollowUpPanel";
+import { HistoryEntryReportPanel } from "./HistoryEntryReportPanel";
+import { HistoryEntryComponent as HistoryEntryComponentImpl } from "./HistoryEntryComponent";
+import { HistoryQueueGroupSection } from "./HistoryQueueGroupSection";
+import {
+  HISTORY_QUEUE_GROUP_ORDER,
+  getHistoryQueueGroupLabel,
+} from "./historyQueueGroupConfig";
+import {
+  isEntryQuestionArmActive,
+  type HistoryEntryRenderProps,
+} from "./historyEntryRenderProps";
+import type { HistoryQueueGroupLabels } from "./historyViewTypes";
 
 export interface HistoryEntryActionsHandle {
   copyNarrative: () => void;
@@ -34,6 +52,11 @@ export interface HistoryEntryActionsHandle {
   getDeleteArmed: () => boolean;
 }
 
+type HistoryEntryWithCleanup = HistoryEntry & {
+  transcript_clean?: string | null;
+  transcript_json?: string | null;
+};
+
 export const HistorySettings: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { settings } = useSettings();
@@ -42,6 +65,15 @@ export const HistorySettings: React.FC = () => {
   const analyzingLabel = "";
   const readyForReviewLabel = "";
   const earlierLabel = "Earlier";
+  const queueGroupLabels = useMemo<HistoryQueueGroupLabels>(
+    () => ({
+      needsAttention: needsAttentionLabel,
+      analyzing: analyzingLabel,
+      readyForReview: readyForReviewLabel,
+      archived: earlierLabel,
+    }),
+    [analyzingLabel, earlierLabel, needsAttentionLabel, readyForReviewLabel],
+  );
   const moreMenuButtonIcon = "\u22ef";
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +87,12 @@ export const HistorySettings: React.FC = () => {
   const [moreMenuIndex, setMoreMenuIndex] = useState(0);
   const [isHeroDeleteArmed, setIsHeroDeleteArmed] = useState(false);
   const [isRecordingActive, setIsRecordingActive] = useState(false);
+  const [heroTypedAnswer, setHeroTypedAnswer] = useState("");
+  const [isSubmittingHeroTypedAnswer, setIsSubmittingHeroTypedAnswer] =
+    useState(false);
+  const [heroTypedAnswerError, setHeroTypedAnswerError] = useState<
+    string | null
+  >(null);
   const [qaThreadDetails, setQaThreadDetails] = useState<
     Record<string, QaThreadDetail>
   >({});
@@ -64,6 +102,10 @@ export const HistorySettings: React.FC = () => {
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const moreMenuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousActiveRecordingId = useRef<number | null>(null);
+  const previousIsRecordingActiveRef = useRef(false);
+  const isHeroArmedRef = useRef(false);
+  const armedThreadIdRef = useRef<string | null>(null);
+  const isInterviewModeRef = useRef(false);
   const historyEntriesRef = useRef<HistoryEntry[]>([]);
   const lastAutoArmedThreadIdRef = useRef<string | null>(null);
   const {
@@ -79,6 +121,12 @@ export const HistorySettings: React.FC = () => {
   } = useHistoryUiStore();
 
   useAppendArmingSafety();
+
+  const clearHeroArmUiOnly = useCallback(() => {
+    setIsHeroArmed(false);
+    setArmedThreadId(null);
+    setHeroRecordError(null);
+  }, []);
 
   useEffect(() => {
     historyEntriesRef.current = historyEntries;
@@ -141,8 +189,13 @@ export const HistorySettings: React.FC = () => {
       groupRecordings(
         sortedHistoryEntriesExcludingActive,
         settings?.auto_ai_pipeline_enabled ?? true,
+        qaThreadDetails,
       ),
-    [sortedHistoryEntriesExcludingActive, settings?.auto_ai_pipeline_enabled],
+    [
+      sortedHistoryEntriesExcludingActive,
+      settings?.auto_ai_pipeline_enabled,
+      qaThreadDetails,
+    ],
   );
 
   const needsAttentionCount = queueGroups.needsAttention.length;
@@ -187,6 +240,11 @@ export const HistorySettings: React.FC = () => {
   const activeIncidentLabel = useMemo(() => {
     if (!selectedEntry) {
       return null;
+    }
+
+    const entryTitle = selectedEntry.title?.trim();
+    if (entryTitle) {
+      return entryTitle;
     }
 
     const formattedDate = formatDateTime(
@@ -240,6 +298,55 @@ export const HistorySettings: React.FC = () => {
       });
     };
   }, [activeThreadId]);
+
+  useEffect(() => {
+    const entriesWithThreads = historyEntries.filter((entry) => entry.qa_thread_id);
+    if (entriesWithThreads.length === 0) {
+      return;
+    }
+
+    const missingThreadIds = entriesWithThreads
+      .map((entry) => entry.qa_thread_id as string)
+      .filter((threadId) => !qaThreadDetails[threadId]);
+
+    if (missingThreadIds.length === 0) {
+      return;
+    }
+
+    let isDisposed = false;
+
+    const loadMissingThreads = async () => {
+      const uniqueMissingThreadIds = Array.from(new Set(missingThreadIds));
+      await Promise.all(
+        uniqueMissingThreadIds.map(async (threadId) => {
+          try {
+            const result = await commands.getQaThread(threadId);
+            if (result.status !== "ok" || isDisposed) {
+              return;
+            }
+
+            setQaThreadDetails((prev) => {
+              if (prev[threadId]) {
+                return prev;
+              }
+              return {
+                ...prev,
+                [threadId]: result.data,
+              };
+            });
+          } catch (error) {
+            console.error("Failed to preload QA thread detail:", error);
+          }
+        }),
+      );
+    };
+
+    void loadMissingThreads();
+
+    return () => {
+      isDisposed = true;
+    };
+  }, [historyEntries, qaThreadDetails]);
 
   useEffect(() => {
     if (activeRecordingId === null) {
@@ -299,7 +406,34 @@ export const HistorySettings: React.FC = () => {
         }
         seedLastActivatedAt(result.data);
         setHistoryEntries(result.data);
-        setQaThreadDetails({});
+        setQaThreadDetails((prev) => {
+          const activeThreadIds = new Set(
+            result.data
+              .map((entry) => entry.qa_thread_id)
+              .filter((threadId): threadId is string => Boolean(threadId)),
+          );
+
+          if (activeThreadIds.size === 0) {
+            return Object.keys(prev).length === 0 ? prev : {};
+          }
+
+          let changed = false;
+          const next: Record<string, QaThreadDetail> = {};
+
+          for (const [threadId, detail] of Object.entries(prev)) {
+            if (activeThreadIds.has(threadId)) {
+              next[threadId] = detail;
+            } else {
+              changed = true;
+            }
+          }
+
+          if (!changed && Object.keys(next).length === Object.keys(prev).length) {
+            return prev;
+          }
+
+          return next;
+        });
       }
     } catch (error) {
       console.error("Failed to load history entries:", error);
@@ -330,14 +464,41 @@ export const HistorySettings: React.FC = () => {
           if (!threadId) {
             return;
           }
-          setQaThreadDetails((prev) => {
-            if (!prev[threadId]) {
-              return prev;
-            }
-            const next = { ...prev };
-            delete next[threadId];
-            return next;
-          });
+
+          if (
+            isHeroArmedRef.current &&
+            !isInterviewModeRef.current &&
+            armedThreadIdRef.current === threadId
+          ) {
+            clearHeroArmUiOnly();
+            commands.clearQaAnswerThread().catch((error) => {
+              console.error("Failed to clear QA answer target:", error);
+            });
+          }
+
+          commands
+            .getQaThread(threadId)
+            .then((result) => {
+              if (result.status !== "ok") {
+                setQaThreadDetails((prev) => {
+                  if (!prev[threadId]) {
+                    return prev;
+                  }
+                  const next = { ...prev };
+                  delete next[threadId];
+                  return next;
+                });
+                return;
+              }
+
+              setQaThreadDetails((prev) => ({
+                ...prev,
+                [threadId]: result.data,
+              }));
+            })
+            .catch((error) => {
+              console.error("Failed to refresh QA thread detail:", error);
+            });
         },
       );
 
@@ -358,7 +519,7 @@ export const HistorySettings: React.FC = () => {
         }
       });
     };
-  }, [loadHistoryEntries]);
+  }, [clearHeroArmUiOnly, loadHistoryEntries]);
 
   useEffect(() => {
     let isMounted = true;
@@ -458,6 +619,65 @@ export const HistorySettings: React.FC = () => {
     armAnswerThread(threadId);
   };
 
+  const handleSubmitHeroTypedAnswer = useCallback(async () => {
+    const threadId = heroQuestionEntry?.qa_thread_id ?? activeThreadId;
+    if (!threadId || isSubmittingHeroTypedAnswer) {
+      return;
+    }
+
+    const answer = heroTypedAnswer.trim();
+    if (!answer) {
+      setHeroTypedAnswerError(
+        t("settings.history.answerRequired", "Please enter an answer."),
+      );
+      return;
+    }
+
+    setHeroTypedAnswerError(null);
+    setIsSubmittingHeroTypedAnswer(true);
+
+    try {
+      if (isHeroArmed) {
+        setIsHeroArmed(false);
+        setArmedThreadId(null);
+        setHeroRecordError(null);
+        commands.clearQaAnswerThread().catch((error) => {
+          console.error("Failed to clear QA answer target:", error);
+        });
+      }
+
+      await invoke("submit_qa_text_answer", {
+        threadId,
+        answer,
+      });
+
+      setHeroTypedAnswer("");
+      setHeroRecordError(null);
+    } catch (error) {
+      console.error("Failed to submit typed QA answer:", error);
+      setHeroTypedAnswerError(
+        t(
+          "settings.history.answerSubmitError",
+          "Failed to submit answer. Please try again.",
+        ),
+      );
+    } finally {
+      setIsSubmittingHeroTypedAnswer(false);
+    }
+  }, [
+    activeThreadId,
+    heroQuestionEntry?.qa_thread_id,
+    heroTypedAnswer,
+    isHeroArmed,
+    isSubmittingHeroTypedAnswer,
+    t,
+  ]);
+
+  useEffect(() => {
+    setHeroTypedAnswer("");
+    setHeroTypedAnswerError(null);
+  }, [activeThreadId, currentQuestionText]);
+
   const handleCancelHeroArm = useCallback(() => {
     setIsHeroArmed(false);
     setArmedThreadId(null);
@@ -466,6 +686,12 @@ export const HistorySettings: React.FC = () => {
       console.error("Failed to clear QA answer target:", error);
     });
   }, []);
+
+  useEffect(() => {
+    isHeroArmedRef.current = isHeroArmed;
+    armedThreadIdRef.current = armedThreadId;
+    isInterviewModeRef.current = isInterviewMode;
+  }, [armedThreadId, isHeroArmed, isInterviewMode]);
 
   useEffect(() => {
     if (!isInterviewMode || !selectedEntry) {
@@ -489,14 +715,14 @@ export const HistorySettings: React.FC = () => {
     setInterviewMode,
   ]);
 
-  const handleEnterInterviewMode = () => {
-    if (!selectedEntry?.qa_thread_id || followUpAvailableCount === 0) {
-      return;
-    }
-    setInterviewMode(true);
-    refreshArmTtl();
-    armAnswerThread(selectedEntry.qa_thread_id);
-  };
+  const handleArmSingleQuestion = useCallback(
+    (threadId: string) => {
+      setInterviewMode(false);
+      refreshArmTtl();
+      armAnswerThread(threadId);
+    },
+    [armAnswerThread, refreshArmTtl, setInterviewMode],
+  );
 
   const handleExitInterviewMode = useCallback(() => {
     setInterviewMode(false);
@@ -535,6 +761,17 @@ export const HistorySettings: React.FC = () => {
   }, [activeRecordingId, handleCancelHeroArm, isHeroArmed]);
 
   useEffect(() => {
+    const wasRecording = previousIsRecordingActiveRef.current;
+    const stoppedRecording = wasRecording && !isRecordingActive;
+
+    if (stoppedRecording && isHeroArmed && !isInterviewMode) {
+      clearHeroArmUiOnly();
+    }
+
+    previousIsRecordingActiveRef.current = isRecordingActive;
+  }, [clearHeroArmUiOnly, isHeroArmed, isInterviewMode, isRecordingActive]);
+
+  useEffect(() => {
     if (!isHeroArmed || !armedThreadId) {
       return;
     }
@@ -570,8 +807,11 @@ export const HistorySettings: React.FC = () => {
       return;
     }
 
-    const shouldStayArmed =
-      isInterviewMode && armedEntry.qa_thread_id === activeThreadId;
+    if (!isInterviewMode) {
+      return;
+    }
+
+    const shouldStayArmed = armedEntry.qa_thread_id === activeThreadId;
     if (!shouldStayArmed && armedEntry.qa_status !== "needs_answer") {
       setIsHeroArmed(false);
       setArmedThreadId(null);
@@ -740,16 +980,6 @@ export const HistorySettings: React.FC = () => {
     window.setTimeout(() => setCopyIndicator(null), 2000);
   }, [hasHeroNarrative]);
 
-  const handleHeroRegenerateNarrative = useCallback(() => {
-    activeEntryActionsRef.current?.regenerateNarrative();
-    closeMoreMenu();
-  }, [closeMoreMenu]);
-
-  const handleHeroRegenerateQuestions = useCallback(() => {
-    activeEntryActionsRef.current?.regenerateQuestions();
-    closeMoreMenu();
-  }, [closeMoreMenu]);
-
   const handleHeroDeleteEntry = useCallback(() => {
     const nextArmed = activeEntryActionsRef.current?.deleteEntry() ?? false;
     setIsHeroDeleteArmed(nextArmed);
@@ -795,21 +1025,6 @@ export const HistorySettings: React.FC = () => {
 
   const moreMenuItems = [
     {
-      key: "regenerate-narrative",
-      label: t("settings.history.regenerateNarrative", "Regenerate Narrative"),
-      onSelect: handleHeroRegenerateNarrative,
-      disabled: !canHeroRegenerate,
-    },
-    {
-      key: "generate-questions",
-      label: t(
-        "settings.history.generateNewQuestions",
-        "Generate New Questions",
-      ),
-      onSelect: handleHeroRegenerateQuestions,
-      disabled: !canHeroRegenerate,
-    },
-    {
       key: "delete-entry",
       label: isHeroDeleteArmed
         ? t("settings.history.archiveConfirm", "Archive Entry (Confirm)")
@@ -820,17 +1035,114 @@ export const HistorySettings: React.FC = () => {
     },
   ];
   const moreMenuId = "active-incident-menu";
+  const deleteMenuLabel = moreMenuItems[0].label;
+
+  const handleMoreMenuButtonKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setIsMoreMenuOpen(true);
+      }
+    },
+    [],
+  );
+
+  const handleHeroTypedAnswerChange = useCallback(
+    (value: string) => {
+      setHeroTypedAnswer(value);
+      if (heroTypedAnswerError) {
+        setHeroTypedAnswerError(null);
+      }
+    },
+    [heroTypedAnswerError],
+  );
+
+  const handleHeroTypedAnswerSubmit = useCallback(() => {
+    void handleSubmitHeroTypedAnswer();
+  }, [handleSubmitHeroTypedAnswer]);
+
+  const entryRenderProps = useMemo<HistoryEntryRenderProps>(
+    () => ({
+      activeRecordingId,
+      isInterviewMode,
+      isHeroArmed,
+      armedThreadId,
+      isRecordingActive,
+      showStatusIndicators: settings?.debug_mode ?? false,
+      qaThreadDetails,
+      onSelectEntry: armActiveIncident,
+      onCollapseEntry: () => disarmActiveIncident("unknown"),
+      onCopyContent: copyToClipboard,
+      getAudioUrl,
+      deleteAudio: archiveAudioEntry,
+      onArmQuestion: handleArmSingleQuestion,
+      onCancelQuestionArm: handleCancelHeroArm,
+      answerHotkeyInstruction,
+      questionArmError: heroRecordError,
+    }),
+    [
+      activeRecordingId,
+      archiveAudioEntry,
+      answerHotkeyInstruction,
+      armActiveIncident,
+      armedThreadId,
+      copyToClipboard,
+      disarmActiveIncident,
+      getAudioUrl,
+      handleArmSingleQuestion,
+      handleCancelHeroArm,
+      heroRecordError,
+      isHeroArmed,
+      isInterviewMode,
+      isRecordingActive,
+      qaThreadDetails,
+      settings?.debug_mode,
+    ],
+  );
+
+  const renderQueueEntry = useCallback(
+    (entry: HistoryEntry) => (
+      <HistoryEntryComponent
+        key={entry.id}
+        entry={entry}
+        threadDetail={
+          entry.qa_thread_id ? qaThreadDetails[entry.qa_thread_id] : undefined
+        }
+        isExpanded={activeRecordingId === entry.id}
+        onSelect={() => armActiveIncident(entry.id)}
+        onCollapse={() => disarmActiveIncident("unknown")}
+        showStatusIndicators={entryRenderProps.showStatusIndicators}
+        isRecordingActive={
+          entryRenderProps.isRecordingActive
+          && entryRenderProps.activeRecordingId === entry.id
+        }
+        onCopyContent={entryRenderProps.onCopyContent}
+        getAudioUrl={entryRenderProps.getAudioUrl}
+        deleteAudio={entryRenderProps.deleteAudio}
+        onArmQuestion={entryRenderProps.onArmQuestion}
+        isQuestionArmActive={isEntryQuestionArmActive(entry, entryRenderProps)}
+        onCancelQuestionArm={entryRenderProps.onCancelQuestionArm}
+        answerHotkeyInstruction={entryRenderProps.answerHotkeyInstruction}
+        questionArmError={entryRenderProps.questionArmError}
+      />
+    ),
+    [
+      activeRecordingId,
+      armActiveIncident,
+      disarmActiveIncident,
+      entryRenderProps,
+      qaThreadDetails,
+    ],
+  );
 
   if (loading) {
     return (
       <div className="max-w-3xl w-full mx-auto space-y-6">
         <div className="space-y-2">
-          <div className="px-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-                {t("settings.history.title")}
-              </h2>
-            </div>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-text">
+              {t("settings.history.title")}
+            </h2>
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -846,12 +1158,10 @@ export const HistorySettings: React.FC = () => {
     return (
       <div className="max-w-3xl w-full mx-auto space-y-6">
         <div className="space-y-2">
-          <div className="px-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-                {t("settings.history.title")}
-              </h2>
-            </div>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-text">
+              {t("settings.history.title")}
+            </h2>
           </div>
           <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
             <div className="px-4 py-3 text-center text-text/60">
@@ -866,273 +1176,55 @@ export const HistorySettings: React.FC = () => {
   return (
     <div ref={containerRef} className="max-w-3xl w-full mx-auto space-y-6">
       <div className="space-y-2">
-        <div className="px-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-              {t("settings.history.title")}
-            </h2>
-          </div>
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-semibold text-text">
+            {t("settings.history.title")}
+          </h2>
         </div>
-        {selectedEntry ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/30 bg-background p-6 shadow-md">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                  <div className="text-base font-semibold text-text/90">
-                    {activeIncidentLabel ??
-                      t(
-                        "settings.history.activeIncidentFallback",
-                        "Selected recording",
-                      )}
-                  </div>
-                  <div className="text-xs text-text/60">
-                    {isInterviewMode || followUpAvailableCount > 0
-                      ? needsAttentionLabel
-                      : readyForReviewLabel}
-                  </div>
-                  {!isInterviewMode && followUpAvailableCount === 0 ? (
-                    <>
-                      <div className="text-xs text-text/60">
-                        {t(
-                          "settings.history.noFollowUp",
-                          "No follow-up questions.",
-                        )}
-                      </div>
-                      <div className="text-[10px] text-text/50">
-                        {appendHotkeyInstruction}
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2 flex-wrap justify-end">
-                  <Button
-                    size="sm"
-                    onClick={handleHeroCopyNarrative}
-                    disabled={!hasHeroNarrative}
-                    className="h-7 whitespace-nowrap"
-                  >
-                    {copyIndicator === "narrative"
-                      ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyNarrative")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleHeroCopyFullReport}
-                    disabled={!hasHeroNarrative}
-                    className="h-7 whitespace-nowrap"
-                  >
-                    {copyIndicator === "report"
-                      ? t("settings.history.copiedLabel", "Copied")
-                      : t("settings.history.copyFullReport")}
-                  </Button>
-                  <div className="relative" ref={moreMenuRef}>
-                    <button
-                      type="button"
-                      ref={moreMenuButtonRef}
-                      aria-haspopup="menu"
-                      aria-expanded={isMoreMenuOpen}
-                      aria-controls={moreMenuId}
-                      aria-label={t(
-                        "settings.history.moreMenuButton",
-                        "More options",
-                      )}
-                      className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
-                      onClick={() => setIsMoreMenuOpen((prev) => !prev)}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === "ArrowDown" ||
-                          event.key === "ArrowUp"
-                        ) {
-                          event.preventDefault();
-                          setIsMoreMenuOpen(true);
-                        }
-                      }}
-                    >
-                      <span aria-hidden="true">{moreMenuButtonIcon}</span>
-                    </button>
-                    {isMoreMenuOpen ? (
-                      <div
-                        id={moreMenuId}
-                        role="menu"
-                        aria-orientation="vertical"
-                        className="absolute right-0 top-full z-50 mt-2 w-56 rounded-md border border-mid-gray/30 bg-background shadow-lg"
-                        onKeyDown={handleMoreMenuKeyDown}
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(0)}
-                          onClick={moreMenuItems[0].onSelect}
-                          disabled={moreMenuItems[0].disabled}
-                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {moreMenuItems[0].label}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(1)}
-                          onClick={moreMenuItems[1].onSelect}
-                          disabled={moreMenuItems[1].disabled}
-                          className="w-full px-3 py-2 text-left text-sm text-text/85 transition-colors hover:bg-mid-gray/10 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {moreMenuItems[1].label}
-                        </button>
-                        <div
-                          role="separator"
-                          className="my-1 h-px bg-mid-gray/20"
-                        />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          ref={registerMoreMenuItem(2)}
-                          onClick={moreMenuItems[2].onSelect}
-                          className={`w-full px-3 py-2 text-left text-sm transition-colors ${
-                            isHeroDeleteArmed
-                              ? "text-red-100 bg-red-500/15 border border-red-400/60"
-                              : "text-red-200 hover:bg-red-500/10"
-                          }`}
-                        >
-                          {moreMenuItems[2].label}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-              {isInterviewMode ? (
-                <div>
-                  <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                    {questionNumber && totalQuestionCount
-                      ? t(
-                          "settings.history.questionCountLabel",
-                          `Question ${questionNumber} of ${totalQuestionCount}`,
-                        )
-                      : t("settings.history.nextQuestionLabel")}
-                  </div>
-                  <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-                    {currentQuestionText ??
-                      t(
-                        "settings.history.waitingForQuestion",
-                        "Waiting for next question...",
-                      )}
-                  </div>
-                  <div className="mt-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button
-                        onClick={handleAnswerNextQuestion}
-                        disabled={isHeroArmed}
-                      >
-                        {isHeroArmed
-                          ? t(
-                              "settings.history.waitingForHotkey",
-                              "Waiting for hotkey...",
-                            )
-                          : t("settings.history.answerQuestion")}
-                      </Button>
-                      {isHeroArmed ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={handleCancelHeroArm}
-                          className="text-text/70 hover:text-text"
-                        >
-                          {t("settings.history.cancel", "Cancel")}
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={handleExitInterviewMode}
-                        className="text-text/70 hover:text-text"
-                      >
-                        {t("settings.history.exitQuestions", "Exit questions")}
-                      </Button>
-                    </div>
-                    <div className="mt-2 text-xs text-text/60">
-                      {answerHotkeyInstruction}
-                    </div>
-                  </div>
-                  {heroRecordError ? (
-                    <div className="pt-3 text-xs text-red-300">
-                      {heroRecordError}
-                    </div>
-                  ) : null}
-                </div>
-              ) : followUpAvailableCount > 0 ? (
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-base text-text/90">
-                      {t(
-                        "settings.history.followUpAvailable",
-                        `${followUpAvailableCount} follow-up questions available`,
-                        { count: followUpAvailableCount },
-                      )}
-                    </div>
-                    <div className="mt-1 text-xs text-text/60">
-                      {t(
-                        "settings.history.followUpHelper",
-                        "Answering them will help complete the report.",
-                      )}
-                    </div>
-                  </div>
-                  <Button onClick={handleEnterInterviewMode}>
-                    {t("settings.history.answerQuestions", "Answer questions")}
-                  </Button>
-                  <div className="text-xs text-text/60">
-                    {appendHotkeyInstruction}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : needsAttentionCount > 0 ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.needsAttentionLabel", "Needs attention")}
-            </div>
-            <div className="mt-2 text-base text-text/80">
-              {needsAttentionCount === 1
-                ? t(
-                    "settings.history.needsAttentionSingle",
-                    "1 incident needs clarification.",
-                  )
-                : t(
-                    "settings.history.needsAttentionPlural",
-                    `${needsAttentionCount} incidents need clarification.`,
-                    { count: needsAttentionCount },
-                  )}
-            </div>
-            <div className="mt-2 text-xs text-text/60">
-              {t(
-                "settings.history.needsAttentionSelect",
-                "Select an incident to answer follow-up questions.",
-              )}
-            </div>
-          </div>
-        ) : heroReadyEntry ? (
-          <div className="recordings-hero rounded-2xl border border-mid-gray/20 bg-background/60 p-6 shadow-sm">
-            <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-              {t("settings.history.readyLabel", "Nothing requires action.")}
-            </div>
-            <div className="mt-2 text-base text-text/80">
-              {t(
-                "settings.history.readyDetail",
-                "Select a note below to review or edit.",
-              )}
-            </div>
-            <div className="mt-2 text-xs text-text/50">
-              {t(
-                "settings.history.readyHint",
-                "Press Ctrl+Space to start a new note.",
-              )}
-            </div>
-          </div>
-        ) : null}
+        <HistoryHeroSection
+          selectedEntry={selectedEntry}
+          activeIncidentLabel={activeIncidentLabel}
+          isInterviewMode={isInterviewMode}
+          followUpAvailableCount={followUpAvailableCount}
+          needsAttentionLabel={needsAttentionLabel}
+          readyForReviewLabel={readyForReviewLabel}
+          appendHotkeyInstruction={appendHotkeyInstruction}
+          answerHotkeyInstruction={answerHotkeyInstruction}
+          hasHeroNarrative={hasHeroNarrative}
+          copyIndicator={copyIndicator}
+          onCopyNarrative={handleHeroCopyNarrative}
+          onCopyFullReport={handleHeroCopyFullReport}
+          moreMenuRef={moreMenuRef}
+          moreMenuButtonRef={moreMenuButtonRef}
+          isMoreMenuOpen={isMoreMenuOpen}
+          onToggleMoreMenu={() => setIsMoreMenuOpen((prev) => !prev)}
+          moreMenuId={moreMenuId}
+          moreMenuButtonIcon={moreMenuButtonIcon}
+          onMoreMenuKeyDown={handleMoreMenuKeyDown}
+          onMoreMenuButtonKeyDown={handleMoreMenuButtonKeyDown}
+          registerMoreMenuItem={registerMoreMenuItem}
+          isHeroDeleteArmed={isHeroDeleteArmed}
+          onSelectDelete={handleHeroDeleteEntry}
+          deleteMenuLabel={deleteMenuLabel}
+          questionNumber={questionNumber}
+          totalQuestionCount={totalQuestionCount}
+          currentQuestionText={currentQuestionText}
+          heroTypedAnswer={heroTypedAnswer}
+          onHeroTypedAnswerChange={handleHeroTypedAnswerChange}
+          onHeroTypedAnswerSubmit={handleHeroTypedAnswerSubmit}
+          isSubmittingHeroTypedAnswer={isSubmittingHeroTypedAnswer}
+          isHeroArmed={isHeroArmed}
+          onAnswerNextQuestion={handleAnswerNextQuestion}
+          onCancelHeroArm={handleCancelHeroArm}
+          onExitInterviewMode={handleExitInterviewMode}
+          heroTypedAnswerError={heroTypedAnswerError}
+          heroRecordError={heroRecordError}
+          needsAttentionCount={needsAttentionCount}
+          showReadyHero={Boolean(heroReadyEntry)}
+        />
         <div className="space-y-6">
           {activeEntry ? (
-            <HistoryEntryComponent
+            <HistoryEntryComponentImpl
               key={`active-${activeEntry.id}`}
               ref={activeEntryActionsRef}
               entry={activeEntry}
@@ -1151,727 +1243,38 @@ export const HistorySettings: React.FC = () => {
               onCopyContent={copyToClipboard}
               getAudioUrl={getAudioUrl}
               deleteAudio={archiveAudioEntry}
+              onArmQuestion={handleArmSingleQuestion}
+              isQuestionArmActive={
+                !isInterviewMode &&
+                isHeroArmed &&
+                armedThreadId === activeEntry.qa_thread_id
+              }
+              onCancelQuestionArm={handleCancelHeroArm}
+              answerHotkeyInstruction={answerHotkeyInstruction}
+              questionArmError={heroRecordError}
             />
           ) : null}
-          {queueGroups.needsAttention.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {needsAttentionLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.needsAttention.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {queueGroups.analyzing.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {analyzingLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.analyzing.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {queueGroups.readyForReview.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {readyForReviewLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.readyForReview.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {queueGroups.archived.length > 0 ? (
-            <div className="recordings-queue-group space-y-3">
-              <div className="recordings-queue-header px-1 text-[11px] font-semibold tracking-[0.2em] text-mid-gray uppercase">
-                {earlierLabel}
-              </div>
-              <div className="space-y-4">
-                {queueGroups.archived.map((entry) => (
-                  <HistoryEntryComponent
-                    key={entry.id}
-                    entry={entry}
-                    threadDetail={
-                      entry.qa_thread_id
-                        ? qaThreadDetails[entry.qa_thread_id]
-                        : undefined
-                    }
-                    isExpanded={activeRecordingId === entry.id}
-                    onSelect={() => armActiveIncident(entry.id)}
-                    onCollapse={() => disarmActiveIncident("unknown")}
-                    showStatusIndicators={settings?.debug_mode ?? false}
-                    isRecordingActive={
-                      isRecordingActive && activeRecordingId === entry.id
-                    }
-                    onCopyContent={copyToClipboard}
-                    getAudioUrl={getAudioUrl}
-                    deleteAudio={archiveAudioEntry}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
+          {HISTORY_QUEUE_GROUP_ORDER.map((groupKey) => {
+            const entries = queueGroups[groupKey];
+            if (entries.length === 0) {
+              return null;
+            }
+
+            const label = getHistoryQueueGroupLabel(groupKey, queueGroupLabels);
+
+            return (
+              <HistoryQueueGroupSection
+                key={groupKey}
+                label={label}
+                entries={entries}
+                renderEntry={renderQueueEntry}
+              />
+            );
+          })}
         </div>
       </div>
     </div>
   );
 };
 
-interface HistoryEntryProps {
-  entry: HistoryEntry;
-  threadDetail?: QaThreadDetail;
-  isExpanded: boolean;
-  onSelect: () => void;
-  onCollapse: () => void;
-  showStatusIndicators: boolean;
-  isRecordingActive: boolean;
-  onCopyContent: (text: string) => void;
-  getAudioUrl: (fileName: string) => Promise<string | null>;
-  deleteAudio: (id: number) => Promise<void>;
-}
-
-export const HistoryEntryComponent = React.forwardRef<
-  HistoryEntryActionsHandle,
-  HistoryEntryProps
->(
-  (
-    {
-      entry,
-      threadDetail,
-      isExpanded,
-      onSelect,
-      onCollapse,
-      showStatusIndicators,
-      isRecordingActive,
-      onCopyContent,
-      getAudioUrl,
-      deleteAudio,
-    },
-    ref,
-  ) => {
-    const { t, i18n } = useTranslation();
-    const { settings } = useSettings();
-    const [isDeleteArmed, setIsDeleteArmed] = useState(false);
-    const deleteArmTimer = useRef<number | null>(null);
-    const [isRegeneratingQuestions, setIsRegeneratingQuestions] =
-      useState(false);
-    const [regenerateError, setRegenerateError] = useState<string | null>(null);
-    const [isRegeneratingNarrative, setIsRegeneratingNarrative] =
-      useState(false);
-    const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
-      string | null
-    >(null);
-    const notAnsweredLabel = "Not yet answered.";
-    const emptyNarrativeLabel = "No narrative yet";
-    const canRegenerateQuestions = Boolean(entry.qa_thread_id);
-
-    const handleLoadAudio = useCallback(
-      () => getAudioUrl(entry.file_name),
-      [getAudioUrl, entry.file_name],
-    );
-
-    const handleDeleteEntry = async () => {
-      if (!isDeleteArmed) {
-        setIsDeleteArmed(true);
-        if (deleteArmTimer.current) {
-          window.clearTimeout(deleteArmTimer.current);
-        }
-        deleteArmTimer.current = window.setTimeout(() => {
-          setIsDeleteArmed(false);
-          deleteArmTimer.current = null;
-        }, 2500);
-        return;
-      }
-
-      try {
-        await deleteAudio(entry.id);
-        setIsDeleteArmed(false);
-      } catch (error) {
-        console.error("Failed to archive entry:", error);
-        alert(t("settings.history.archiveError"));
-      }
-    };
-
-    const formattedDate = formatDateTime(
-      String(entry.timestamp),
-      i18n.language,
-    );
-    const needsAttention = Boolean(
-      entry.qa_current_question && entry.qa_thread_id,
-    );
-    const autoAiPipelineEnabled = settings?.auto_ai_pipeline_enabled ?? true;
-    const isManualIdleCaptured =
-      !autoAiPipelineEnabled &&
-      entry.qa_status === "captured" &&
-      !entry.qa_current_question;
-    const isReadyForReview = isManualIdleCaptured;
-    const isFinalizing =
-      isRegeneratingQuestions ||
-      entry.qa_status === "ready_for_final" ||
-      (entry.qa_status === "captured" && !isManualIdleCaptured);
-    const entryStateLabel = needsAttention
-      ? "Needs attention"
-      : isFinalizing
-        ? "Finalizing report"
-        : isReadyForReview
-          ? "Ready for review"
-          : "Report is ready";
-    const attentionSublabel = needsAttention ? "" : null;
-    const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
-
-    // Sync status indicator colors
-    const getSyncStatusColor = () => {
-      switch (entry.sync_status) {
-        case "synced":
-          return "bg-green-500";
-        case "failed":
-          return "bg-red-500";
-        case "pending":
-        default:
-          return "bg-gray-400";
-      }
-    };
-
-    const getSyncStatusTitle = () => {
-      switch (entry.sync_status) {
-        case "synced":
-          return t("settings.history.syncStatus.synced", "Synced");
-        case "failed":
-          return t("settings.history.syncStatus.failed", "Sync failed");
-        case "pending":
-        default:
-          return t("settings.history.syncStatus.pending", "Pending sync");
-      }
-    };
-
-    const showAiError = entry.qa_status === "error" && entry.qa_last_error;
-
-    const qaBlockPattern = /---\s*Q:\s*([\s\S]*?)\s*A:\s*([\s\S]*?)\s*---/g;
-    const qaPairs = useMemo(() => {
-      const pairs: Array<{ question: string; answer: string | null }> = [];
-      const regex = new RegExp(qaBlockPattern);
-      let match = regex.exec(entry.transcription_text);
-      while (match) {
-        pairs.push({
-          question: match[1].trim(),
-          answer: match[2].trim(),
-        });
-        match = regex.exec(entry.transcription_text);
-      }
-      return pairs;
-    }, [entry.transcription_text]);
-
-    const transcriptText = useMemo(() => {
-      if (qaPairs.length === 0) {
-        return entry.transcription_text.trim();
-      }
-      return entry.transcription_text
-        .replace(new RegExp(qaBlockPattern), "")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim();
-    }, [entry.transcription_text, qaPairs.length]);
-
-    const qaItems = useMemo(() => {
-      if (threadDetail?.pending_questions.length) {
-        const answerMap = new Map(
-          qaPairs.map((item) => [item.question, item.answer]),
-        );
-        return threadDetail.pending_questions.map((pending) => ({
-          question: pending.question,
-          answer: answerMap.get(pending.question) ?? null,
-          status: pending.status,
-        }));
-      }
-
-      const items = qaPairs.map((item) => ({
-        question: item.question,
-        answer: item.answer,
-        status: "answered",
-      }));
-      if (entry.qa_current_question) {
-        const exists = items.some(
-          (item) => item.question === entry.qa_current_question,
-        );
-        if (!exists) {
-          items.push({
-            question: entry.qa_current_question,
-            answer: null,
-            status: "unanswered",
-          });
-        }
-      }
-      return items;
-    }, [qaPairs, entry.qa_current_question, threadDetail?.pending_questions]);
-
-    const draftNarrativeText = (entry.draft_narrative ?? "").trim();
-    const hasDraftNarrative = draftNarrativeText.length > 0;
-    const narrativeDisplayText = isNarrativeGenerating
-      ? emptyNarrativeLabel
-      : hasDraftNarrative
-        ? draftNarrativeText
-        : emptyNarrativeLabel;
-
-    const handleCopyNarrative = () => {
-      if (!hasDraftNarrative) {
-        return;
-      }
-      onCopyContent(draftNarrativeText);
-    };
-
-    type PipelineNodeState = "idle" | "active" | "done";
-    type PipelineNode = {
-      key: string;
-      label: string;
-      state: PipelineNodeState;
-    };
-
-    const qaStatus = entry.qa_status ?? "";
-    const hasTranscript = transcriptText.length > 0;
-    const hasAnalyzeContext =
-      qaItems.length > 0 ||
-      Boolean(entry.qa_current_question) ||
-      Boolean(threadDetail?.pending_questions?.length);
-    const isAnalyzeActive = qaStatus === "captured" && !isManualIdleCaptured;
-    const isAnalyzeDone =
-      isManualIdleCaptured ||
-      qaStatus === "needs_answer" ||
-      qaStatus === "ready_for_final" ||
-      qaStatus === "draft_ready" ||
-      hasAnalyzeContext;
-    const isDraftActive =
-      isNarrativeGenerating ||
-      (qaStatus === "ready_for_final" && !hasDraftNarrative);
-    const isDraftDone = qaStatus === "draft_ready" || hasDraftNarrative;
-
-    const recordState: PipelineNodeState = isRecordingActive
-      ? "active"
-      : hasTranscript
-        ? "done"
-        : "active";
-    const analyzeState: PipelineNodeState =
-      isRecordingActive || !hasTranscript
-        ? "idle"
-        : isAnalyzeActive
-          ? "active"
-          : isAnalyzeDone || isDraftActive || isDraftDone
-            ? "done"
-            : "idle";
-    const draftState: PipelineNodeState =
-      isRecordingActive || !hasTranscript || (!isAnalyzeDone && !isDraftActive)
-        ? "idle"
-        : isDraftActive
-          ? "active"
-          : isDraftDone
-            ? "done"
-            : "idle";
-
-    const pipelineNodes: PipelineNode[] = [
-      { key: "record", label: "Record", state: recordState },
-      { key: "review", label: "Review", state: analyzeState },
-      { key: "report", label: "Report", state: draftState },
-    ];
-    const hasActivePipelineNode = pipelineNodes.some(
-      (node) => node.state === "active",
-    );
-
-    const toPipelineGlyph = (state: PipelineNodeState) => {
-      if (state === "done") {
-        return "✓";
-      }
-      return state === "active" ? "●" : "○";
-    };
-
-    const handleCopyFullReport = () => {
-      if (!hasDraftNarrative) {
-        return;
-      }
-      const sections: string[] = [];
-      if (transcriptText.length > 0) {
-        sections.push(`TRANSCRIPT\n${transcriptText}`);
-      }
-      if (qaItems.length > 0) {
-        const qaText = qaItems
-          .map((item) => {
-            const answer =
-              item.answer && item.answer.length > 0
-                ? item.answer
-                : notAnsweredLabel;
-            return `Q: ${item.question}\nA: ${answer}`;
-          })
-          .join("\n\n");
-        sections.push(`FOLLOW-UP Q&A\n${qaText}`);
-      }
-      sections.push(`DRAFT NARRATIVE\n${draftNarrativeText}`);
-
-      onCopyContent(sections.join("\n\n"));
-    };
-
-    const handleRegenerateQuestions = async () => {
-      if (!entry.qa_thread_id || isRegeneratingQuestions) {
-        return;
-      }
-
-      setIsRegeneratingQuestions(true);
-      setRegenerateError(null);
-      try {
-        await invoke("regenerate_qa_questions", {
-          threadId: entry.qa_thread_id,
-        });
-      } catch (error) {
-        console.error("Failed to regenerate questions:", error);
-        setRegenerateError(
-          t(
-            "settings.history.moreQuestionsError",
-            "Failed to generate more questions.",
-          ),
-        );
-      } finally {
-        setIsRegeneratingQuestions(false);
-      }
-    };
-
-    const handleRegenerateNarrative = async () => {
-      if (!entry.qa_thread_id || isRegeneratingNarrative) {
-        return;
-      }
-
-      setIsRegeneratingNarrative(true);
-      setRegenerateNarrativeError(null);
-      try {
-        await invoke("regenerate_qa_narrative", {
-          threadId: entry.qa_thread_id,
-        });
-      } catch (error) {
-        console.error("Failed to regenerate narrative:", error);
-        setRegenerateNarrativeError(
-          t(
-            "settings.history.regenerateNarrativeError",
-            "Failed to regenerate narrative.",
-          ),
-        );
-      } finally {
-        setIsRegeneratingNarrative(false);
-      }
-    };
-
-    const handleToggleExpanded = useCallback(() => {
-      if (isExpanded) {
-        onCollapse();
-        return;
-      }
-      onSelect();
-    }, [isExpanded, onCollapse, onSelect]);
-
-    const handleCollapsedActivate = useCallback(() => {
-      if (!isExpanded) {
-        onSelect();
-      }
-    }, [isExpanded, onSelect]);
-
-    const handleCollapsedKeyDown = useCallback(
-      (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (isExpanded) {
-          return;
-        }
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelect();
-        }
-      },
-      [isExpanded, onSelect],
-    );
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        copyNarrative: handleCopyNarrative,
-        copyFullReport: handleCopyFullReport,
-        regenerateNarrative: () => void handleRegenerateNarrative(),
-        regenerateQuestions: () => void handleRegenerateQuestions(),
-        deleteEntry: () => {
-          const nextArmed = !isDeleteArmed;
-          void handleDeleteEntry();
-          return nextArmed;
-        },
-        getDeleteArmed: () => isDeleteArmed,
-      }),
-      [
-        handleCopyNarrative,
-        handleCopyFullReport,
-        handleRegenerateNarrative,
-        handleRegenerateQuestions,
-        handleDeleteEntry,
-        isDeleteArmed,
-      ],
-    );
-
-    useEffect(() => {
-      return () => {
-        if (deleteArmTimer.current) {
-          window.clearTimeout(deleteArmTimer.current);
-        }
-      };
-    }, []);
-
-    return (
-      <div
-        className={`group relative bg-background border rounded-lg overflow-hidden px-5 py-4 flex flex-col gap-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 ${
-          needsAttention ? "border-logo-primary/30" : "border-mid-gray/20"
-        } ${
-          isExpanded
-            ? "border-mid-gray/40 shadow-[0_8px_22px_-18px_rgba(15,15,15,0.6)] ring-1 ring-mid-gray/20"
-            : "cursor-pointer hover:bg-mid-gray/5 hover:border-mid-gray/40"
-        }`}
-        onClick={isExpanded ? undefined : handleCollapsedActivate}
-        onKeyDown={isExpanded ? undefined : handleCollapsedKeyDown}
-        role={isExpanded ? undefined : "button"}
-        tabIndex={isExpanded ? undefined : 0}
-      >
-        {needsAttention ? (
-          <div className="absolute left-0 top-3 bottom-3 w-0.5 bg-logo-primary/40" />
-        ) : null}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            handleToggleExpanded();
-          }}
-          aria-expanded={isExpanded}
-          className={`relative w-full flex justify-between items-start gap-4 text-left rounded-md px-1 py-2 -mx-1 -my-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30 transition-colors ${
-            isExpanded ? "hover:bg-mid-gray/5" : ""
-          }`}
-        >
-          {hasActivePipelineNode ? (
-            <span className="recordings-pipeline-header-sweep" aria-hidden />
-          ) : null}
-          <div className="flex flex-col items-start gap-1">
-            <>
-              {!isExpanded ? (
-                <div className="flex items-center gap-2">
-                  {showStatusIndicators ? (
-                    <>
-                      <div
-                        className={`w-2 h-2 rounded-full ${getSyncStatusColor()}`}
-                        title={getSyncStatusTitle()}
-                      />
-                    </>
-                  ) : null}
-                  <p className="text-base font-semibold text-text/90">
-                    {formattedDate}
-                  </p>
-                  <span
-                    className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${
-                      needsAttention ? "text-text/80" : "text-mid-gray/70"
-                    }`}
-                  >
-                    {entryStateLabel}
-                  </span>
-                </div>
-              ) : null}
-              <div className="recordings-pipeline-wrap">
-                <div
-                  className="recordings-pipeline"
-                  aria-label="Processing pipeline status"
-                >
-                  {pipelineNodes.map((node) => (
-                    <div key={node.key} className="recordings-pipeline-node">
-                      <span
-                        className={`recordings-pipeline-led recordings-pipeline-led-${node.state}`}
-                        aria-hidden
-                      >
-                        {toPipelineGlyph(node.state)}
-                      </span>
-                      <span className="recordings-pipeline-label">
-                        {node.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {!isExpanded && attentionSublabel ? (
-                <span className="text-xs text-text/60">
-                  {attentionSublabel}
-                </span>
-              ) : null}
-            </>
-          </div>
-          <div className="ml-auto flex items-center text-xs font-medium text-text/60 self-start">
-            {isExpanded ? (
-              <ChevronUp width={14} height={14} className="opacity-100" />
-            ) : (
-              <ChevronRight
-                width={14}
-                height={14}
-                className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
-              />
-            )}
-          </div>
-        </button>
-        {isExpanded ? (
-          <div className="space-y-5">
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-[11px] font-semibold tracking-[0.2em] text-mid-gray">
-                  {t("settings.history.draftNarrativeLabel")}
-                </div>
-                {/* {isNarrativeGenerating ? (
-                  <span className="text-xs text-text/50">
-                    {t(
-                      "settings.history.regenerateNarrativeLoading",
-                      "Regenerating...",
-                    )}
-                  </span>
-                ) : null} */}
-              </div>
-              {regenerateNarrativeError ? (
-                <div className="text-xs text-red-300">
-                  {regenerateNarrativeError}
-                </div>
-              ) : null}
-              <p className="text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {narrativeDisplayText}
-              </p>
-            </section>
-
-            {qaItems.length > 0 || canRegenerateQuestions ? (
-              <section className="space-y-2.5 border-t border-mid-gray/20 pt-4 text-text/85">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-[10px] font-semibold tracking-[0.2em] text-mid-gray">
-                    {t("settings.history.followUpLabel")}
-                  </div>
-                </div>
-                {regenerateError ? (
-                  <div className="text-xs text-red-300">{regenerateError}</div>
-                ) : null}
-                {qaItems.length > 0 ? (
-                  <div className="space-y-1.5">
-                    {qaItems.map((item, index) => (
-                      <div
-                        key={`${item.question}-${index}`}
-                        className="rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 space-y-1"
-                      >
-                        {item.status ? (
-                          <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
-                            {item.status === "answered"
-                              ? t("settings.history.answeredLabel", "Answered")
-                              : t("settings.history.pendingLabel", "Pending")}
-                          </div>
-                        ) : null}
-                        <div className="text-sm text-text/90">
-                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                            {t("settings.history.questionPrefix")}
-                          </span>{" "}
-                          {item.question}
-                        </div>
-                        <div className="text-sm text-text/80">
-                          <span className="text-mid-gray font-semibold tracking-[0.08em]">
-                            {t("settings.history.answerPrefix")}
-                          </span>{" "}
-                          {item.answer && item.answer.length > 0 ? (
-                            item.answer
-                          ) : (
-                            <span className="text-text/50">
-                              {notAnsweredLabel}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {showAiError ? (
-                  <div className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
-                    {entry.qa_last_error}
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
-
-            <section className="space-y-2 border-t border-mid-gray/20 pt-4">
-              <div className="text-[11px] font-semibold tracking-[0.2em] text-text/50">
-                {t("settings.history.transcriptLabel")}
-              </div>
-              <p className="recordings-transcript text-text/90 text-sm whitespace-pre-wrap select-text cursor-text">
-                {transcriptText.length > 0 ? transcriptText : "--"}
-              </p>
-            </section>
-
-            <div className="border-t border-mid-gray/20 pt-3">
-              <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
-            </div>
-          </div>
-        ) : (
-          <div>
-            <p className="recordings-transcript-clamp text-text/90 text-sm whitespace-pre-wrap cursor-pointer">
-              {transcriptText.length > 0 ? transcriptText : "--"}
-            </p>
-          </div>
-        )}
-      </div>
-    );
-  },
-);
-
-HistoryEntryComponent.displayName = "HistoryEntryComponent";
+export const HistoryEntryComponent = HistoryEntryComponentImpl;

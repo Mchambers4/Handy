@@ -16,7 +16,7 @@ const PAGE_SIZE = 50;
 
 export const ArchiveSettings: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const [query, setQuery] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState<ArchivePage>({
     items: [],
     offset: 0,
@@ -33,7 +33,7 @@ export const ArchiveSettings: React.FC = () => {
         const result = await commands.listArchivedHistoryEntries({
           limit: PAGE_SIZE,
           offset,
-          query: search.trim().length > 0 ? search : null,
+          query: search.trim().length > 0 ? search.trim() : null,
           date_from: null,
           date_to: null,
         });
@@ -51,15 +51,42 @@ export const ArchiveSettings: React.FC = () => {
   );
 
   useEffect(() => {
-    void loadArchived(0, query);
-  }, [loadArchived, query]);
+    void loadArchived(0, "");
+  }, [loadArchived]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadArchived(0, searchTerm);
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [loadArchived, searchTerm]);
+
+  useEffect(() => {
+    const resetHandler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ section?: string }>;
+      if (customEvent.detail?.section !== "archive") {
+        return;
+      }
+
+      setSearchTerm("");
+      void loadArchived(0, "");
+    };
+
+    window.addEventListener("history-list-reset-filter", resetHandler);
+    return () => {
+      window.removeEventListener("history-list-reset-filter", resetHandler);
+    };
+  }, [loadArchived]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
 
     void (async () => {
       unlisten = await listen("history-updated", () => {
-        void loadArchived(page.offset, query);
+        void loadArchived(page.offset, searchTerm);
       });
     })();
 
@@ -68,47 +95,51 @@ export const ArchiveSettings: React.FC = () => {
         unlisten();
       }
     };
-  }, [loadArchived, page.offset, query]);
+  }, [loadArchived, page.offset, searchTerm]);
 
   const onUnarchive = useCallback(
     async (id: number) => {
       try {
         const result = await commands.unarchiveHistoryEntry(id);
         if (result.status === "ok") {
-          await loadArchived(page.offset, query);
+          await loadArchived(page.offset, searchTerm);
         }
       } catch (error) {
         console.error("Failed to unarchive entry:", error);
       }
     },
-    [loadArchived, page.offset, query],
+    [loadArchived, page.offset, searchTerm],
   );
 
   const onPrev = useCallback(() => {
     const nextOffset = Math.max(0, page.offset - PAGE_SIZE);
-    void loadArchived(nextOffset, query);
-  }, [loadArchived, page.offset, query]);
+    void loadArchived(nextOffset, searchTerm);
+  }, [loadArchived, page.offset, searchTerm]);
 
   const onNext = useCallback(() => {
     if (!page.has_next) {
       return;
     }
-    void loadArchived(page.offset + PAGE_SIZE, query);
-  }, [loadArchived, page.has_next, page.offset, query]);
+    void loadArchived(page.offset + PAGE_SIZE, searchTerm);
+  }, [loadArchived, page.has_next, page.offset, searchTerm]);
 
   const rows = useMemo(() => page.items, [page.items]);
 
   return (
-    <div className="w-full h-full flex flex-col gap-3 p-4 overflow-hidden">
+    <div className="max-w-3xl w-full mx-auto h-full flex flex-col gap-3 p-4 overflow-hidden">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-text">
           {t("settings.archive.title", "Archive")}
         </h2>
+      </div>
+
+      <div>
         <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("settings.archive.search", "Search archived transcripts")}
-          className="w-72 rounded-md border border-mid-gray/20 bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-logo-primary/40"
+          type="text"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder={t("settings.archive.searchPlaceholder", "Search archive")}
+          className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
         />
       </div>
 
@@ -120,7 +151,7 @@ export const ArchiveSettings: React.FC = () => {
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-text/70">
           <p>{t("settings.archive.empty", "No archived transcripts yet.")}</p>
           <p className="text-xs text-text/60">
-            {t("settings.archive.emptyHint", "Archive items from Recordings to see them here.")}
+            {t("settings.archive.emptyHint", "Archive items from Field Notes to see them here.")}
           </p>
         </div>
       ) : (

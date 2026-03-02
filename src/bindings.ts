@@ -745,6 +745,14 @@ async downloadTtsModel(modelId: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async stopTtsPlayback() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stop_tts_playback") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async selectTtsModel(modelId: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("select_tts_model", { modelId }) };
@@ -1077,6 +1085,54 @@ async rerunQaThread(threadId: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async listReportVersions(historyEntryId: number) : Promise<Result<ReportVersionSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_report_versions", { historyEntryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getReportVersion(versionId: string) : Promise<Result<ReportVersion, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_report_version", { versionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createReportVersionFromLlm(request: CreateReportVersionFromLlmRequest) : Promise<Result<CreateReportVersionResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_report_version_from_llm", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createReportVersionFromManual(request: CreateReportVersionFromManualRequest) : Promise<Result<CreateReportVersionResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_report_version_from_manual", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async finalizeReportVersion(versionId: string) : Promise<Result<CreateReportVersionResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("finalize_report_version", { versionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async submitPassOn(request: SubmitPassOnRequest) : Promise<Result<SubmitPassOnResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("submit_pass_on", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Stub implementation for non-macOS platforms
  * Always returns false since laptop detection is macOS-specific
@@ -1101,7 +1157,7 @@ async isLaptop() : Promise<Result<boolean, string>> {
 
 /** user-defined types **/
 
-export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; qa_notification_sound_enabled?: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; local_llm_hello_model_path?: string | null; selected_llm_model_id?: string | null; tts_enabled?: boolean; tts_provider_mode?: TtsProviderMode; tts_external_token_endpoint?: string | null; tts_external_token_api_key?: string | null; tts_external_endpoint?: string | null; tts_external_voice_name?: string | null; selected_tts_model?: string | null; tts_model_unload_timeout?: number | null; local_llm_hello_max_tokens?: number; local_llm_hello_temperature?: number; local_llm_hello_top_p?: number; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_cleanup_enabled?: boolean; post_process_qa_enabled?: boolean; auto_ai_pipeline_enabled?: boolean; username?: string; rank?: string; agency?: string; jurisdiction?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts_by_provider?: Partial<{ [key in string]: LLMPrompt[] }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number; sync_enabled?: boolean; sync_endpoint?: string | null; use_mocked_sync?: boolean }
+export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; local_llm_hello_model_path?: string | null; selected_llm_model_id?: string | null; tts_enabled?: boolean; qa_notification_sound_enabled?: boolean; tts_provider_mode?: TtsProviderMode; tts_external_token_endpoint?: string | null; tts_external_token_api_key?: string | null; tts_external_endpoint?: string | null; tts_external_voice_name?: string | null; selected_tts_model?: string | null; tts_model_unload_timeout?: number | null; local_llm_hello_max_tokens?: number; local_llm_hello_temperature?: number; local_llm_hello_top_p?: number; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_cleanup_enabled?: boolean; post_process_qa_enabled?: boolean; auto_ai_pipeline_enabled?: boolean; username?: string; rank?: string; agency?: string; jurisdiction?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts_by_provider?: Partial<{ [key in string]: LLMPrompt[] }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number; sync_enabled?: boolean; sync_endpoint?: string | null; use_mocked_sync?: boolean }
 export type ArchiveMutationResult = { id: number; state: string; changed: boolean }
 export type ArchivedHistoryEntriesResponse = { items: HistoryEntry[]; offset: number; limit: number; has_previous: boolean; has_next: boolean; total: number | null }
 export type ArchivedListQuery = { limit: number | null; offset: number; query: string | null; date_from: number | null; date_to: number | null }
@@ -1112,6 +1168,9 @@ export type BootStatus = { requiresProvisioning: boolean; bootPhase: BootPhase; 
 export type CategoryLifecycleStatus = "queued" | "downloading" | "installing" | "verifying" | "ready" | "failed"
 export type CategoryState = { category: ModelCategory; status: CategoryLifecycleStatus; progressPercent: number | null; downloadedBytes: number | null; totalBytes: number | null; errorMessage: string | null }
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
+export type CreateReportVersionFromLlmRequest = { history_entry_id: number; content: string; source_type: ReportVersionSourceType | null; metadata_json: string | null }
+export type CreateReportVersionFromManualRequest = { history_entry_id: number; content: string; metadata_json: string | null }
+export type CreateReportVersionResponse = { version_id: string }
 export type CustomSounds = { start: boolean; stop: boolean }
 export type DebugLogSeverity = "debug" | "info" | "warn" | "error"
 export type DebugLogSubscription = { event_name: string }
@@ -1142,6 +1201,7 @@ export type ModelInfo = { id: string; name: string; description: string; filenam
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_5"
 export type OverlayPosition = "none" | "top" | "bottom"
+export type PassOnStatus = "queued" | "failed" | "cancelled" | "sent"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; available?: boolean; reason_unavailable?: string | null }
 export type ProvisioningState = { sessionId: string; bootPhase: BootPhase; categories: CategoryState[]; canRetry: boolean }
@@ -1151,10 +1211,16 @@ export type QaPendingQuestionStatus = "unanswered" | "answered"
 export type QaThreadDetail = { thread_id: string; transcript_id: number; status: QaThreadStatus; step_index: number; current_question: string | null; draft_narrative: string | null; last_error: string | null; qa_entries: QaEntry[]; pending_questions: QaPendingQuestion[] }
 export type QaThreadStatus = "captured" | "needs_answer" | "ready_for_final" | "draft_ready" | "error"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
+export type ReportVersion = { id: string; history_entry_id: number; version_number: number; status: ReportVersionStatus; source_type: ReportVersionSourceType; created_at: number; content: string; manual_modified: boolean; metadata_json: string | null }
+export type ReportVersionSourceType = "llm" | "manual" | "hybrid"
+export type ReportVersionStatus = "draft" | "final"
+export type ReportVersionSummary = { id: string; history_entry_id: number; version_number: number; status: ReportVersionStatus; source_type: ReportVersionSourceType; created_at: number; manual_modified: boolean }
 export type ServerDefaultSettingsPayload = { default_json_url: string; settings_json: string }
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
 export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }
+export type SubmitPassOnRequest = { history_entry_id: number; final_version_id: string }
+export type SubmitPassOnResponse = { status: PassOnStatus }
 export type TelemetryEntityIds = { history_entry_id: string | null; qa_thread_id: string | null; note_id: string | null; download_id: string | null }
 export type TelemetryError = { kind: string; message_sanitized: string | null; code: string | null; retryable: boolean | null }
 export type TelemetryExportResult = { session_id: string; events: DiagnosticEvent[]; pretty_json: string }
