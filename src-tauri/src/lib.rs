@@ -565,6 +565,7 @@ pub fn run() {
         commands::model_boot::get_model_provisioning_state,
         commands::model_boot::retry_failed_model_provisioning,
         commands::model_bundle::install_model_bundle,
+        commands::model_bundle::is_model_bundle_installed,
         commands::local_llm::run_local_llm_hello,
         commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,

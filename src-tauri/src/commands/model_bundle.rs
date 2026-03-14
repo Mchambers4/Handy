@@ -4,6 +4,7 @@ use crate::managers::model_bundle::{
 use crate::settings;
 use std::sync::Arc;
 use tauri::AppHandle;
+use tauri::Manager;
 use tauri::State;
 
 #[tauri::command]
@@ -28,4 +29,15 @@ pub async fn install_model_bundle(
         Ok(response) => Ok(response),
         Err(error) => Err(error.to_string()),
     }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn is_model_bundle_installed(app: AppHandle) -> Result<bool, String> {
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to get app data directory: {}", e))?;
+
+    Ok(ModelBundleManager::is_model_bundle_installed(&app_data_dir))
 }

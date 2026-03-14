@@ -22,7 +22,7 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::settings::{
     self, get_settings, ClipboardHandling, KeyboardImplementation, LLMPrompt, OverlayPosition,
     PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_PROVIDER_ID,
-    INTERNAL_POST_PROCESS_PROVIDER_ID,
+    EXTERNAL_POST_PROCESS_PROVIDER_ID, INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
@@ -470,7 +470,8 @@ pub fn change_audio_feedback_setting(app: AppHandle, enabled: bool) -> Result<()
 #[specta::specta]
 pub fn change_qa_notification_sound_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
-    settings.qa_notification_sound_enabled = enabled;
+    let _ = enabled;
+    settings.qa_notification_sound_enabled = false;
     settings::write_settings(&app, settings);
     Ok(())
 }
@@ -801,7 +802,8 @@ pub fn change_post_process_qa_enabled_setting(app: AppHandle, enabled: bool) -> 
 #[specta::specta]
 pub fn change_auto_ai_pipeline_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
-    settings.auto_ai_pipeline_enabled = enabled;
+    let _ = enabled;
+    settings.auto_ai_pipeline_enabled = false;
     settings::write_settings(&app, settings);
     Ok(())
 }
@@ -936,8 +938,10 @@ pub fn change_post_process_model_setting(
 #[specta::specta]
 pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
-    validate_provider_exists(&settings, &provider_id)?;
-    settings.post_process_provider_id = provider_id;
+    let _ = provider_id;
+    let selected_provider_id = EXTERNAL_POST_PROCESS_PROVIDER_ID.to_string();
+    validate_provider_exists(&settings, &selected_provider_id)?;
+    settings.post_process_provider_id = selected_provider_id.clone();
     let selected_provider_id = settings.post_process_provider_id.clone();
     if let Some(pipeline) = settings
         .post_process_prompt_pipeline(&selected_provider_id)

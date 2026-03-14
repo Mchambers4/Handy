@@ -4,14 +4,19 @@ use crate::local_llm::get_llama_server_status;
 use crate::local_llm::{run_llama_server_completion, LocalLlmHelloSettings};
 #[cfg(feature = "internal-llm")]
 use crate::managers::llm_models::LlmModelManager;
+#[cfg(feature = "internal-llm")]
 use crate::settings::get_settings;
+#[cfg(feature = "internal-llm")]
 use crate::settings::INTERNAL_POST_PROCESS_PROVIDER_ID;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 #[cfg(feature = "internal-llm")]
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
+#[cfg(feature = "internal-llm")]
+use tauri::Manager;
 
+#[cfg(feature = "internal-llm")]
 const DEFAULT_PROMPT: &str = "Say hello from llama-server in one sentence.";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

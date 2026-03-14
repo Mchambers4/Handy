@@ -214,6 +214,7 @@ impl HistoryManager {
         format!("{}\n{}", label, trimmed)
     }
 
+    #[allow(dead_code)]
     pub fn format_initial_transcript_text(text: &str) -> String {
         text.trim().to_string()
     }

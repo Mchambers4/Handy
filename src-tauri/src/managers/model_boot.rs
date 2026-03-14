@@ -24,18 +24,33 @@ pub struct ModelBootManager {
     registry: ModelBootRegistry,
     active_state: Arc<Mutex<Option<ProvisioningState>>>,
     runtime_missing_emitted: Mutex<bool>,
+    seeded_hydration_attempted: Mutex<bool>,
+}
+
+fn is_category_required(category: &ModelCategory) -> bool {
+    match category {
+        ModelCategory::Stt => true,
+        // External-only processing does not require local LLM/TTS bundles.
+        ModelCategory::Llm | ModelCategory::Tts => false,
+    }
 }
 
 pub(crate) fn requires_provisioning(categories: &[CategoryState]) -> bool {
     categories
         .iter()
-        .any(|category| category.status != CategoryLifecycleStatus::Ready)
+        .any(|category| {
+            is_category_required(&category.category)
+                && category.status != CategoryLifecycleStatus::Ready
+        })
 }
 
 pub(crate) fn categories_to_provision(categories: &[CategoryState]) -> Vec<ModelCategory> {
     categories
         .iter()
-        .filter(|category| category.status != CategoryLifecycleStatus::Ready)
+        .filter(|category| {
+            is_category_required(&category.category)
+                && category.status != CategoryLifecycleStatus::Ready
+        })
         .map(|category| category.category.clone())
         .collect()
 }
@@ -43,7 +58,10 @@ pub(crate) fn categories_to_provision(categories: &[CategoryState]) -> Vec<Model
 pub(crate) fn failed_categories(categories: &[CategoryState]) -> Vec<ModelCategory> {
     categories
         .iter()
-        .filter(|category| category.status == CategoryLifecycleStatus::Failed)
+        .filter(|category| {
+            is_category_required(&category.category)
+                && category.status == CategoryLifecycleStatus::Failed
+        })
         .map(|category| category.category.clone())
         .collect()
 }
@@ -152,10 +170,19 @@ impl ModelBootManager {
             registry: ModelBootRegistry::new(registry_path),
             active_state: Arc::new(Mutex::new(None)),
             runtime_missing_emitted: Mutex::new(false),
+            seeded_hydration_attempted: Mutex::new(false),
         })
     }
 
     fn hydrate_seeded_bundle_if_present(&self) {
+        {
+            let mut attempted = self.seeded_hydration_attempted.lock().unwrap();
+            if *attempted {
+                return;
+            }
+            *attempted = true;
+        }
+
         let Ok(app_data_dir) = self.app_handle.path().app_data_dir() else {
             return;
         };
@@ -181,12 +208,18 @@ impl ModelBootManager {
         match ModelBundleManager::validate_installed_folders(&app_data_dir) {
             Ok(_) => {
                 if let Err(error) = fs::remove_file(&seeded_zip_path) {
-                    log::warn!("model_boot seeded archive cleanup failed: {}", error);
+                    if error.kind() != std::io::ErrorKind::NotFound {
+                        log::warn!("model_boot seeded archive cleanup failed: {}", error);
+                    }
                 }
             }
             Err(error) => {
                 log::warn!("model_boot seeded archive validation failed: {}", error);
-                let _ = fs::remove_file(&seeded_zip_path);
+                if let Err(remove_err) = fs::remove_file(&seeded_zip_path) {
+                    if remove_err.kind() != std::io::ErrorKind::NotFound {
+                        log::warn!("model_boot seeded archive cleanup failed: {}", remove_err);
+                    }
+                }
             }
         }
     }
@@ -306,21 +339,38 @@ impl ModelBootManager {
         let (stt_id, llm_id, tts_id) = self.category_default_ids();
         let registry = self.registry.load().unwrap_or_default();
 
+        let llm_required = is_category_required(&ModelCategory::Llm);
+        let tts_required = is_category_required(&ModelCategory::Tts);
+
         let stt_ready = self.model_manager.is_model_ready(&stt_id);
-        let llm_ready = self.llm_model_manager.is_model_ready(&llm_id);
-        let tts_ready = self.tts_manager.is_model_ready(&tts_id);
+        let llm_ready = if llm_required {
+            self.llm_model_manager.is_model_ready(&llm_id)
+        } else {
+            true
+        };
+        let tts_ready = if tts_required {
+            self.tts_manager.is_model_ready(&tts_id)
+        } else {
+            true
+        };
 
         let stt_error = if !stt_ready && registry.records.contains_key(&ModelCategory::Stt) {
             Some("Installed STT artifact is missing or invalid and will be repaired".to_string())
         } else {
             None
         };
-        let llm_error = if !llm_ready && registry.records.contains_key(&ModelCategory::Llm) {
+        let llm_error = if llm_required
+            && !llm_ready
+            && registry.records.contains_key(&ModelCategory::Llm)
+        {
             Some("Installed LLM artifact is missing or invalid and will be repaired".to_string())
         } else {
             None
         };
-        let tts_error = if !tts_ready && registry.records.contains_key(&ModelCategory::Tts) {
+        let tts_error = if tts_required
+            && !tts_ready
+            && registry.records.contains_key(&ModelCategory::Tts)
+        {
             Some("Installed TTS artifact is missing or invalid and will be repaired".to_string())
         } else {
             None

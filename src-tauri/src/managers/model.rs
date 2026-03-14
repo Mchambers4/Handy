@@ -68,6 +68,7 @@ impl ModelManager {
         let mut available_models = HashMap::new();
 
         // TODO this should be read from a JSON file or something..
+        #[cfg(feature = "whisper-engine")]
         available_models.insert(
             "small".to_string(),
             ModelInfo {
@@ -88,6 +89,7 @@ impl ModelManager {
         );
 
         // Add downloadable models
+        #[cfg(feature = "whisper-engine")]
         available_models.insert(
             "medium".to_string(),
             ModelInfo {
@@ -107,6 +109,7 @@ impl ModelManager {
             },
         );
 
+        #[cfg(feature = "whisper-engine")]
         available_models.insert(
             "turbo".to_string(),
             ModelInfo {
@@ -126,6 +129,7 @@ impl ModelManager {
             },
         );
 
+        #[cfg(feature = "whisper-engine")]
         available_models.insert(
             "large".to_string(),
             ModelInfo {
@@ -246,7 +250,10 @@ impl ModelManager {
 
     fn migrate_bundled_models(&self) -> Result<()> {
         // Check for bundled models and copy them to user directory
+        #[cfg(feature = "whisper-engine")]
         let bundled_models = ["ggml-small.bin"]; // Add other bundled models here if any
+        #[cfg(not(feature = "whisper-engine"))]
+        let bundled_models: [&str; 0] = [];
 
         for filename in &bundled_models {
             let bundled_path = self.app_handle.path().resolve(
@@ -322,8 +329,15 @@ impl ModelManager {
         // Check if we have a selected model in settings
         let settings = get_settings(&self.app_handle);
 
-        // If no model is selected or selected model is empty
-        if settings.selected_model.is_empty() {
+        let selected_model_invalid_or_empty = if settings.selected_model.is_empty() {
+            true
+        } else {
+            let models = self.available_models.lock().unwrap();
+            !models.contains_key(&settings.selected_model)
+        };
+
+        // If no model is selected or selected model is no longer available in this build
+        if selected_model_invalid_or_empty {
             // Find the first available (downloaded) model
             let models = self.available_models.lock().unwrap();
             if let Some(available_model) = models.values().find(|model| model.is_downloaded) {

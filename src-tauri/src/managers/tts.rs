@@ -1011,6 +1011,7 @@ impl TtsManager {
         format!("tts-request-{}", seq)
     }
 
+    #[allow(dead_code)]
     pub fn get_available_models(&self) -> Vec<TtsModelInfo> {
         let models = self.available_models.lock().unwrap();
         let mut values: Vec<TtsModelInfo> = models.values().cloned().collect();

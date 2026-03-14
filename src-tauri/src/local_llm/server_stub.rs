@@ -18,6 +18,7 @@ pub async fn run_llama_server_completion(
     Err("Internal LLM is disabled in this build".to_string())
 }
 
+#[allow(dead_code)]
 pub async fn get_llama_server_status() -> String {
     "none".to_string()
 }

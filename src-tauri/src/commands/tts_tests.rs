@@ -1,39 +1,19 @@
-use super::tts::{
-    apply_tts_settings_update, build_tts_settings_state, map_tts_models_for_response,
-    set_selected_tts_model,
-};
-use crate::managers::tts::TtsModelInfo;
+use super::tts::{apply_tts_settings_update, build_tts_settings_state};
 use crate::settings::get_default_settings;
 
 #[test]
-fn list_tts_models_response_preserves_available_models() {
-    let models = vec![TtsModelInfo {
-        id: "piper-en-us-amy-low".to_string(),
-        display_name: "Piper English (US) Amy".to_string(),
-        language: "en-US".to_string(),
-        installed: true,
-        downloading: false,
-        partial_size: 0,
-        download_url: Some("https://example.com/model.onnx".to_string()),
-    }];
-
-    let response = map_tts_models_for_response(models.clone());
-
-    assert_eq!(response.len(), 1);
-    assert_eq!(response[0].id, models[0].id);
-    assert_eq!(response[0].display_name, models[0].display_name);
-}
-
-#[test]
-fn select_tts_model_updates_selected_model_in_settings() {
+fn build_tts_settings_state_preserves_selected_model_from_settings() {
     let mut settings = get_default_settings();
+    settings.selected_tts_model = Some("piper-en-us-amy-low".to_string());
+    settings.tts_model_unload_timeout = Some(45);
 
-    set_selected_tts_model(&mut settings, "piper-en-us-amy-low".to_string());
+    let state = build_tts_settings_state(&settings);
 
     assert_eq!(
-        settings.selected_tts_model,
+        state.selected_model_id,
         Some("piper-en-us-amy-low".to_string())
     );
+    assert_eq!(state.model_unload_timeout_seconds, Some(45));
 }
 
 #[test]

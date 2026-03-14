@@ -1,6 +1,6 @@
-use crate::local_llm::{
-    run_llama_server_completion, LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner,
-};
+use crate::local_llm::{run_llama_server_completion, LocalLlmError, LocalLlmHelloSettings};
+#[cfg(feature = "internal-llm")]
+use crate::local_llm::LocalLlmRunner;
 use crate::managers::llm_models::LlmModelManager;
 use crate::managers::qa::QaEntry;
 use log::{info, warn};

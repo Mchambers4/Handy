@@ -17,6 +17,13 @@ const DEFAULT_PACKAGE_FILENAME: &str = "models.zip";
 const MODEL_BUNDLE_METADATA_URL_ENV: &str = "BP_MODELS_METADATA_URL";
 const MODEL_BUNDLE_METADATA_URL_COMPILETIME: Option<&str> = option_env!("BP_MODELS_METADATA_URL");
 const DEFAULT_RETRY_BUDGET_PER_PHASE: u8 = 3;
+const INSTALL_PATH_HINTS: [(&str, &str, &str); 3] = [
+    ("stt", "models", "parakeet-tdt-0.6b-v3-int8"),
+    ("llm", "llm_models", "Llama-3.2-3B-Instruct.Q5_K_M.gguf"),
+    ("tts", "tts_models", "model.onnx"),
+];
+const REQUIRED_STT_BUNDLE_ENTRIES: [(&str, &str, &str); 1] =
+    [("stt", "models", "parakeet-tdt-0.6b-v3-int8")];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -337,6 +344,40 @@ impl ModelBundleManager {
             .path()
             .app_data_dir()
             .map_err(|e| anyhow!("Failed to get app data directory: {e}"))?;
+
+        if Self::is_model_bundle_installed(&app_data_dir) {
+            let folders = Self::validate_installed_folders(&app_data_dir)?;
+            let _ = Self::refresh_installed_registry_install_paths(&app_data_dir);
+            let response = InstallModelBundleResponse {
+                correlation_id: attempt.correlation_id.clone(),
+                version: request.version.clone(),
+                app_data_dir: app_data_dir.to_string_lossy().to_string(),
+                folders: folders.clone(),
+                cleanup_deleted: None,
+            };
+
+            log::info!(
+                "model_bundle install skipped (already installed) correlation_id={} version={}",
+                response.correlation_id,
+                response.version
+            );
+
+            let _ = self.app_handle.emit(
+                "model-bundle-installed",
+                json!({
+                    "correlationId": response.correlation_id,
+                    "version": response.version,
+                    "appDataDir": response.app_data_dir,
+                    "folders": {
+                        "models": folders.models,
+                        "tts_models": folders.tts_models,
+                        "llm_models": folders.llm_models
+                    }
+                }),
+            );
+
+            return Ok(response);
+        }
 
         let downloads_dir = app_data_dir.join("downloads");
         fs::create_dir_all(&downloads_dir)?;
@@ -798,7 +839,74 @@ impl ModelBundleManager {
             }
         }
 
+        Self::refresh_installed_registry_install_paths(app_data_dir)?;
+
         Ok(())
+    }
+
+    fn refresh_installed_registry_install_paths(app_data_dir: &Path) -> Result<()> {
+        let registry_path = app_data_dir.join("models").join("installed.json");
+        if !registry_path.exists() {
+            return Ok(());
+        }
+
+        let raw = fs::read_to_string(&registry_path)?;
+        let mut registry_value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| {
+            anyhow!(
+                "Failed to parse installed registry {}: {}",
+                registry_path.display(),
+                error
+            )
+        })?;
+
+        let records = registry_value
+            .get_mut("records")
+            .and_then(|records| records.as_object_mut())
+            .ok_or_else(|| {
+                anyhow!(
+                    "Installed registry {} is missing a records object",
+                    registry_path.display()
+                )
+            })?;
+
+        for (category_key, install_subdir, entrypoint) in INSTALL_PATH_HINTS {
+
+            let Some(record) = records
+                .get_mut(category_key)
+                .and_then(|record| record.as_object_mut())
+            else {
+                continue;
+            };
+
+            let install_path = app_data_dir
+                .join(install_subdir)
+                .join(entrypoint)
+                .to_string_lossy()
+                .to_string();
+            record.insert(
+                "installPath".to_string(),
+                serde_json::Value::String(install_path),
+            );
+        }
+
+        let updated_registry = serde_json::to_string_pretty(&registry_value)?;
+        fs::write(&registry_path, updated_registry)?;
+
+        Ok(())
+    }
+
+    pub fn is_model_bundle_installed(app_data_dir: &Path) -> bool {
+        if Self::validate_installed_folders(app_data_dir).is_err() {
+            return false;
+        }
+
+        for (_, install_subdir, entrypoint) in REQUIRED_STT_BUNDLE_ENTRIES {
+            if !app_data_dir.join(install_subdir).join(entrypoint).exists() {
+                return false;
+            }
+        }
+
+        true
     }
 
     pub fn validate_installed_folders(app_data_dir: &Path) -> Result<InstalledFolders> {

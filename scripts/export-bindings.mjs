@@ -8,7 +8,7 @@ const srcTauriDir = resolve(repoRoot, "src-tauri");
 
 const child = spawn(
   "cargo",
-  ["run", "--no-default-features", "--features", "internal-llm", "--color", "always", "--"],
+  ["run", "--no-default-features", "--color", "always", "--"],
   {
     cwd: srcTauriDir,
     stdio: "inherit",

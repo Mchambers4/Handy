@@ -23,27 +23,3 @@ jobs:
       - name: Run Rust tests
         working-directory: src-tauri
         run: cargo test
-
-      - name: Run local llama inference smoke test (conditional)
-        working-directory: src-tauri
-        env:
-          RUN_LLAMA_SMOKE_TEST: ${{ vars.RUN_LLAMA_SMOKE_TEST }}
-          HANDY_LLAMA_SERVER_PATH: ${{ vars.HANDY_LLAMA_SERVER_PATH }}
-          HANDY_LLAMA_MODEL_PATH: ${{ vars.HANDY_LLAMA_MODEL_PATH }}
-        run: |
-          if [ "${RUN_LLAMA_SMOKE_TEST}" != "1" ]; then
-            echo "Skipping llama smoke test: RUN_LLAMA_SMOKE_TEST is not 1"
-            exit 0
-          fi
-
-          if [ -z "${HANDY_LLAMA_SERVER_PATH}" ] || [ -z "${HANDY_LLAMA_MODEL_PATH}" ]; then
-            echo "Skipping llama smoke test: HANDY_LLAMA_SERVER_PATH and/or HANDY_LLAMA_MODEL_PATH not configured"
-            exit 0
-          fi
-
-          if [ ! -f "${HANDY_LLAMA_SERVER_PATH}" ] || [ ! -f "${HANDY_LLAMA_MODEL_PATH}" ]; then
-            echo "Skipping llama smoke test: configured server/model path does not exist on runner"
-            exit 0
-          fi
-
-          cargo test llama_server_inference_smoke_test -- --nocapture

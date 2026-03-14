@@ -2,6 +2,7 @@ use log::{debug, warn};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use specta::Type;
+pub const EXTERNAL_POST_PROCESS_PROVIDER_ID: &str = "custom";
 use std::collections::HashMap;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
@@ -180,7 +181,7 @@ pub enum TtsProviderMode {
 }
 
 fn default_tts_provider_mode() -> TtsProviderMode {
-    TtsProviderMode::Internal
+    TtsProviderMode::External
 }
 
 impl Default for KeyboardImplementation {
@@ -501,6 +502,53 @@ fn default_auto_ai_pipeline_enabled() -> bool {
     false
 }
 
+fn enforce_hard_disabled_settings(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+
+    if settings.tts_enabled {
+        settings.tts_enabled = false;
+        changed = true;
+    }
+
+    if settings.qa_notification_sound_enabled {
+        settings.qa_notification_sound_enabled = false;
+        changed = true;
+    }
+
+    if settings.auto_ai_pipeline_enabled {
+        settings.auto_ai_pipeline_enabled = false;
+        changed = true;
+    }
+
+    changed
+}
+
+fn enforce_external_processing_mode(settings: &mut AppSettings) -> bool {
+    let mut changed = false;
+
+    if settings.post_process_provider_id != EXTERNAL_POST_PROCESS_PROVIDER_ID {
+        settings.post_process_provider_id = EXTERNAL_POST_PROCESS_PROVIDER_ID.to_string();
+        changed = true;
+    }
+
+    if settings.tts_provider_mode != TtsProviderMode::External {
+        settings.tts_provider_mode = TtsProviderMode::External;
+        changed = true;
+    }
+
+    if let Some(pipeline) = settings
+        .post_process_prompt_pipeline(EXTERNAL_POST_PROCESS_PROVIDER_ID)
+        .cloned()
+    {
+        if settings.post_process_prompts != pipeline {
+            settings.post_process_prompts = pipeline;
+            changed = true;
+        }
+    }
+
+    changed
+}
+
 fn default_app_language() -> String {
     tauri_plugin_os::locale()
         .and_then(|l| l.split(['-', '_']).next().map(String::from))
@@ -508,11 +556,7 @@ fn default_app_language() -> String {
 }
 
 fn default_post_process_provider_id() -> String {
-    if internal_llm_enabled() {
-        INTERNAL_POST_PROCESS_PROVIDER_ID.to_string()
-    } else {
-        "openai".to_string()
-    }
+    EXTERNAL_POST_PROCESS_PROVIDER_ID.to_string()
 }
 
 fn internal_llm_unavailable_reason() -> String {
@@ -1267,6 +1311,14 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    if enforce_external_processing_mode(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
+    if enforce_hard_disabled_settings(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
     settings
 }
 
@@ -1295,10 +1347,22 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    if enforce_external_processing_mode(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
+    if enforce_hard_disabled_settings(&mut settings) {
+        store.set("settings", serde_json::to_value(&settings).unwrap());
+    }
+
     settings
 }
 
 pub fn write_settings(app: &AppHandle, settings: AppSettings) {
+    let mut settings = settings;
+    let _ = enforce_external_processing_mode(&mut settings);
+    let _ = enforce_hard_disabled_settings(&mut settings);
+
     let store = app
         .store(SETTINGS_STORE_PATH)
         .expect("Failed to initialize store");

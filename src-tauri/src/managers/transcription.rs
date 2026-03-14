@@ -13,16 +13,13 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Emitter, Manager};
-use transcribe_rs::{
-    engines::{
-        moonshine::{ModelVariant, MoonshineEngine, MoonshineModelParams},
-        parakeet::{
-            ParakeetEngine, ParakeetInferenceParams, ParakeetModelParams, TimestampGranularity,
-        },
-        whisper::{WhisperEngine, WhisperInferenceParams},
-    },
-    TranscriptionEngine,
+use transcribe_rs::engines::moonshine::{ModelVariant, MoonshineEngine, MoonshineModelParams};
+use transcribe_rs::engines::parakeet::{
+    ParakeetEngine, ParakeetInferenceParams, ParakeetModelParams, TimestampGranularity,
 };
+#[cfg(feature = "whisper-engine")]
+use transcribe_rs::engines::whisper::{WhisperEngine, WhisperInferenceParams};
+use transcribe_rs::TranscriptionEngine;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ModelStateEvent {
@@ -33,6 +30,7 @@ pub struct ModelStateEvent {
 }
 
 enum LoadedEngine {
+    #[cfg(feature = "whisper-engine")]
     Whisper(WhisperEngine),
     Parakeet(ParakeetEngine),
     Moonshine(MoonshineEngine),
@@ -181,6 +179,7 @@ impl TranscriptionManager {
             let mut engine = self.engine.lock().unwrap();
             if let Some(ref mut loaded_engine) = *engine {
                 match loaded_engine {
+                    #[cfg(feature = "whisper-engine")]
                     LoadedEngine::Whisper(ref mut e) => e.unload_model(),
                     LoadedEngine::Parakeet(ref mut e) => e.unload_model(),
                     LoadedEngine::Moonshine(ref mut e) => e.unload_model(),
@@ -275,6 +274,7 @@ impl TranscriptionManager {
 
         // Create appropriate engine based on model type
         let loaded_engine = match model_info.engine_type {
+            #[cfg(feature = "whisper-engine")]
             EngineType::Whisper => {
                 let mut engine = WhisperEngine::new();
                 engine.load_model(&model_path).map_err(|e| {
@@ -291,6 +291,12 @@ impl TranscriptionManager {
                     anyhow::anyhow!(error_msg)
                 })?;
                 LoadedEngine::Whisper(engine)
+            }
+            #[cfg(not(feature = "whisper-engine"))]
+            EngineType::Whisper => {
+                return Err(anyhow::anyhow!(
+                    "Whisper engine is disabled in this build. Choose a Parakeet or Moonshine model."
+                ));
             }
             EngineType::Parakeet => {
                 let mut engine = ParakeetEngine::new();
@@ -457,6 +463,7 @@ impl TranscriptionManager {
             })?;
 
             match engine {
+                #[cfg(feature = "whisper-engine")]
                 LoadedEngine::Whisper(whisper_engine) => {
                     // Normalize language code for Whisper
                     // Convert zh-Hans and zh-Hant to zh since Whisper uses ISO 639-1 codes

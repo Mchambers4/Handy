@@ -12,6 +12,7 @@ pub struct LocalLlmHelloSettings {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct LocalLlmHelloResult {
     pub text: String,
     pub tokens_generated: u32,
@@ -24,8 +25,10 @@ pub struct LocalLlmError {
 }
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct LocalLlmRunner;
 
+#[allow(dead_code)]
 impl LocalLlmRunner {
     pub fn new() -> Self {
         Self
@@ -42,12 +45,14 @@ impl LocalLlmRunner {
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn validate_model_path(_model_path: &Option<String>) -> Result<String, LocalLlmError> {
     Err(LocalLlmError {
         message: "Internal LLM is disabled in this build".to_string(),
     })
 }
 
+#[allow(dead_code)]
 pub(crate) fn resolve_model_path(path: &Path) -> Result<String, LocalLlmError> {
     let display = path.display().to_string();
     Err(LocalLlmError {

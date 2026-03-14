@@ -259,6 +259,19 @@ function App() {
         }
       }
 
+      if (hasRequiredIdentity) {
+        try {
+          const modelsAvailable = await commands.hasAnyModelsAvailable();
+          if (modelsAvailable.status === "ok" && modelsAvailable.data) {
+            setBootRequiresProvisioning(false);
+            setOnboardingStep("done");
+            return;
+          }
+        } catch (modelCheckError) {
+          console.warn("Failed to check downloaded models status:", modelCheckError);
+        }
+      }
+
       const bootStatus = await commands.modelBootStatus();
       if (bootStatus.status === "ok") {
         setBootRequiresProvisioning(bootStatus.data.requiresProvisioning);

@@ -15,8 +15,10 @@ pub use qa::{
     run_final_prompt_server, run_question_prompt_server, LlmQuestionItem, LlmQuestionsBatch,
 };
 #[cfg(feature = "internal-llm")]
+#[allow(unused_imports)]
 pub use runner::{LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner};
 #[cfg(not(feature = "internal-llm"))]
+#[allow(unused_imports)]
 pub use runner_stub::{LocalLlmError, LocalLlmHelloSettings, LocalLlmRunner};
 
 #[cfg(feature = "internal-llm")]
@@ -25,8 +27,10 @@ pub use server::run_llama_server_completion;
 pub use server_stub::run_llama_server_completion;
 
 #[cfg(feature = "internal-llm")]
+#[allow(unused_imports)]
 pub use server::get_llama_server_status;
 #[cfg(not(feature = "internal-llm"))]
+#[allow(unused_imports)]
 pub use server_stub::get_llama_server_status;
 
 #[cfg(feature = "internal-llm")]
