@@ -12,6 +12,21 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn().mockResolvedValue("0.0.0-test"),
 }));
 
+vi.mock("@/bindings", () => ({
+  commands: {
+    modelBootStatus: vi.fn().mockResolvedValue({
+      status: "ok",
+      data: {
+        categories: [
+          { category: "stt", status: "ready" },
+          { category: "llm", status: "ready" },
+          { category: "tts", status: "ready" },
+        ],
+      },
+    }),
+  },
+}));
+
 vi.mock("@/components/model-selector", () => ({
   default: () => <div data-testid="model-selector" />,
 }));
@@ -40,10 +55,10 @@ describe("LlmModelSelector visibility regression", () => {
     expect(screen.queryByTestId("llm-selector")).not.toBeInTheDocument();
   });
 
-  it("is visible when debug mode is enabled", () => {
+  it("remains hidden when debug mode is enabled", () => {
     mockUseSettings.mockReturnValue({ settings: { debug_mode: true } });
     render(<Footer />);
 
-    expect(screen.getByTestId("llm-selector")).toBeInTheDocument();
+    expect(screen.queryByTestId("llm-selector")).not.toBeInTheDocument();
   });
 });

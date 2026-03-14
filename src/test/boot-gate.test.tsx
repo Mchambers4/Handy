@@ -1,16 +1,47 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import BootGate from "@/components/onboarding/BootGate";
 
-const mockUseModelBootProvisioning = vi.fn();
 const mockUseSettings = vi.fn();
-
-vi.mock("@/hooks/useModelBootProvisioning", () => ({
-  useModelBootProvisioning: () => mockUseModelBootProvisioning(),
-}));
 
 vi.mock("@/hooks/useSettings", () => ({
   useSettings: () => mockUseSettings(),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({
+  toast: {
+    error: vi.fn(),
+  },
+}));
+
+vi.mock("@/bindings", () => ({
+  commands: {
+    updateTtsProviderSettings: vi.fn().mockResolvedValue({ status: "ok" }),
+    updatePostProcessPrompt: vi.fn().mockResolvedValue({ status: "ok" }),
+  },
+}));
+
+vi.mock("@/stores/settingsStore", () => ({
+  useSettingsStore: {
+    getState: () => ({
+      updateBinding: vi.fn().mockResolvedValue(undefined),
+      updateSetting: vi.fn().mockResolvedValue(undefined),
+      setPostProcessProvider: vi.fn().mockResolvedValue(undefined),
+      updatePostProcessBaseUrl: vi.fn().mockResolvedValue(undefined),
+      updatePostProcessModel: vi.fn().mockResolvedValue(undefined),
+      refreshSettings: vi.fn().mockResolvedValue(undefined),
+    }),
+  },
+}));
+
+vi.mock("@/components/onboarding/OnboardingFlow", () => ({
+  default: ({ enabled }: { enabled: boolean }) => (
+    <div data-testid="onboarding-flow" data-enabled={enabled ? "true" : "false"} />
+  ),
 }));
 
 vi.mock("@/components/settings/UserIdentitySettings", () => ({
@@ -19,7 +50,6 @@ vi.mock("@/components/settings/UserIdentitySettings", () => ({
 
 describe("BootGate", () => {
   beforeEach(() => {
-    mockUseModelBootProvisioning.mockReset();
     mockUseSettings.mockReset();
     mockUseSettings.mockReturnValue({
       settings: {
@@ -31,127 +61,20 @@ describe("BootGate", () => {
     });
   });
 
-  it("renders checking state while loading", () => {
-    mockUseModelBootProvisioning.mockReturnValue({
-      loading: true,
-      error: null,
-      bootStatus: null,
-      provisioningState: null,
-      isReady: false,
-      retry: vi.fn(),
-    });
-
+  it("renders onboarding shell and identity prompt", () => {
     render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     expect(screen.getByText("bootProvisioning.title")).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.subtitle")).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.preparingTools")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "bootProvisioning.continue" })).toBeDisabled();
-  });
-
-  it("renders provisioning categories", () => {
-    mockUseModelBootProvisioning.mockReturnValue({
-      loading: false,
-      error: null,
-      bootStatus: {
-        requiresProvisioning: true,
-        bootPhase: "provisioning",
-        categories: [
-          {
-            category: "stt",
-            status: "downloading",
-            progressPercent: 30,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-          {
-            category: "llm",
-            status: "queued",
-            progressPercent: null,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-          {
-            category: "tts",
-            status: "ready",
-            progressPercent: null,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-        ],
-        activeSessionId: "session-1",
-      },
-      provisioningState: null,
-      isReady: false,
-      retry: vi.fn(),
-    });
-
-    render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
-
-    expect(screen.getByText("bootProvisioning.categories.stt 1/3")).toBeInTheDocument();
-    expect(
-      screen.getByText("bootProvisioning.status.downloadingWithPercent"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("✔ bootProvisioning.categories.tts: bootProvisioning.status.ready"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("bootProvisioning.categories.llm 3/3")).toBeInTheDocument();
-    expect(screen.getByText(/1\/3/)).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.confirmIdentityTitle")).toBeInTheDocument();
     expect(
       screen.getByText("bootProvisioning.confirmIdentityDescription"),
     ).toBeInTheDocument();
   });
 
-  it("requires clicking continue when state is ready", () => {
+  it("calls onComplete when continue is pressed with valid identity", async () => {
     const onComplete = vi.fn();
-
-    mockUseModelBootProvisioning.mockReturnValue({
-      loading: false,
-      error: null,
-      bootStatus: {
-        requiresProvisioning: false,
-        bootPhase: "ready",
-        categories: [
-          {
-            category: "stt",
-            status: "ready",
-            progressPercent: null,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-          {
-            category: "llm",
-            status: "ready",
-            progressPercent: null,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-          {
-            category: "tts",
-            status: "ready",
-            progressPercent: null,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-        ],
-        activeSessionId: null,
-      },
-      provisioningState: {
-        sessionId: "session-2",
-        bootPhase: "ready",
-        categories: [],
-        canRetry: false,
-      },
-      isReady: true,
-      retry: vi.fn(),
-    });
 
     render(<BootGate onComplete={onComplete} apiKey="test-key" />);
 
@@ -162,44 +85,26 @@ describe("BootGate", () => {
     expect(continueButton).toBeEnabled();
     fireEvent.click(continueButton);
 
-    expect(onComplete).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(onComplete).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it("keeps continue disabled while downloading", () => {
+  it("shows optional download action when provisioning can be skipped", () => {
     const onComplete = vi.fn();
 
-    mockUseModelBootProvisioning.mockReturnValue({
-      loading: false,
-      error: null,
-      bootStatus: {
-        requiresProvisioning: true,
-        bootPhase: "provisioning",
-        categories: [
-          {
-            category: "stt",
-            status: "downloading",
-            progressPercent: 78,
-            downloadedBytes: 780,
-            totalBytes: 1000,
-            errorMessage: null,
-          },
-        ],
-        activeSessionId: "session-3",
-      },
-      provisioningState: null,
-      isReady: false,
-      retry: vi.fn(),
-    });
+    render(
+      <BootGate
+        onComplete={onComplete}
+        apiKey="test-key"
+        requiresProvisioning
+        allowProvisioningSkip
+      />,
+    );
 
-    render(<BootGate onComplete={onComplete} apiKey="test-key" />);
-
-    const continueButton = screen.getByRole("button", {
-      name: "bootProvisioning.continue",
-    });
-
-    expect(continueButton).toBeDisabled();
-    fireEvent.click(continueButton);
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "bootProvisioning.download" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps continue disabled when required identity fields are missing", () => {
@@ -212,54 +117,28 @@ describe("BootGate", () => {
       },
     });
 
-    mockUseModelBootProvisioning.mockReturnValue({
-      loading: false,
-      error: null,
-      bootStatus: {
-        requiresProvisioning: false,
-        bootPhase: "ready",
-        categories: [
-          {
-            category: "stt",
-            status: "ready",
-            progressPercent: 100,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-          {
-            category: "tts",
-            status: "ready",
-            progressPercent: 100,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-          {
-            category: "llm",
-            status: "ready",
-            progressPercent: 100,
-            downloadedBytes: null,
-            totalBytes: null,
-            errorMessage: null,
-          },
-        ],
-        activeSessionId: null,
-      },
-      provisioningState: {
-        sessionId: "session-identity",
-        bootPhase: "ready",
-        categories: [],
-        canRetry: false,
-      },
-      isReady: true,
-      retry: vi.fn(),
-    });
-
     render(<BootGate onComplete={vi.fn()} apiKey="test-key" />);
 
     expect(
       screen.getByRole("button", { name: "bootProvisioning.continue" }),
     ).toBeDisabled();
+  });
+
+  it("requests bundle install before completing when provisioning is required", () => {
+    const onComplete = vi.fn();
+
+    render(
+      <BootGate
+        onComplete={onComplete}
+        apiKey="test-key"
+        requiresProvisioning
+        allowProvisioningSkip={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "bootProvisioning.continue" }));
+
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(screen.getByTestId("onboarding-flow")).toHaveAttribute("data-enabled", "true");
   });
 });
