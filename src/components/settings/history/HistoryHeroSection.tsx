@@ -23,8 +23,12 @@ interface HistoryHeroSectionProps {
   moreMenuId: string;
   moreMenuButtonIcon: string;
   onMoreMenuKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
-  onMoreMenuButtonKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
-  registerMoreMenuItem: (index: number) => (node: HTMLButtonElement | null) => void;
+  onMoreMenuButtonKeyDown: (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+  ) => void;
+  registerMoreMenuItem: (
+    index: number,
+  ) => (node: HTMLButtonElement | null) => void;
   isHeroDeleteArmed: boolean;
   onSelectDelete: () => void;
   deleteMenuLabel: string;
@@ -95,8 +99,11 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
               <div className="text-base font-semibold text-text/90">
-                {activeIncidentLabel
-                  ?? t("settings.history.activeIncidentFallback", "Selected recording")}
+                {activeIncidentLabel ??
+                  t(
+                    "settings.history.activeIncidentFallback",
+                    "Selected recording",
+                  )}
               </div>
               <div className="text-xs text-text/60">
                 {isInterviewMode || followUpAvailableCount > 0
@@ -106,9 +113,14 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
               {!isInterviewMode && followUpAvailableCount === 0 ? (
                 <>
                   <div className="text-xs text-text/60">
-                    {t("settings.history.followUpCompleteStatus", "No follow-ups needed.")}
+                    {t(
+                      "settings.history.followUpCompleteStatus",
+                      "No follow-ups needed.",
+                    )}
                   </div>
-                  <div className="text-[10px] text-text/50">{appendHotkeyInstruction}</div>
+                  <div className="text-[10px] text-text/50">
+                    {appendHotkeyInstruction}
+                  </div>
                 </>
               ) : null}
             </div>
@@ -141,7 +153,10 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={isMoreMenuOpen}
                   aria-controls={moreMenuId}
-                  aria-label={t("settings.history.moreMenuButton", "More options")}
+                  aria-label={t(
+                    "settings.history.moreMenuButton",
+                    "More options",
+                  )}
                   className="h-7 w-8 rounded border border-transparent text-sm font-medium text-text/70 transition-colors hover:bg-mid-gray/10 hover:border-logo-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
                   onClick={onToggleMoreMenu}
                   onKeyDown={onMoreMenuButtonKeyDown}
@@ -185,29 +200,38 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
                   : t("settings.history.nextQuestionLabel")}
               </div>
               <div className="mt-2 text-base text-text/90 whitespace-pre-wrap">
-                {currentQuestionText
-                  ?? t("settings.history.waitingForQuestion", "Waiting for next question...")}
+                {currentQuestionText ??
+                  t(
+                    "settings.history.waitingForQuestion",
+                    "Waiting for next question...",
+                  )}
               </div>
               <div className="mt-4 space-y-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     type="text"
                     value={heroTypedAnswer}
-                    onChange={(event) => onHeroTypedAnswerChange(event.target.value)}
+                    onChange={(event) =>
+                      onHeroTypedAnswerChange(event.target.value)
+                    }
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
                         event.preventDefault();
                         onHeroTypedAnswerSubmit();
                       }
                     }}
-                    placeholder={t("settings.history.typeAnswerPlaceholder", "Type your answer")}
+                    placeholder={t(
+                      "settings.history.typeAnswerPlaceholder",
+                      "Type your answer",
+                    )}
                     className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
                     disabled={isSubmittingHeroTypedAnswer}
                   />
                   <Button
                     onClick={onHeroTypedAnswerSubmit}
                     disabled={
-                      isSubmittingHeroTypedAnswer || heroTypedAnswer.trim().length === 0
+                      isSubmittingHeroTypedAnswer ||
+                      heroTypedAnswer.trim().length === 0
                     }
                     className="whitespace-nowrap"
                   >
@@ -219,7 +243,10 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
                 <div className="flex flex-wrap items-center gap-3">
                   <Button onClick={onAnswerNextQuestion} disabled={isHeroArmed}>
                     {isHeroArmed
-                      ? t("settings.history.waitingForHotkey", "Waiting for hotkey...")
+                      ? t(
+                          "settings.history.waitingForHotkey",
+                          "Waiting for hotkey...",
+                        )
                       : t("settings.history.answerQuestion")}
                   </Button>
                   {isHeroArmed ? (
@@ -241,13 +268,19 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
                     {t("settings.history.exitQuestions", "Exit questions")}
                   </Button>
                 </div>
-                <div className="mt-2 text-xs text-text/60">{answerHotkeyInstruction}</div>
+                <div className="mt-2 text-xs text-text/60">
+                  {answerHotkeyInstruction}
+                </div>
                 {heroTypedAnswerError ? (
-                  <div className="text-xs text-red-300">{heroTypedAnswerError}</div>
+                  <div className="text-xs text-red-300">
+                    {heroTypedAnswerError}
+                  </div>
                 ) : null}
               </div>
               {heroRecordError ? (
-                <div className="pt-3 text-xs text-red-300">{heroRecordError}</div>
+                <div className="pt-3 text-xs text-red-300">
+                  {heroRecordError}
+                </div>
               ) : null}
             </div>
           ) : followUpAvailableCount > 0 ? (
@@ -267,7 +300,9 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
                   )}
                 </div>
               </div>
-              <div className="text-xs text-text/60">{appendHotkeyInstruction}</div>
+              <div className="text-xs text-text/60">
+                {appendHotkeyInstruction}
+              </div>
             </div>
           ) : null}
         </div>
@@ -283,7 +318,10 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
         </div>
         <div className="mt-2 text-base text-text/80">
           {needsAttentionCount === 1
-            ? t("settings.history.needsAttentionSingle", "1 incident needs clarification.")
+            ? t(
+                "settings.history.needsAttentionSingle",
+                "1 incident needs clarification.",
+              )
             : t(
                 "settings.history.needsAttentionPlural",
                 `${needsAttentionCount} incidents need clarification.`,
@@ -307,10 +345,16 @@ export const HistoryHeroSection: React.FC<HistoryHeroSectionProps> = ({
           {t("settings.history.readyLabel", "Nothing requires action.")}
         </div>
         <div className="mt-2 text-base text-text/80">
-          {t("settings.history.readyDetail", "Select a note below to review or edit.")}
+          {t(
+            "settings.history.readyDetail",
+            "Select a note below to review or edit.",
+          )}
         </div>
         <div className="mt-2 text-xs text-text/50">
-          {t("settings.history.readyHint", "Press Ctrl+Space to start a new note.")}
+          {t(
+            "settings.history.readyHint",
+            "Press Ctrl+Space to start a new note.",
+          )}
         </div>
       </div>
     );

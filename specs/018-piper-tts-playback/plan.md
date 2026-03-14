@@ -28,6 +28,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 No enforceable constitution rules exist in `.specify/memory/constitution.md` (placeholder template only). Gate status: PASS.
 
 Supplemental repository gates applied from project guidance:
+
 - Maintain manager/event architecture consistency with existing backend managers.
 - Keep frontend strings localizable and avoid UI redesign.
 - Preserve offline-first behavior and non-blocking error handling.
@@ -100,6 +101,7 @@ src-tauri/
 No enforceable constitution rules exist in `.specify/memory/constitution.md` (placeholder template only). Post-design status: PASS.
 
 Supplemental repository gates remain PASS after design:
+
 - Manager pattern retained (`TtsManager` in backend state).
 - Event-driven frontend updates retained (status-only updates in footer selector).
 - Offline-first and non-blocking flow preserved by design.

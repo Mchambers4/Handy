@@ -46,13 +46,17 @@ describe("Footer debug indicator visibility regression", () => {
     mockUseSettings.mockReturnValue({ settings: { debug_mode: false } });
     render(<Footer />);
 
-    expect(screen.queryByLabelText("footer-debug-model-indicators")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("footer-debug-model-indicators"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows debug indicators when debug mode is enabled", () => {
     mockUseSettings.mockReturnValue({ settings: { debug_mode: true } });
     render(<Footer />);
 
-    expect(screen.getByLabelText("footer-debug-model-indicators")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("footer-debug-model-indicators"),
+    ).toBeInTheDocument();
   });
 });

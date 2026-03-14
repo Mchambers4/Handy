@@ -38,7 +38,9 @@ interface HistoryEntryReportPanelProps {
   onSendPassOn: () => void;
 }
 
-export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = ({
+export const HistoryEntryReportPanel: React.FC<
+  HistoryEntryReportPanelProps
+> = ({
   entryId,
   isSelectedFinal,
   shouldShowVersionSelector,
@@ -98,17 +100,25 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
               disabled={isLoadingVersions || reportVersions.length === 0}
             >
               {reportVersions.length === 0 ? (
-                <option value="">{t("settings.history.draftReportLabel")}</option>
+                <option value="">
+                  {t("settings.history.draftReportLabel")}
+                </option>
               ) : (
                 reportVersions.map((version) => (
                   <option key={version.id} value={version.id}>
-                    {`Version ${version.version_number} (${ 
+                    {`Version ${version.version_number} (${
                       version.status === "final"
                         ? version.id === latestFinalVersionId
                           ? t("settings.history.finalTag", "Final")
-                          : t("settings.history.previousFinalTag", "Previous Final")
+                          : t(
+                              "settings.history.previousFinalTag",
+                              "Previous Final",
+                            )
                         : version.id === currentDraftId
-                          ? t("settings.history.currentDraftTag", "Current Draft")
+                          ? t(
+                              "settings.history.currentDraftTag",
+                              "Current Draft",
+                            )
                           : t("settings.history.draftTag", "Draft")
                     })`}
                   </option>
@@ -118,7 +128,9 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
           </div>
         ) : null}
       </div>
-      {reportVersionError ? <div className="text-xs text-red-300">{reportVersionError}</div> : null}
+      {reportVersionError ? (
+        <div className="text-xs text-red-300">{reportVersionError}</div>
+      ) : null}
       <textarea
         value={draftReportContent}
         onChange={(event) => onDraftReportContentChange(event.target.value)}
@@ -128,7 +140,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
       />
       {isSelectedFinal ? (
         <div className="text-xs text-text/60">
-          {t("settings.history.finalVersionReadOnly", "Final versions are read-only.")}
+          {t(
+            "settings.history.finalVersionReadOnly",
+            "Final versions are read-only.",
+          )}
         </div>
       ) : null}
       {isOlderDraftSelected ? (
@@ -148,7 +163,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
             disabled={isRegeneratingNarrative || isLoadingVersions}
           >
             {isRegeneratingNarrative
-              ? t("settings.history.regenerateNarrativeLoading", "Regenerating...")
+              ? t(
+                  "settings.history.regenerateNarrativeLoading",
+                  "Regenerating...",
+                )
               : t("settings.history.createDraft", "Create Draft")}
           </Button>
         ) : null}
@@ -159,10 +177,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
               variant="secondary"
               onClick={onFinalizeReport}
               disabled={
-                isFinalizingReport
-                || isSavingDraft
-                || draftReportContent.trim().length === 0
-                || isSaveDraftEnabled
+                isFinalizingReport ||
+                isSavingDraft ||
+                draftReportContent.trim().length === 0 ||
+                isSaveDraftEnabled
               }
             >
               {isFinalizingReport
@@ -177,7 +195,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
                 disabled={isRegeneratingNarrative || isSaveDraftEnabled}
               >
                 {isRegeneratingNarrative
-                  ? t("settings.history.regenerateNarrativeLoading", "Regenerating...")
+                  ? t(
+                      "settings.history.regenerateNarrativeLoading",
+                      "Regenerating...",
+                    )
                   : t("settings.history.updateDraft", "Update Draft")}
               </Button>
             ) : null}
@@ -225,7 +246,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
             >
               {isMakingEditableCopy
                 ? t("settings.history.saving", "Saving...")
-                : t("settings.history.continueFromThisDraft", "Continue From This Draft")}
+                : t(
+                    "settings.history.continueFromThisDraft",
+                    "Continue From This Draft",
+                  )}
             </Button>
           </>
         ) : null}
@@ -235,7 +259,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
             variant="secondary"
             onClick={onMakeEditableCopy}
             disabled={
-              isMakingEditableCopy || isSavingDraft || isFinalizingReport || !hasSelectedVersion
+              isMakingEditableCopy ||
+              isSavingDraft ||
+              isFinalizingReport ||
+              !hasSelectedVersion
             }
           >
             {t("settings.history.makeEditableCopy", "Start New Draft")}
@@ -250,7 +277,10 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
             className="text-text/70"
           >
             {isRegeneratingNarrative
-              ? t("settings.history.regenerateNarrativeLoading", "Regenerating...")
+              ? t(
+                  "settings.history.regenerateNarrativeLoading",
+                  "Regenerating...",
+                )
               : t("settings.history.updateDraft", "Update Draft")}
           </Button>
         ) : null}
@@ -261,11 +291,11 @@ export const HistoryEntryReportPanel: React.FC<HistoryEntryReportPanelProps> = (
             data-testid={`send-pass-on-${entryId}`}
             onClick={onSendPassOn}
             disabled={
-              isSubmittingPassOn
-              || passOnUiState === "sending"
-              || passOnUiState === "sent"
-              || passOnStatus === "queued"
-              || !sendTargetFinalVersionId
+              isSubmittingPassOn ||
+              passOnUiState === "sending" ||
+              passOnUiState === "sent" ||
+              passOnStatus === "queued" ||
+              !sendTargetFinalVersionId
             }
           >
             {passOnUiState === "sending"

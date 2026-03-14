@@ -128,8 +128,7 @@ const settingUpdaters: {
   username: (value) => commands.changeUsernameSetting(value as string),
   rank: (value) => commands.changeRankSetting(value as string),
   agency: (value) => commands.changeAgencySetting(value as string),
-  jurisdiction: (value) =>
-    commands.changeJurisdictionSetting(value as string),
+  jurisdiction: (value) => commands.changeJurisdictionSetting(value as string),
   post_process_selected_prompt_id: (value) =>
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>
@@ -148,8 +147,7 @@ const settingUpdaters: {
     commands.changeLocalLlmHelloTemperatureSetting(value as number),
   local_llm_hello_top_p: (value) =>
     commands.changeLocalLlmHelloTopPSetting(value as number),
-  tts_enabled: (value) =>
-    commands.updateTtsSettings(value as boolean, null),
+  tts_enabled: (value) => commands.updateTtsSettings(value as boolean, null),
 };
 
 export const useSettingsStore = create<SettingsStore>()(

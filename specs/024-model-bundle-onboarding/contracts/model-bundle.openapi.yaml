@@ -17,32 +17,32 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InstallModelBundleRequest'
+              $ref: "#/components/schemas/InstallModelBundleRequest"
       responses:
-        '200':
+        "200":
           description: Model bundle installation completed successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InstallModelBundleResponse'
-        '400':
+                $ref: "#/components/schemas/InstallModelBundleResponse"
+        "400":
           description: Validation failure (e.g., missing required folders)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InstallModelBundleError'
-        '401':
+                $ref: "#/components/schemas/InstallModelBundleError"
+        "401":
           description: API key invalid or expired
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InstallModelBundleError'
-        '500':
+                $ref: "#/components/schemas/InstallModelBundleError"
+        "500":
           description: Internal install failure
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InstallModelBundleError'
+                $ref: "#/components/schemas/InstallModelBundleError"
 components:
   schemas:
     InstallModelBundleRequest:
@@ -80,7 +80,7 @@ components:
         appDataDir:
           type: string
         folders:
-          $ref: '#/components/schemas/InstalledFolders'
+          $ref: "#/components/schemas/InstalledFolders"
         cleanupDeleted:
           type: boolean
           description: True when zip cleanup succeeded; false when cleanup failed non-fatally
@@ -111,7 +111,7 @@ components:
         correlationId:
           type: string
         phase:
-          $ref: '#/components/schemas/InstallPhase'
+          $ref: "#/components/schemas/InstallPhase"
         errorCode:
           type: string
         message:
@@ -189,7 +189,7 @@ components:
         appDataDir:
           type: string
         folders:
-          $ref: '#/components/schemas/InstalledFolders'
+          $ref: "#/components/schemas/InstalledFolders"
 
     ModelBundleErrorEvent:
       type: object
@@ -200,7 +200,7 @@ components:
         - message
       properties:
         phase:
-          $ref: '#/components/schemas/InstallPhase'
+          $ref: "#/components/schemas/InstallPhase"
         errorCode:
           type: string
         message:

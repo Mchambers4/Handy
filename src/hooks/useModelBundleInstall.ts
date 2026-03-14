@@ -39,7 +39,9 @@ const ACTIVE_INSTALL_PHASES: ModelBundlePhase[] = [
   "validating",
 ];
 
-const toPhaseFromProgress = (phase: "download" | "extract"): ModelBundlePhase => {
+const toPhaseFromProgress = (
+  phase: "download" | "extract",
+): ModelBundlePhase => {
   if (phase === "download") {
     return "downloading";
   }
@@ -57,22 +59,27 @@ const toString = (value: unknown): string | undefined => {
   return typeof value === "string" ? value : undefined;
 };
 
-const normalizeProgressEvent = (payload: unknown): ModelBundleProgressEvent & { correlationId?: string } => {
+const normalizeProgressEvent = (
+  payload: unknown,
+): ModelBundleProgressEvent & { correlationId?: string } => {
   const record = (payload ?? {}) as Record<string, unknown>;
 
   const phaseValue = record.phase;
   const normalizedPhase = phaseValue === "extract" ? "extract" : "download";
 
   return {
-    correlationId: toString(record.correlationId) ?? toString(record.correlation_id),
+    correlationId:
+      toString(record.correlationId) ?? toString(record.correlation_id),
     phase: normalizedPhase,
-    downloadedBytes: toNumber(record.downloadedBytes) ?? toNumber(record.downloaded_bytes),
+    downloadedBytes:
+      toNumber(record.downloadedBytes) ?? toNumber(record.downloaded_bytes),
     totalBytes: toNumber(record.totalBytes) ?? toNumber(record.total_bytes),
     percent: toNumber(record.percent),
     speedBps: toNumber(record.speedBps) ?? toNumber(record.speed_bps),
     etaSeconds: toNumber(record.etaSeconds) ?? toNumber(record.eta_seconds),
     currentFile: toString(record.currentFile) ?? toString(record.current_file),
-    extractedCount: toNumber(record.extractedCount) ?? toNumber(record.extracted_count),
+    extractedCount:
+      toNumber(record.extractedCount) ?? toNumber(record.extracted_count),
     totalCount: toNumber(record.totalCount) ?? toNumber(record.total_count),
   };
 };
@@ -97,8 +104,10 @@ const normalizeErrorEvent = (payload: unknown): ModelBundleErrorEvent => {
       toString(record.error_code) ??
       "model_bundle_install_failed",
     message: toString(record.message) ?? "Model bundle install failed",
-    retryable: typeof record.retryable === "boolean" ? record.retryable : undefined,
-    correlationId: toString(record.correlationId) ?? toString(record.correlation_id),
+    retryable:
+      typeof record.retryable === "boolean" ? record.retryable : undefined,
+    correlationId:
+      toString(record.correlationId) ?? toString(record.correlation_id),
     details:
       record.details && typeof record.details === "object"
         ? (record.details as Record<string, unknown>)
@@ -133,9 +142,13 @@ export const useModelBundleInstall = (
 ): UseModelBundleInstallState => {
   const { enabled, apiKey } = options;
   const [phase, setPhase] = useState<ModelBundlePhase>("idle");
-  const [progress, setProgress] = useState<ModelBundleProgressEvent | null>(null);
+  const [progress, setProgress] = useState<ModelBundleProgressEvent | null>(
+    null,
+  );
   const [error, setError] = useState<ModelBundleErrorEvent | null>(null);
-  const [response, setResponse] = useState<InstallModelBundleResponse | null>(null);
+  const [response, setResponse] = useState<InstallModelBundleResponse | null>(
+    null,
+  );
   const [correlationId, setUiCorrelationId] = useState<string | null>(null);
   const [stalledForMs, setStalledForMs] = useState<number | null>(null);
   const {
@@ -196,118 +209,121 @@ export const useModelBundleInstall = (
     phaseRef.current = phase;
   }, [phase]);
 
-  const runInstall = useCallback(async (force = false) => {
-    if (!enabled) {
-      logInfo("install skipped", {
-        enabled,
-        hasApiKey: Boolean(apiKey?.trim()),
-      });
-      return;
-    }
-
-    if (!force) {
-      const activeStorePhase = useOnboardingStore.getState().phase;
-      if (ACTIVE_INSTALL_PHASES.includes(activeStorePhase)) {
-        logWarn("install skipped because another attempt is active", {
-          activeStorePhase,
+  const runInstall = useCallback(
+    async (force = false) => {
+      if (!enabled) {
+        logInfo("install skipped", {
+          enabled,
+          hasApiKey: Boolean(apiKey?.trim()),
         });
         return;
       }
-    }
 
-    const resolvedApiKey = apiKey?.trim() ?? "";
+      if (!force) {
+        const activeStorePhase = useOnboardingStore.getState().phase;
+        if (ACTIVE_INSTALL_PHASES.includes(activeStorePhase)) {
+          logWarn("install skipped because another attempt is active", {
+            activeStorePhase,
+          });
+          return;
+        }
+      }
 
-    runCounter.current += 1;
-    const currentRun = runCounter.current;
-    lastProgressAtMs.current = Date.now();
-    lastLoggedPhase.current = null;
-    lastDownloadPercentBucket.current = -1;
-    lastExtractedCountLogged.current = 0;
+      const resolvedApiKey = apiKey?.trim() ?? "";
 
-    logInfo("install started", {
-      hasApiKey: resolvedApiKey.length > 0,
-      apiKeyLength: resolvedApiKey.length,
-      versionHint: DEFAULT_VERSION_HINT,
-    });
+      runCounter.current += 1;
+      const currentRun = runCounter.current;
+      lastProgressAtMs.current = Date.now();
+      lastLoggedPhase.current = null;
+      lastDownloadPercentBucket.current = -1;
+      lastExtractedCountLogged.current = 0;
 
-    setError(null);
-    setStoreError(null);
-    setCorrelationId(null);
-    setUiCorrelationId(null);
-    activeCorrelationId.current = null;
-    setProgress(null);
-    setStalledForMs(null);
-    setResponse(null);
-    setPhase("requesting_url");
-    setStorePhase("requesting_url");
-
-    try {
-      logInfo("invoking installModelBundle command", {
+      logInfo("install started", {
+        hasApiKey: resolvedApiKey.length > 0,
+        apiKeyLength: resolvedApiKey.length,
         versionHint: DEFAULT_VERSION_HINT,
       });
-      const result = await commands.installModelBundle({
-        apiKey: resolvedApiKey,
-        version: DEFAULT_VERSION_HINT,
-        packageFilename: null,
-      });
 
-      logInfo("installModelBundle command returned", {
-        status: result.status,
-      });
-
-      if (currentRun !== runCounter.current) {
-        logWarn("ignoring stale install result", {
-          currentRun,
-          activeRun: runCounter.current,
-        });
-        return;
-      }
-
-      if (result.status === "error") {
-        throw new Error(result.error);
-      }
-
-      setResponse(result.data);
-      setCorrelationId(result.data.correlationId);
-      setUiCorrelationId(result.data.correlationId);
-      activeCorrelationId.current = result.data.correlationId;
-      setPhase("success");
-      setStorePhase("success");
+      setError(null);
+      setStoreError(null);
+      setCorrelationId(null);
+      setUiCorrelationId(null);
+      activeCorrelationId.current = null;
+      setProgress(null);
       setStalledForMs(null);
-      logInfo("install completed", {
-        version: result.data.version,
-        appDataDir: result.data.appDataDir,
-        cleanupDeleted: result.data.cleanupDeleted,
-      });
-    } catch (installError) {
-      if (currentRun !== runCounter.current) {
-        logWarn("ignoring stale install error", {
-          currentRun,
-          activeRun: runCounter.current,
+      setResponse(null);
+      setPhase("requesting_url");
+      setStorePhase("requesting_url");
+
+      try {
+        logInfo("invoking installModelBundle command", {
+          versionHint: DEFAULT_VERSION_HINT,
         });
-        return;
+        const result = await commands.installModelBundle({
+          apiKey: resolvedApiKey,
+          version: DEFAULT_VERSION_HINT,
+          packageFilename: null,
+        });
+
+        logInfo("installModelBundle command returned", {
+          status: result.status,
+        });
+
+        if (currentRun !== runCounter.current) {
+          logWarn("ignoring stale install result", {
+            currentRun,
+            activeRun: runCounter.current,
+          });
+          return;
+        }
+
+        if (result.status === "error") {
+          throw new Error(result.error);
+        }
+
+        setResponse(result.data);
+        setCorrelationId(result.data.correlationId);
+        setUiCorrelationId(result.data.correlationId);
+        activeCorrelationId.current = result.data.correlationId;
+        setPhase("success");
+        setStorePhase("success");
+        setStalledForMs(null);
+        logInfo("install completed", {
+          version: result.data.version,
+          appDataDir: result.data.appDataDir,
+          cleanupDeleted: result.data.cleanupDeleted,
+        });
+      } catch (installError) {
+        if (currentRun !== runCounter.current) {
+          logWarn("ignoring stale install error", {
+            currentRun,
+            activeRun: runCounter.current,
+          });
+          return;
+        }
+        const normalized = normalizeError(installError);
+        setError(normalized);
+        setStoreError(normalized);
+        setPhase("error");
+        setStorePhase("error");
+        setStalledForMs(null);
+        logError("install failed", {
+          error: normalized.message,
+          errorCode: normalized.errorCode,
+          errorPhase: normalized.phase,
+        });
       }
-      const normalized = normalizeError(installError);
-      setError(normalized);
-      setStoreError(normalized);
-      setPhase("error");
-      setStorePhase("error");
-      setStalledForMs(null);
-      logError("install failed", {
-        error: normalized.message,
-        errorCode: normalized.errorCode,
-        errorPhase: normalized.phase,
-      });
-    }
-  }, [
-    enabled,
-    logError,
-    logInfo,
-    logWarn,
-    setCorrelationId,
-    setStoreError,
-    setStorePhase,
-  ]);
+    },
+    [
+      enabled,
+      logError,
+      logInfo,
+      logWarn,
+      setCorrelationId,
+      setStoreError,
+      setStorePhase,
+    ],
+  );
 
   const retry = useCallback(async () => {
     const retryPhase = toStoreRetryPhase(error?.phase ?? phase);
@@ -322,7 +338,15 @@ export const useModelBundleInstall = (
     incrementRetry(retryPhase);
     logInfo("retry requested", { retryPhase });
     await runInstall(true);
-  }, [canRetryPhase, error?.phase, incrementRetry, logInfo, logWarn, phase, runInstall]);
+  }, [
+    canRetryPhase,
+    error?.phase,
+    incrementRetry,
+    logInfo,
+    logWarn,
+    phase,
+    runInstall,
+  ]);
 
   const redownload = useCallback(async () => {
     logInfo("redownload requested");
@@ -337,32 +361,39 @@ export const useModelBundleInstall = (
 
     logInfo("subscribing to model bundle events");
 
-    const startedPromise = listen<ModelBundleStartedEvent>("model-bundle-started", (event) => {
-      logDebug("raw model-bundle-started payload", {
-        payload: event.payload as unknown,
-      });
-      const payloadCorrelationId = event.payload.correlationId ?? event.payload.correlation_id;
-      if (!payloadCorrelationId) {
-        logWarn("model-bundle-started missing correlation id", {
+    const startedPromise = listen<ModelBundleStartedEvent>(
+      "model-bundle-started",
+      (event) => {
+        logDebug("raw model-bundle-started payload", {
           payload: event.payload as unknown,
         });
-        return;
-      }
+        const payloadCorrelationId =
+          event.payload.correlationId ?? event.payload.correlation_id;
+        if (!payloadCorrelationId) {
+          logWarn("model-bundle-started missing correlation id", {
+            payload: event.payload as unknown,
+          });
+          return;
+        }
 
-      if (activeCorrelationId.current && payloadCorrelationId !== activeCorrelationId.current) {
-        return;
-      }
+        if (
+          activeCorrelationId.current &&
+          payloadCorrelationId !== activeCorrelationId.current
+        ) {
+          return;
+        }
 
-      activeCorrelationId.current = payloadCorrelationId;
-      setCorrelationId(payloadCorrelationId);
-      setUiCorrelationId(payloadCorrelationId);
-      setPhase("requesting_url");
-      setStorePhase("requesting_url");
-      logInfo("captured correlation id from started", {
-        correlationId: payloadCorrelationId,
-        eventPhase: event.payload.phase,
-      });
-    });
+        activeCorrelationId.current = payloadCorrelationId;
+        setCorrelationId(payloadCorrelationId);
+        setUiCorrelationId(payloadCorrelationId);
+        setPhase("requesting_url");
+        setStorePhase("requesting_url");
+        logInfo("captured correlation id from started", {
+          correlationId: payloadCorrelationId,
+          eventPhase: event.payload.phase,
+        });
+      },
+    );
 
     const progressPromise = listen<ModelBundleProgressEvent>(
       "download-progress",
@@ -372,14 +403,20 @@ export const useModelBundleInstall = (
         });
         const normalizedPayload = normalizeProgressEvent(event.payload);
         const payloadCorrelationId = normalizedPayload.correlationId;
-        if (payloadCorrelationId && activeCorrelationId.current && payloadCorrelationId !== activeCorrelationId.current) {
+        if (
+          payloadCorrelationId &&
+          activeCorrelationId.current &&
+          payloadCorrelationId !== activeCorrelationId.current
+        ) {
           return;
         }
         if (payloadCorrelationId && !activeCorrelationId.current) {
           activeCorrelationId.current = payloadCorrelationId;
           setCorrelationId(payloadCorrelationId);
           setUiCorrelationId(payloadCorrelationId);
-          logInfo("captured correlation id from progress", { correlationId: payloadCorrelationId });
+          logInfo("captured correlation id from progress", {
+            correlationId: payloadCorrelationId,
+          });
         }
 
         lastProgressAtMs.current = Date.now();
@@ -390,8 +427,13 @@ export const useModelBundleInstall = (
           logInfo("phase transition", { nextPhase });
         }
 
-        if (normalizedPayload.phase === "download" && typeof normalizedPayload.percent === "number") {
-          const bucket = Math.floor(Math.max(0, Math.min(100, normalizedPayload.percent)) / 10);
+        if (
+          normalizedPayload.phase === "download" &&
+          typeof normalizedPayload.percent === "number"
+        ) {
+          const bucket = Math.floor(
+            Math.max(0, Math.min(100, normalizedPayload.percent)) / 10,
+          );
           if (bucket > lastDownloadPercentBucket.current) {
             lastDownloadPercentBucket.current = bucket;
             logInfo("download progress", {
@@ -402,9 +444,15 @@ export const useModelBundleInstall = (
           }
         }
 
-        if (normalizedPayload.phase === "extract" && typeof normalizedPayload.extractedCount === "number") {
+        if (
+          normalizedPayload.phase === "extract" &&
+          typeof normalizedPayload.extractedCount === "number"
+        ) {
           const extractedCount = normalizedPayload.extractedCount;
-          if (extractedCount - lastExtractedCountLogged.current >= 25 || extractedCount <= 1) {
+          if (
+            extractedCount - lastExtractedCountLogged.current >= 25 ||
+            extractedCount <= 1
+          ) {
             lastExtractedCountLogged.current = extractedCount;
             logInfo("extract progress", {
               extractedCount: normalizedPayload.extractedCount,
@@ -420,39 +468,42 @@ export const useModelBundleInstall = (
       },
     );
 
-    const errorPromise = listen<ModelBundleErrorEvent>("model-bundle-error", (event) => {
-      logDebug("raw model-bundle-error payload", {
-        payload: event.payload as unknown,
-      });
-      const normalizedError = normalizeErrorEvent(event.payload);
-      if (
-        normalizedError.correlationId &&
-        activeCorrelationId.current &&
-        normalizedError.correlationId !== activeCorrelationId.current
-      ) {
-        return;
-      }
-      if (normalizedError.correlationId && !activeCorrelationId.current) {
-        activeCorrelationId.current = normalizedError.correlationId;
-        setCorrelationId(normalizedError.correlationId);
-        setUiCorrelationId(normalizedError.correlationId);
-        logInfo("captured correlation id from error", {
-          correlationId: normalizedError.correlationId,
+    const errorPromise = listen<ModelBundleErrorEvent>(
+      "model-bundle-error",
+      (event) => {
+        logDebug("raw model-bundle-error payload", {
+          payload: event.payload as unknown,
         });
-      }
+        const normalizedError = normalizeErrorEvent(event.payload);
+        if (
+          normalizedError.correlationId &&
+          activeCorrelationId.current &&
+          normalizedError.correlationId !== activeCorrelationId.current
+        ) {
+          return;
+        }
+        if (normalizedError.correlationId && !activeCorrelationId.current) {
+          activeCorrelationId.current = normalizedError.correlationId;
+          setCorrelationId(normalizedError.correlationId);
+          setUiCorrelationId(normalizedError.correlationId);
+          logInfo("captured correlation id from error", {
+            correlationId: normalizedError.correlationId,
+          });
+        }
 
-      logError("received model-bundle-error event", {
-        eventPhase: normalizedError.phase,
-        errorCode: normalizedError.errorCode,
-        message: normalizedError.message,
-        retryable: normalizedError.retryable,
-      });
-      setError(normalizedError);
-      setStoreError(normalizedError);
-      setPhase("error");
-      setStorePhase("error");
-      setStalledForMs(null);
-    });
+        logError("received model-bundle-error event", {
+          eventPhase: normalizedError.phase,
+          errorCode: normalizedError.errorCode,
+          message: normalizedError.message,
+          retryable: normalizedError.retryable,
+        });
+        setError(normalizedError);
+        setStoreError(normalizedError);
+        setPhase("error");
+        setStorePhase("error");
+        setStalledForMs(null);
+      },
+    );
 
     return () => {
       logInfo("unsubscribing from model bundle events");
@@ -460,7 +511,16 @@ export const useModelBundleInstall = (
       progressPromise.then((unlisten) => unlisten());
       errorPromise.then((unlisten) => unlisten());
     };
-  }, [enabled, logDebug, logError, logInfo, logWarn, setCorrelationId, setStoreError, setStorePhase]);
+  }, [
+    enabled,
+    logDebug,
+    logError,
+    logInfo,
+    logWarn,
+    setCorrelationId,
+    setStoreError,
+    setStorePhase,
+  ]);
 
   useEffect(() => {
     if (!enabled) {
@@ -483,7 +543,9 @@ export const useModelBundleInstall = (
 
       const now = Date.now();
       const msSinceProgress = now - lastProgressAtMs.current;
-      setStalledForMs(msSinceProgress >= STALL_WARN_AFTER_MS ? msSinceProgress : null);
+      setStalledForMs(
+        msSinceProgress >= STALL_WARN_AFTER_MS ? msSinceProgress : null,
+      );
       if (msSinceProgress >= STALL_WARN_AFTER_MS) {
         logWarn("no progress event observed", {
           msSinceProgress,
@@ -500,13 +562,12 @@ export const useModelBundleInstall = (
 
   const retryPhase = toStoreRetryPhase(error?.phase ?? phase);
   const canRetry =
-    !!retryPhase &&
-    (error?.retryable ?? true) &&
-    canRetryPhase(retryPhase);
+    !!retryPhase && (error?.retryable ?? true) && canRetryPhase(retryPhase);
   const canRedownload = phase === "error";
   const shouldReturnToKey =
     phase === "error" &&
-    (error?.phase === "requesting_url" || error?.errorCode === "auth_invalid_key");
+    (error?.phase === "requesting_url" ||
+      error?.errorCode === "auth_invalid_key");
 
   return useMemo(
     () => ({

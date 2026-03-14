@@ -64,7 +64,9 @@ const TtsModelDropdown: React.FC<TtsModelDropdownProps> = ({
 
       {downloadable.length > 0 ? (
         <div>
-          {installed.length > 0 ? <div className="border-t border-mid-gray/10 my-1" /> : null}
+          {installed.length > 0 ? (
+            <div className="border-t border-mid-gray/10 my-1" />
+          ) : null}
           <div className="px-3 py-1 text-xs font-medium text-text/80">
             {t("ttsSelector.available")}
           </div>
@@ -89,7 +91,9 @@ const TtsModelDropdown: React.FC<TtsModelDropdownProps> = ({
                       : t("ttsSelector.download")}
                   </span>
                 </div>
-                <div className="text-xs text-text/50 mt-1">{model.language}</div>
+                <div className="text-xs text-text/50 mt-1">
+                  {model.language}
+                </div>
               </button>
             );
           })}

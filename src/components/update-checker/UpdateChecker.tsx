@@ -175,9 +175,7 @@ const UpdateChecker: React.FC<UpdateCheckerProps> = ({
   const isUpdateClickable =
     !isUpdateDisabled && (updateAvailable || (!isChecking && !showUpToDate));
   const shouldHideInAvailableOnlyMode =
-    variant === "availableOnly"
-    && !updateAvailable
-    && !isInstalling;
+    variant === "availableOnly" && !updateAvailable && !isInstalling;
 
   if (shouldHideInAvailableOnlyMode) {
     return null;

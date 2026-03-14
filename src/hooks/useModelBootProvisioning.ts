@@ -19,7 +19,8 @@ interface DownloadProgressEvent {
   percentage: number;
 }
 
-const clampPercent = (value: number): number => Math.min(100, Math.max(0, value));
+const clampPercent = (value: number): number =>
+  Math.min(100, Math.max(0, value));
 
 const mergeCategoriesWithProgress = (
   incomingCategories: ProvisioningCategoryState[],

@@ -30,6 +30,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied for this feature:
+
 - Keep runtime behavior and side-effect ordering unchanged.
 - Keep Tauri command/event names, payloads, and polling interval unchanged.
 - Preserve exact `HistoryEntryComponent` exported component/ref contract compatibility.
@@ -99,23 +100,23 @@ Post-Phase-1 gate result: **PASS**
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation                  | Why Needed         | Simpler Alternative Rejected Because |
-| -------------------------- | ------------------ | ------------------------------------ |
-| None | No constitutional violations requiring exemptions | N/A |
+| Violation | Why Needed                                        | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------- | ------------------------------------ |
+| None      | No constitutional violations requiring exemptions | N/A                                  |
 
 ## Implementation Completion Notes (2026-03-01)
 
 - Completed pass-1 extraction goals with behavior-preserving boundaries:
-    - Hero section extraction (`HistoryHeroSection.tsx`)
-    - Queue-group section extraction (`HistoryQueueGroupSection.tsx`)
-    - Entry follow-up/report panel extraction (`HistoryEntryFollowUpPanel.tsx`, `HistoryEntryReportPanel.tsx`)
-    - Entry component extraction into dedicated module (`HistoryEntryComponent.tsx`) while preserving exported API compatibility from `HistorySettings.tsx`
+  - Hero section extraction (`HistoryHeroSection.tsx`)
+  - Queue-group section extraction (`HistoryQueueGroupSection.tsx`)
+  - Entry follow-up/report panel extraction (`HistoryEntryFollowUpPanel.tsx`, `HistoryEntryReportPanel.tsx`)
+  - Entry component extraction into dedicated module (`HistoryEntryComponent.tsx`) while preserving exported API compatibility from `HistorySettings.tsx`
 - Preserved contract invariants:
-    - No Tauri command/event name or payload changes
-    - Polling cadence preserved at 500ms
-    - Keyboard/focus/ARIA semantics preserved in extracted UI paths
+  - No Tauri command/event name or payload changes
+  - Polling cadence preserved at 500ms
+  - Keyboard/focus/ARIA semantics preserved in extracted UI paths
 - Validation evidence captured:
-    - `HistorySettings.tsx` reduced from 2826 to 1148 lines (~59.4%)
-    - `bun run vitest --run src/test/history/reviewUpdateDraftVersioning.test.tsx` PASS
-    - `bun run lint` PASS
+  - `HistorySettings.tsx` reduced from 2826 to 1148 lines (~59.4%)
+  - `bun run vitest --run src/test/history/reviewUpdateDraftVersioning.test.tsx` PASS
+  - `bun run lint` PASS
 - Remaining work is manual sign-off execution/documentation in quickstart checklist items (US1 smoke, a11y smoke, final end-to-end sign-off).

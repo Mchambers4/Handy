@@ -1,7 +1,9 @@
 import { commands, type StartProvisioningResponse } from "@/bindings";
 import type { BootStatus, ProvisioningState } from "@/lib/types";
 
-const unwrap = <T>(result: { status: "ok"; data: T } | { status: "error"; error: string }): T => {
+const unwrap = <T>(
+  result: { status: "ok"; data: T } | { status: "error"; error: string },
+): T => {
   if (result.status === "error") {
     throw new Error(result.error);
   }

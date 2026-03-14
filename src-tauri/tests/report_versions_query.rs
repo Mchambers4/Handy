@@ -50,7 +50,12 @@ fn list_and_get_return_expected_order_and_statuses() {
         .create_report_version_from_manual(7, "Initial draft", None)
         .expect("create v1");
     let _v2 = manager
-        .create_report_version_from_llm(7, "LLM refresh", report_versions::ReportVersionSourceType::Llm, None)
+        .create_report_version_from_llm(
+            7,
+            "LLM refresh",
+            report_versions::ReportVersionSourceType::Llm,
+            None,
+        )
         .expect("create v2");
     let v3 = manager
         .finalize_report_version(&v1)

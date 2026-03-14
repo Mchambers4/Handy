@@ -30,6 +30,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied from repository standards and the approved spec:
+
 - Preserve existing manager/command/event architecture and extend `HistoryManager`/history commands rather than introducing new storage subsystems.
 - Keep all user-facing strings translation-backed via i18next keys (no hardcoded JSX labels).
 - Maintain existing cloud sync behavior and avoid scope creep into audit export or cryptographic/event-stream features.
@@ -106,6 +107,6 @@ Post-Phase-1 gate result: **PASS**
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-| --------- | ---------- | ------------------------------------ |
-| None | No constitutional violations requiring complexity exemptions | N/A |
+| Violation | Why Needed                                                   | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------------------ | ------------------------------------ |
+| None      | No constitutional violations requiring complexity exemptions | N/A                                  |

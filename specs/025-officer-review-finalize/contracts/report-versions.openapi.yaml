@@ -17,16 +17,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListReportVersionsRequest'
+              $ref: "#/components/schemas/ListReportVersionsRequest"
       responses:
-        '200':
+        "200":
           description: Ordered version summaries (newest first)
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ReportVersionSummary'
+                  $ref: "#/components/schemas/ReportVersionSummary"
 
   /recordings/report-versions/get:
     post:
@@ -37,15 +37,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GetReportVersionRequest'
+              $ref: "#/components/schemas/GetReportVersionRequest"
       responses:
-        '200':
+        "200":
           description: Full report version payload
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReportVersion'
-        '404':
+                $ref: "#/components/schemas/ReportVersion"
+        "404":
           description: Version not found
 
   /recordings/report-versions/create-llm:
@@ -57,14 +57,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateReportVersionFromLlmRequest'
+              $ref: "#/components/schemas/CreateReportVersionFromLlmRequest"
       responses:
-        '200':
+        "200":
           description: Created version id
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateVersionResponse'
+                $ref: "#/components/schemas/CreateVersionResponse"
 
   /recordings/report-versions/create-manual:
     post:
@@ -75,14 +75,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateReportVersionFromManualRequest'
+              $ref: "#/components/schemas/CreateReportVersionFromManualRequest"
       responses:
-        '200':
+        "200":
           description: Created version id
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateVersionResponse'
+                $ref: "#/components/schemas/CreateVersionResponse"
 
   /recordings/report-versions/finalize:
     post:
@@ -93,14 +93,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FinalizeReportVersionRequest'
+              $ref: "#/components/schemas/FinalizeReportVersionRequest"
       responses:
-        '200':
+        "200":
           description: Finalized version id
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateVersionResponse'
+                $ref: "#/components/schemas/CreateVersionResponse"
 
   /recordings/pass-on/submit:
     post:
@@ -111,14 +111,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubmitPassOnRequest'
+              $ref: "#/components/schemas/SubmitPassOnRequest"
       responses:
-        '200':
+        "200":
           description: Pass-on accepted locally and queued
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SubmitPassOnResponse'
+                $ref: "#/components/schemas/SubmitPassOnResponse"
 
 components:
   schemas:
@@ -159,7 +159,7 @@ components:
           type: string
           minLength: 1
         source_type:
-          $ref: '#/components/schemas/SourceType'
+          $ref: "#/components/schemas/SourceType"
           nullable: true
           default: llm
         metadata_json:
@@ -238,9 +238,9 @@ components:
           type: integer
           minimum: 1
         status:
-          $ref: '#/components/schemas/ReportStatus'
+          $ref: "#/components/schemas/ReportStatus"
         source_type:
-          $ref: '#/components/schemas/SourceType'
+          $ref: "#/components/schemas/SourceType"
         created_at:
           type: integer
           format: int64
@@ -249,7 +249,7 @@ components:
 
     ReportVersion:
       allOf:
-        - $ref: '#/components/schemas/ReportVersionSummary'
+        - $ref: "#/components/schemas/ReportVersionSummary"
         - type: object
           required: [content]
           properties:

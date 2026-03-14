@@ -19,9 +19,9 @@
 
 **Purpose**: Prepare refactor scaffolding and execution checklist.
 
-- [X] T001 Create pass-1 module scaffold index in `src/components/settings/history/index.ts`
-- [X] T002 Create shared presentational prop/type contracts in `src/components/settings/history/historyViewTypes.ts`
-- [X] T003 Create refactor verification checklist section in `specs/026-split-history-component/quickstart.md`
+- [x] T001 Create pass-1 module scaffold index in `src/components/settings/history/index.ts`
+- [x] T002 Create shared presentational prop/type contracts in `src/components/settings/history/historyViewTypes.ts`
+- [x] T003 Create refactor verification checklist section in `specs/026-split-history-component/quickstart.md`
 
 ---
 
@@ -31,10 +31,10 @@
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete.
 
-- [X] T004 Add shared queue group metadata mapping (stable order/labels) in `src/components/settings/history/historyQueueGroupConfig.ts`
-- [X] T005 [P] Add shared History entry render callback contract in `src/components/settings/history/historyEntryRenderProps.ts`
-- [X] T006 Wire shared queue metadata + callback adapters in `src/components/settings/history/HistorySettings.tsx`
-- [X] T007 Capture baseline line-count + parity notes in `specs/026-split-history-component/research.md`
+- [x] T004 Add shared queue group metadata mapping (stable order/labels) in `src/components/settings/history/historyQueueGroupConfig.ts`
+- [x] T005 [P] Add shared History entry render callback contract in `src/components/settings/history/historyEntryRenderProps.ts`
+- [x] T006 Wire shared queue metadata + callback adapters in `src/components/settings/history/HistorySettings.tsx`
+- [x] T007 Capture baseline line-count + parity notes in `specs/026-split-history-component/research.md`
 
 **Checkpoint**: Shared scaffolding is ready; story work can proceed.
 
@@ -48,14 +48,14 @@
 
 ### Implementation for User Story 1
 
-- [X] T008 [P] [US1] Extract active/summary hero presentational component to `src/components/settings/history/HistoryHeroSection.tsx`
-- [X] T009 [P] [US1] Extract reusable queue-group section renderer to `src/components/settings/history/HistoryQueueGroupSection.tsx`
-- [X] T010 [US1] Replace inlined hero JSX with `HistoryHeroSection` wiring in `src/components/settings/history/HistorySettings.tsx`
-- [X] T011 [US1] Replace repeated queue-group blocks with `HistoryQueueGroupSection` usage in `src/components/settings/history/HistorySettings.tsx`
-- [X] T012 [US1] Preserve command/event/polling semantics during extraction in `src/components/settings/history/HistorySettings.tsx`
-- [X] T013 [US1] Preserve queue order/labels and grouping parity in `src/components/settings/history/recordingsQueue.ts`
-- [X] T014 [US1] Run targeted history test command from `package.json` and record outcome in `specs/026-split-history-component/quickstart.md`
-- [X] T015 [US1] Run manual smoke parity checklist for US1 and record evidence in `specs/026-split-history-component/quickstart.md`
+- [x] T008 [P] [US1] Extract active/summary hero presentational component to `src/components/settings/history/HistoryHeroSection.tsx`
+- [x] T009 [P] [US1] Extract reusable queue-group section renderer to `src/components/settings/history/HistoryQueueGroupSection.tsx`
+- [x] T010 [US1] Replace inlined hero JSX with `HistoryHeroSection` wiring in `src/components/settings/history/HistorySettings.tsx`
+- [x] T011 [US1] Replace repeated queue-group blocks with `HistoryQueueGroupSection` usage in `src/components/settings/history/HistorySettings.tsx`
+- [x] T012 [US1] Preserve command/event/polling semantics during extraction in `src/components/settings/history/HistorySettings.tsx`
+- [x] T013 [US1] Preserve queue order/labels and grouping parity in `src/components/settings/history/recordingsQueue.ts`
+- [x] T014 [US1] Run targeted history test command from `package.json` and record outcome in `specs/026-split-history-component/quickstart.md`
+- [x] T015 [US1] Run manual smoke parity checklist for US1 and record evidence in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Hero + queue extraction complete with user-visible behavior parity.
 
@@ -69,12 +69,12 @@
 
 ### Implementation for User Story 2
 
-- [X] T016 [P] [US2] Extract follow-up Q&A expanded panel presentational section to `src/components/settings/history/HistoryEntryFollowUpPanel.tsx`
-- [X] T017 [P] [US2] Extract draft/final report expanded panel presentational section to `src/components/settings/history/HistoryEntryReportPanel.tsx`
-- [X] T018 [US2] Integrate extracted entry panels without changing exported API in `src/components/settings/history/HistorySettings.tsx`
-- [X] T019 [US2] Verify exact `HistoryEntryComponent` and `HistoryEntryActionsHandle` export/signature compatibility in `src/components/settings/history/HistorySettings.tsx`
-- [X] T020 [US2] Update refactor notes with measured line-count reduction (>=30%) in `specs/026-split-history-component/research.md`
-- [X] T021 [US2] Run type/lint validation commands referenced in `package.json` and record outcomes in `specs/026-split-history-component/quickstart.md`
+- [x] T016 [P] [US2] Extract follow-up Q&A expanded panel presentational section to `src/components/settings/history/HistoryEntryFollowUpPanel.tsx`
+- [x] T017 [P] [US2] Extract draft/final report expanded panel presentational section to `src/components/settings/history/HistoryEntryReportPanel.tsx`
+- [x] T018 [US2] Integrate extracted entry panels without changing exported API in `src/components/settings/history/HistorySettings.tsx`
+- [x] T019 [US2] Verify exact `HistoryEntryComponent` and `HistoryEntryActionsHandle` export/signature compatibility in `src/components/settings/history/HistorySettings.tsx`
+- [x] T020 [US2] Update refactor notes with measured line-count reduction (>=30%) in `specs/026-split-history-component/research.md`
+- [x] T021 [US2] Run type/lint validation commands referenced in `package.json` and record outcomes in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Maintainability and size goals met while preserving external compatibility.
 
@@ -88,10 +88,10 @@
 
 ### Implementation for User Story 3
 
-- [X] T022 [US3] Verify and preserve more-menu role/aria/keyboard handlers in `src/components/settings/history/HistoryHeroSection.tsx`
-- [X] T023 [P] [US3] Verify and preserve collapsed-entry keyboard activation semantics in `src/components/settings/history/HistorySettings.tsx`
-- [X] T024 [US3] Verify focus restoration behavior after menu close in `src/components/settings/history/HistorySettings.tsx`
-- [X] T025 [US3] Execute accessibility and keyboard smoke checks and document results in `specs/026-split-history-component/quickstart.md`
+- [x] T022 [US3] Verify and preserve more-menu role/aria/keyboard handlers in `src/components/settings/history/HistoryHeroSection.tsx`
+- [x] T023 [P] [US3] Verify and preserve collapsed-entry keyboard activation semantics in `src/components/settings/history/HistorySettings.tsx`
+- [x] T024 [US3] Verify focus restoration behavior after menu close in `src/components/settings/history/HistorySettings.tsx`
+- [x] T025 [US3] Execute accessibility and keyboard smoke checks and document results in `specs/026-split-history-component/quickstart.md`
 
 **Checkpoint**: Accessibility and interaction fidelity verified with no regressions.
 
@@ -101,9 +101,9 @@
 
 **Purpose**: Final parity lock and completion evidence across all stories.
 
-- [X] T026 [P] Reconcile unchanged command/event contract list against `specs/026-split-history-component/contracts/history-screen-refactor.openapi.yaml`
-- [X] T027 [P] Run final end-to-end quickstart validation and log final sign-off in `specs/026-split-history-component/quickstart.md`
-- [X] T028 Update implementation summary and completion notes in `specs/026-split-history-component/plan.md`
+- [x] T026 [P] Reconcile unchanged command/event contract list against `specs/026-split-history-component/contracts/history-screen-refactor.openapi.yaml`
+- [x] T027 [P] Run final end-to-end quickstart validation and log final sign-off in `specs/026-split-history-component/quickstart.md`
+- [x] T028 Update implementation summary and completion notes in `specs/026-split-history-component/plan.md`
 
 ---
 

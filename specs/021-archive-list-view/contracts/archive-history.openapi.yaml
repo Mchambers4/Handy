@@ -14,14 +14,14 @@ paths:
       summary: Get active history entries (archived excluded by default)
       operationId: get_history_entries
       responses:
-        '200':
+        "200":
           description: Active history entries
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/HistoryEntry'
+                  $ref: "#/components/schemas/HistoryEntry"
   /history/entries/{id}/archive:
     post:
       summary: Archive a history entry (replaces deletion)
@@ -34,18 +34,18 @@ paths:
             type: integer
             format: int64
       responses:
-        '200':
+        "200":
           description: Archive state after operation
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArchiveMutationResult'
-        '404':
+                $ref: "#/components/schemas/ArchiveMutationResult"
+        "404":
           description: Entry not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
   /history/entries/{id}/unarchive:
     post:
       summary: Unarchive a history entry
@@ -58,18 +58,18 @@ paths:
             type: integer
             format: int64
       responses:
-        '200':
+        "200":
           description: Archive state after operation
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArchiveMutationResult'
-        '404':
+                $ref: "#/components/schemas/ArchiveMutationResult"
+        "404":
           description: Entry not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
   /history/archive/list:
     post:
       summary: List archived history entries with pagination and optional filters
@@ -79,20 +79,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArchiveListQuery'
+              $ref: "#/components/schemas/ArchiveListQuery"
       responses:
-        '200':
+        "200":
           description: Archived page response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ArchiveListPage'
-        '400':
+                $ref: "#/components/schemas/ArchiveListPage"
+        "400":
           description: Invalid query parameters
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HistoryEntry:
@@ -196,7 +196,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/HistoryEntry'
+            $ref: "#/components/schemas/HistoryEntry"
         offset:
           type: integer
         limit:

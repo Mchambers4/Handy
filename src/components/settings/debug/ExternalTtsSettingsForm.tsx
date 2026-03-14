@@ -23,17 +23,21 @@ const isValidUrl = (candidate: string): boolean => {
   }
 };
 
-export const ExternalTtsSettingsForm: React.FC<ExternalTtsSettingsFormProps> = ({
-  descriptionMode = "tooltip",
-  grouped = false,
-}) => {
+export const ExternalTtsSettingsForm: React.FC<
+  ExternalTtsSettingsFormProps
+> = ({ descriptionMode = "tooltip", grouped = false }) => {
   const { t } = useTranslation();
-  const { getTtsProviderSettings, setTtsProviderApiKey, updateTtsProviderSettings } =
-    useSettings();
+  const {
+    getTtsProviderSettings,
+    setTtsProviderApiKey,
+    updateTtsProviderSettings,
+  } = useSettings();
 
   const [endpoint, setEndpoint] = useState("");
   const [tokenApiKey, setTokenApiKey] = useState("");
-  const [tokenApiKeyMasked, setTokenApiKeyMasked] = useState<string | null>(null);
+  const [tokenApiKeyMasked, setTokenApiKeyMasked] = useState<string | null>(
+    null,
+  );
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -48,7 +52,9 @@ export const ExternalTtsSettingsForm: React.FC<ExternalTtsSettingsFormProps> = (
         }
 
         setEndpoint(providerSettings.external?.endpoint ?? "");
-        setTokenApiKeyMasked(providerSettings.external?.tokenApiKeyMasked ?? null);
+        setTokenApiKeyMasked(
+          providerSettings.external?.tokenApiKeyMasked ?? null,
+        );
       })
       .catch((error) => {
         console.error("Failed to load external TTS settings:", error);
@@ -165,7 +171,10 @@ export const ExternalTtsSettingsForm: React.FC<ExternalTtsSettingsFormProps> = (
         </Button>
       </div>
       {saveError ? (
-        <p className="pt-2 text-xs text-red-400" data-testid="external-tts-save-error">
+        <p
+          className="pt-2 text-xs text-red-400"
+          data-testid="external-tts-save-error"
+        >
           {saveError}
         </p>
       ) : null}

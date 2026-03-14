@@ -1,19 +1,17 @@
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::apple_intelligence;
-use crate::audio_feedback::{
-    play_feedback_sound, play_feedback_sound_blocking, SoundType,
-};
+use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, SoundType};
 use crate::local_llm::{
-    parse_questions_batch, render_qa_block, render_prompt_template, run_cleanup_prompt_server,
-    run_final_prompt_server, run_question_prompt_server, LocalLlmHelloSettings, LlmQuestionsBatch,
+    parse_questions_batch, render_prompt_template, render_qa_block, run_cleanup_prompt_server,
+    run_final_prompt_server, run_question_prompt_server, LlmQuestionsBatch, LocalLlmHelloSettings,
 };
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::managers::qa::{
     ActiveThreadState, QAManager, QaAnswerState, QaEntry, QaSessionAudioMode, QaThreadStatus,
 };
-use crate::managers::tts::TtsManager;
 use crate::managers::transcription::TranscriptionManager;
+use crate::managers::tts::TtsManager;
 use crate::settings::{
     get_settings, resolve_post_process_prompt, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID,
     INTERNAL_POST_PROCESS_PROVIDER_ID,
@@ -70,10 +68,8 @@ fn parse_cleanup_payload(raw_output: &str) -> CleanupPromptPayload {
         .ok()
         .or_else(|| {
             raw_trimmed.find('{').and_then(|start| {
-                let mut stream =
-                    serde_json::Deserializer::from_str(&raw_trimmed[start..]).into_iter::<
-                        serde_json::Value,
-                    >();
+                let mut stream = serde_json::Deserializer::from_str(&raw_trimmed[start..])
+                    .into_iter::<serde_json::Value>();
                 match stream.next() {
                     Some(Ok(value)) => Some(value),
                     _ => None,
@@ -104,9 +100,9 @@ fn parse_cleanup_payload(raw_output: &str) -> CleanupPromptPayload {
             )
         })
         .or_else(|| normalize_optional_trimmed(Some(raw_trimmed)));
-    let title = value
-        .as_object()
-        .and_then(|object| normalize_optional_trimmed(object.get("title").and_then(serde_json::Value::as_str)));
+    let title = value.as_object().and_then(|object| {
+        normalize_optional_trimmed(object.get("title").and_then(serde_json::Value::as_str))
+    });
 
     CleanupPromptPayload {
         transcript_clean,
@@ -207,7 +203,6 @@ pub trait ShortcutAction: Send + Sync {
 
 // Transcribe Action
 struct TranscribeAction;
-
 
 fn build_local_llm_settings(settings: &AppSettings) -> LocalLlmHelloSettings {
     LocalLlmHelloSettings {
@@ -340,8 +335,7 @@ pub(crate) async fn run_cleanup_step(
         .get(&provider.id)
         .cloned()
         .unwrap_or_default();
-    crate::llm_client::send_chat_completion_text(&provider, api_key, &model, processed_prompt)
-        .await
+    crate::llm_client::send_chat_completion_text(&provider, api_key, &model, processed_prompt).await
 }
 
 pub(crate) async fn run_question_step(
@@ -353,7 +347,6 @@ pub(crate) async fn run_question_step(
     transcript_json: Option<&str>,
     qa_entries: &[crate::managers::qa::QaEntry],
 ) -> Result<LlmQuestionsBatch, String> {
-
     let prompt_template = resolve_post_process_prompt(settings, "qa", "Q&A")?;
     let qa_block = render_qa_block(qa_entries);
     let prompt = render_prompt_template(
@@ -406,8 +399,7 @@ pub(crate) async fn run_question_step(
                 return Err("Apple Intelligence is not available on this device".to_string());
             }
             let token_limit = model.trim().parse::<i32>().unwrap_or(0);
-            apple_intelligence::process_text(&prompt, token_limit)
-                .map_err(|err| err.to_string())?
+            apple_intelligence::process_text(&prompt, token_limit).map_err(|err| err.to_string())?
         }
 
         #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
@@ -568,8 +560,7 @@ impl ShortcutAction for TranscribeAction {
         debug!("TranscribeAction::start called for binding: {}", binding_id);
 
         if app.state::<QaAnswerState>().get_active().is_some() {
-            app.state::<Arc<TtsManager>>()
-                .cancel_in_flight_playback();
+            app.state::<Arc<TtsManager>>().cancel_in_flight_playback();
         }
 
         // Load model in the background
@@ -736,32 +727,31 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     };
 
-                                    let pending_question = match qa_clone
-                                        .next_unanswered_question(&thread_id)
-                                    {
-                                        Ok(Some(question)) => question,
-                                        Ok(None) => {
-                                            ah_for_qa.state::<QaAnswerState>().clear_active();
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                QaThreadStatus::Error,
-                                                thread_record.step_index,
-                                                None,
-                                                Some("Missing pending question".to_string()),
-                                            );
-                                            return;
-                                        }
-                                        Err(e) => {
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                QaThreadStatus::Error,
-                                                thread_record.step_index,
-                                                None,
-                                                Some(e.to_string()),
-                                            );
-                                            return;
-                                        }
-                                    };
+                                    let pending_question =
+                                        match qa_clone.next_unanswered_question(&thread_id) {
+                                            Ok(Some(question)) => question,
+                                            Ok(None) => {
+                                                ah_for_qa.state::<QaAnswerState>().clear_active();
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    thread_record.step_index,
+                                                    None,
+                                                    Some("Missing pending question".to_string()),
+                                                );
+                                                return;
+                                            }
+                                            Err(e) => {
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    thread_record.step_index,
+                                                    None,
+                                                    Some(e.to_string()),
+                                                );
+                                                return;
+                                            }
+                                        };
 
                                     let question = pending_question.question.clone();
 
@@ -830,21 +820,20 @@ impl ShortcutAction for TranscribeAction {
                                     tts_manager_for_cleanup
                                         .delete_question_audio_cache(&thread_id, &question);
 
-                                    let next_pending = match qa_clone
-                                        .next_unanswered_question(&thread_id)
-                                    {
-                                        Ok(next) => next,
-                                        Err(err) => {
-                                            let _ = qa_clone.update_thread_question(
-                                                &thread_id,
-                                                QaThreadStatus::Error,
-                                                pending_question.order_index,
-                                                None,
-                                                Some(err.to_string()),
-                                            );
-                                            return;
-                                        }
-                                    };
+                                    let next_pending =
+                                        match qa_clone.next_unanswered_question(&thread_id) {
+                                            Ok(next) => next,
+                                            Err(err) => {
+                                                let _ = qa_clone.update_thread_question(
+                                                    &thread_id,
+                                                    QaThreadStatus::Error,
+                                                    pending_question.order_index,
+                                                    None,
+                                                    Some(err.to_string()),
+                                                );
+                                                return;
+                                            }
+                                        };
 
                                     let ready_for_final = next_pending.is_none();
                                     let thread_status = if ready_for_final {
@@ -862,7 +851,8 @@ impl ShortcutAction for TranscribeAction {
                                         .map(|question| question.question.clone());
 
                                     if thread_status == QaThreadStatus::NeedsAnswer {
-                                        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+                                        tokio::time::sleep(tokio::time::Duration::from_secs(2))
+                                            .await;
                                     }
 
                                     if let Err(e) = qa_clone.update_thread_question(
@@ -939,7 +929,10 @@ impl ShortcutAction for TranscribeAction {
                                     }
 
                                     if let Err(e) = hm_clone
-                                        .replace_entry_audio(thread_record.transcript_id, samples_clone)
+                                        .replace_entry_audio(
+                                            thread_record.transcript_id,
+                                            samples_clone,
+                                        )
                                         .await
                                     {
                                         error!("Failed to replace continuation audio: {}", e);
@@ -1003,17 +996,16 @@ impl ShortcutAction for TranscribeAction {
 
                                 let settings = get_settings(&ah_for_qa);
 
-                                let cached_cleanup =
-                                    resolve_or_generate_cleanup_transcript(
-                                        &ah_for_qa,
-                                        &settings,
-                                        hm_clone.as_ref(),
-                                        &thread_id,
-                                        entry_id,
-                                        &final_text_for_qa,
-                                        &[],
-                                    )
-                                    .await;
+                                let cached_cleanup = resolve_or_generate_cleanup_transcript(
+                                    &ah_for_qa,
+                                    &settings,
+                                    hm_clone.as_ref(),
+                                    &thread_id,
+                                    entry_id,
+                                    &final_text_for_qa,
+                                    &[],
+                                )
+                                .await;
 
                                 if !settings.auto_ai_pipeline_enabled {
                                     if let Err(err) = cached_cleanup {
@@ -1126,10 +1118,9 @@ impl ShortcutAction for TranscribeAction {
                                         .await;
                                         match final_result {
                                             Ok(narrative) => {
-                                                if let Err(e) = qa_clone.set_draft_narrative(
-                                                    &thread_id,
-                                                    narrative,
-                                                ) {
+                                                if let Err(e) = qa_clone
+                                                    .set_draft_narrative(&thread_id, narrative)
+                                                {
                                                     error!("Failed to set draft narrative: {}", e);
                                                 }
                                             }
@@ -1147,10 +1138,9 @@ impl ShortcutAction for TranscribeAction {
                                         }
                                     }
                                     Ok(output) => {
-                                        let inserted = match qa_clone.insert_pending_questions(
-                                            &thread_id,
-                                            &output.questions,
-                                        ) {
+                                        let inserted = match qa_clone
+                                            .insert_pending_questions(&thread_id, &output.questions)
+                                        {
                                             Ok(inserted) => inserted,
                                             Err(err) => {
                                                 let _ = qa_clone.update_thread_question(
@@ -1164,9 +1154,13 @@ impl ShortcutAction for TranscribeAction {
                                             }
                                         };
 
-                                        let next_question = inserted.first().cloned().or_else(|| {
-                                            qa_clone.next_unanswered_question(&thread_id).ok().flatten()
-                                        });
+                                        let next_question =
+                                            inserted.first().cloned().or_else(|| {
+                                                qa_clone
+                                                    .next_unanswered_question(&thread_id)
+                                                    .ok()
+                                                    .flatten()
+                                            });
 
                                         let tts_prefetch_manager =
                                             ah_for_qa.state::<Arc<TtsManager>>().inner().clone();
@@ -1185,7 +1179,10 @@ impl ShortcutAction for TranscribeAction {
                                                 Some(next_question.question.clone()),
                                                 None,
                                             ) {
-                                                error!("Failed to update QA thread question: {}", e);
+                                                error!(
+                                                    "Failed to update QA thread question: {}",
+                                                    e
+                                                );
                                             }
                                         }
                                     }

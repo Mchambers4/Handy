@@ -127,7 +127,9 @@ static MIGRATIONS: &[M] = &[
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_versions_history_entry_version
          ON report_versions(history_entry_id, version_number);",
     ),
-    M::up("ALTER TABLE transcription_history ADD COLUMN record_state TEXT NOT NULL DEFAULT 'active';"),
+    M::up(
+        "ALTER TABLE transcription_history ADD COLUMN record_state TEXT NOT NULL DEFAULT 'active';",
+    ),
     M::up(
         "UPDATE transcription_history
          SET record_state = CASE
@@ -355,8 +357,8 @@ impl HistoryManager {
         let file_name = format!("bp-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
         let transcription_text = Self::format_transcript_text(timestamp, &transcription_text);
-        let post_processed_text = post_processed_text
-            .map(|text| Self::format_transcript_text(timestamp, &text));
+        let post_processed_text =
+            post_processed_text.map(|text| Self::format_transcript_text(timestamp, &text));
 
         // Save WAV file
         let file_path = self.recordings_dir.join(&file_name);
@@ -600,9 +602,7 @@ impl HistoryManager {
             .query_row(
                 "SELECT transcript_clean, transcript_json FROM transcription_history WHERE id = ?1",
                 params![id],
-                |row| {
-                    Ok((row.get("transcript_clean")?, row.get("transcript_json")?))
-                },
+                |row| Ok((row.get("transcript_clean")?, row.get("transcript_json")?)),
             )
             .optional()?;
 
@@ -634,13 +634,7 @@ impl HistoryManager {
                  title = COALESCE(?3, title),
                  updated_at = ?4
              WHERE id = ?5",
-            params![
-                transcript_json,
-                transcript_clean,
-                cleaned_title,
-                now,
-                id
-            ],
+            params![transcript_json, transcript_clean, cleaned_title, now, id],
         )?;
 
         if let Err(e) = self.app_handle.emit("history-updated", ()) {
@@ -1076,7 +1070,13 @@ impl HistoryManager {
                  pass_on_final_version_id = ?4,
                  updated_at = ?1
              WHERE id = ?5",
-            params![now, officer_name.trim(), narrative.trim(), final_version_id, id],
+            params![
+                now,
+                officer_name.trim(),
+                narrative.trim(),
+                final_version_id,
+                id
+            ],
         )?;
 
         Ok(true)

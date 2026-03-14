@@ -87,7 +87,12 @@ export interface ModelBundleProgressEvent {
 }
 
 export interface ModelBundleErrorEvent {
-  phase: "requesting_url" | "downloading" | "extracting" | "validating" | "cleanup";
+  phase:
+    | "requesting_url"
+    | "downloading"
+    | "extracting"
+    | "validating"
+    | "cleanup";
   errorCode: string;
   message: string;
   retryable?: boolean;

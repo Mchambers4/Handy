@@ -13,12 +13,12 @@ paths:
       summary: Get active TTS provider mode and external endpoint settings (masked secret)
       operationId: get_tts_provider_settings
       responses:
-        '200':
+        "200":
           description: Provider settings snapshot
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TtsProviderSettings'
+                $ref: "#/components/schemas/TtsProviderSettings"
     patch:
       summary: Update provider mode and/or external endpoint configuration
       operationId: update_tts_provider_settings
@@ -27,26 +27,26 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateTtsProviderSettingsRequest'
+              $ref: "#/components/schemas/UpdateTtsProviderSettingsRequest"
       responses:
-        '200':
+        "200":
           description: Updated provider settings
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TtsProviderSettings'
-        '400':
+                $ref: "#/components/schemas/TtsProviderSettings"
+        "400":
           description: Invalid configuration
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
           description: Secure storage or runtime update failure
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
   /tts/questions/speak:
     post:
       summary: Speak a question using currently selected TTS provider
@@ -56,26 +56,26 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SpeakQuestionRequest'
+              $ref: "#/components/schemas/SpeakQuestionRequest"
       responses:
-        '202':
+        "202":
           description: Playback accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SpeakQuestionResponse'
-        '400':
+                $ref: "#/components/schemas/SpeakQuestionResponse"
+        "400":
           description: Validation error (missing fields, malformed URLs, empty text)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '502':
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
           description: Upstream token or synthesis failure
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     ProviderMode:
@@ -104,14 +104,14 @@ components:
         - external
       properties:
         mode:
-          $ref: '#/components/schemas/ProviderMode'
+          $ref: "#/components/schemas/ProviderMode"
         external:
-          $ref: '#/components/schemas/ExternalSettings'
+          $ref: "#/components/schemas/ExternalSettings"
     UpdateTtsProviderSettingsRequest:
       type: object
       properties:
         mode:
-          $ref: '#/components/schemas/ProviderMode'
+          $ref: "#/components/schemas/ProviderMode"
         tokenEndpoint:
           type: string
           format: uri
@@ -146,10 +146,19 @@ components:
         requestId:
           type: string
         mode:
-          $ref: '#/components/schemas/ProviderMode'
+          $ref: "#/components/schemas/ProviderMode"
         status:
           type: string
-          enum: [queued, tokenizing, synthesizing, playing, finished, failed, canceled]
+          enum:
+            [
+              queued,
+              tokenizing,
+              synthesizing,
+              playing,
+              finished,
+              failed,
+              canceled,
+            ]
     ErrorResponse:
       type: object
       required:

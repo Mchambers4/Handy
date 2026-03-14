@@ -64,7 +64,9 @@ export const PassOnsSettings: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [copyingPassOnId, setCopyingPassOnId] = useState<number | null>(null);
-  const [retractingPassOnId, setRetractingPassOnId] = useState<number | null>(null);
+  const [retractingPassOnId, setRetractingPassOnId] = useState<number | null>(
+    null,
+  );
   const [isGeneratingBriefing, setIsGeneratingBriefing] = useState(false);
   const [briefingError, setBriefingError] = useState<string | null>(null);
   const [briefing, setBriefing] = useState<PassOnBriefing | null>(null);
@@ -138,36 +140,42 @@ export const PassOnsSettings: React.FC = () => {
     };
   }, [loadPassOns, page.offset, searchTerm]);
 
-  const handleCopyForRms = useCallback(async (entry: PassOnEntry) => {
-    if (copyingPassOnId !== null) {
-      return;
-    }
+  const handleCopyForRms = useCallback(
+    async (entry: PassOnEntry) => {
+      if (copyingPassOnId !== null) {
+        return;
+      }
 
-    try {
-      setCopyingPassOnId(entry.id);
-      await navigator.clipboard.writeText(entry.narrative.trim());
-      window.setTimeout(() => setCopyingPassOnId(null), 1200);
-    } catch (error) {
-      console.error("Failed to copy pass-on narrative:", error);
-      setCopyingPassOnId(null);
-    }
-  }, [copyingPassOnId]);
+      try {
+        setCopyingPassOnId(entry.id);
+        await navigator.clipboard.writeText(entry.narrative.trim());
+        window.setTimeout(() => setCopyingPassOnId(null), 1200);
+      } catch (error) {
+        console.error("Failed to copy pass-on narrative:", error);
+        setCopyingPassOnId(null);
+      }
+    },
+    [copyingPassOnId],
+  );
 
-  const handleRetract = useCallback(async (entryId: number) => {
-    if (retractingPassOnId !== null) {
-      return;
-    }
+  const handleRetract = useCallback(
+    async (entryId: number) => {
+      if (retractingPassOnId !== null) {
+        return;
+      }
 
-    try {
-      setRetractingPassOnId(entryId);
-      await invoke("retract_pass_on_history_entry", { id: entryId });
-      await loadPassOns(page.offset, searchTerm);
-    } catch (error) {
-      console.error("Failed to retract pass-on:", error);
-    } finally {
-      setRetractingPassOnId(null);
-    }
-  }, [loadPassOns, page.offset, retractingPassOnId, searchTerm]);
+      try {
+        setRetractingPassOnId(entryId);
+        await invoke("retract_pass_on_history_entry", { id: entryId });
+        await loadPassOns(page.offset, searchTerm);
+      } catch (error) {
+        console.error("Failed to retract pass-on:", error);
+      } finally {
+        setRetractingPassOnId(null);
+      }
+    },
+    [loadPassOns, page.offset, retractingPassOnId, searchTerm],
+  );
 
   const onPrev = useCallback(() => {
     const nextOffset = Math.max(0, page.offset - PAGE_SIZE);
@@ -230,7 +238,9 @@ export const PassOnsSettings: React.FC = () => {
       return "";
     }
 
-    const bulletLines = briefing.bullets.map((bullet) => `- ${bullet}`).join("\n");
+    const bulletLines = briefing.bullets
+      .map((bullet) => `- ${bullet}`)
+      .join("\n");
     const watchLines = briefing.watchForTonight
       .map((item) => `- ${item}`)
       .join("\n");
@@ -278,7 +288,10 @@ export const PassOnsSettings: React.FC = () => {
           type="text"
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder={t("settings.passOns.searchPlaceholder", "Search pass-ons")}
+          placeholder={t(
+            "settings.passOns.searchPlaceholder",
+            "Search pass-ons",
+          )}
           className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
         />
       </div>
@@ -352,7 +365,9 @@ export const PassOnsSettings: React.FC = () => {
               <div className="text-[11px] font-semibold tracking-[0.2em] uppercase text-mid-gray">
                 {t("settings.passOns.briefing.cardLabel", "SHIFT BRIEF")}
               </div>
-              <p className="text-sm font-medium text-text mt-1">{briefing.headline}</p>
+              <p className="text-sm font-medium text-text mt-1">
+                {briefing.headline}
+              </p>
             </div>
             <ul className="space-y-1.5 list-disc pl-4 text-sm text-text/85">
               {briefing.bullets.map((bullet, index) => (
@@ -362,7 +377,10 @@ export const PassOnsSettings: React.FC = () => {
             {briefing.watchForTonight.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold tracking-[0.16em] uppercase text-mid-gray">
-                  {t("settings.passOns.briefing.watchForTonight", "Watch For Tonight")}
+                  {t(
+                    "settings.passOns.briefing.watchForTonight",
+                    "Watch For Tonight",
+                  )}
                 </div>
                 <ul className="space-y-1.5 list-disc pl-4 text-sm text-text/85">
                   {briefing.watchForTonight.map((item, index) => (
@@ -401,7 +419,10 @@ export const PassOnsSettings: React.FC = () => {
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-text/70">
           <p>{t("settings.passOns.empty", "No pass-ons yet.")}</p>
           <p className="text-xs text-text/60">
-            {t("settings.passOns.emptyHint", "Send a finalized report as a pass-on to see it here.")}
+            {t(
+              "settings.passOns.emptyHint",
+              "Send a finalized report as a pass-on to see it here.",
+            )}
           </p>
         </div>
       ) : (
@@ -426,7 +447,9 @@ export const PassOnsSettings: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleCopyForRms(entry)}
-                    disabled={copyingPassOnId !== null || retractingPassOnId !== null}
+                    disabled={
+                      copyingPassOnId !== null || retractingPassOnId !== null
+                    }
                     className="rounded-md border border-mid-gray/20 px-3 py-1.5 text-xs font-medium text-text hover:bg-mid-gray/10 disabled:opacity-60"
                   >
                     {copyingPassOnId === entry.id
@@ -446,7 +469,10 @@ export const PassOnsSettings: React.FC = () => {
               <p className="text-sm text-text/90 whitespace-pre-wrap">
                 {entry.narrative.trim().length > 0
                   ? entry.narrative
-                  : t("settings.passOns.noNarrative", "No pass-on narrative available.")}
+                  : t(
+                      "settings.passOns.noNarrative",
+                      "No pass-on narrative available.",
+                    )}
               </p>
             </div>
           ))}

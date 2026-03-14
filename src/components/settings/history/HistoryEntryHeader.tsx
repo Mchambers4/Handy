@@ -79,7 +79,9 @@ export const HistoryEntryHeader: React.FC<HistoryEntryHeaderProps> = ({
                   {collapsedPrimaryTitle}
                 </p>
                 {hasGeneratedTitle ? (
-                  <p className="text-xs text-text/60 mt-0.5 truncate">{formattedDate}</p>
+                  <p className="text-xs text-text/60 mt-0.5 truncate">
+                    {formattedDate}
+                  </p>
                 ) : null}
               </div>
             </div>
@@ -93,7 +95,10 @@ export const HistoryEntryHeader: React.FC<HistoryEntryHeaderProps> = ({
           </div>
         ) : null}
         <div className="recordings-pipeline-wrap">
-          <div className="recordings-pipeline" aria-label="Processing pipeline status">
+          <div
+            className="recordings-pipeline"
+            aria-label="Processing pipeline status"
+          >
             {pipelineNodes.map((node) => (
               <div
                 key={node.key}

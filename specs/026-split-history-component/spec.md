@@ -63,6 +63,7 @@ As a keyboard and assistive-technology user, I can navigate and operate the Hist
 ---
 
 ### Edge Cases
+
 - Queue sections with zero items still render/omit exactly as today, including label visibility rules and ordering.
 - Listener and polling cleanup still occurs when components unmount or dependencies change, preventing duplicate subscriptions or leaked timers.
 - Active incident references that become invalid (deleted/archived/missing) still disarm and recover exactly as before.

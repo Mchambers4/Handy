@@ -1,13 +1,13 @@
 use crate::managers::debug_logs::{
     DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
 };
-use std::path::{Path, PathBuf};
 #[cfg(target_os = "windows")]
 use std::collections::hash_map::DefaultHasher;
 #[cfg(target_os = "windows")]
 use std::fs;
 #[cfg(target_os = "windows")]
 use std::hash::Hasher;
+use std::path::{Path, PathBuf};
 #[cfg(target_os = "windows")]
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};

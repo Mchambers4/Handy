@@ -102,9 +102,9 @@ export const HistoryEntryComponent = React.forwardRef<
     const [regenerateNarrativeError, setRegenerateNarrativeError] = useState<
       string | null
     >(null);
-    const [reportVersions, setReportVersions] = useState<ReportVersionSummary[]>(
-      [],
-    );
+    const [reportVersions, setReportVersions] = useState<
+      ReportVersionSummary[]
+    >([]);
     const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
       null,
     );
@@ -128,14 +128,18 @@ export const HistoryEntryComponent = React.forwardRef<
       null,
     );
     const preferredVersionIdRef = useRef<string | null>(null);
-    const [armedQuestionKey, setArmedQuestionKey] = useState<string | null>(null);
+    const [armedQuestionKey, setArmedQuestionKey] = useState<string | null>(
+      null,
+    );
     const [typedAnswersByQuestionKey, setTypedAnswersByQuestionKey] = useState<
       Record<string, string>
     >({});
     const [submittingQuestionKey, setSubmittingQuestionKey] = useState<
       string | null
     >(null);
-    const [typedAnswerError, setTypedAnswerError] = useState<string | null>(null);
+    const [typedAnswerError, setTypedAnswerError] = useState<string | null>(
+      null,
+    );
     const [hasAskedFollowUp, setHasAskedFollowUp] = useState(false);
     const [hasCreatedDraft, setHasCreatedDraft] = useState(false);
     const [hasFinalizedReport, setHasFinalizedReport] = useState(false);
@@ -188,7 +192,9 @@ export const HistoryEntryComponent = React.forwardRef<
       !hasCleanedTranscript;
     const entryTitle = entry.title?.trim() ?? "";
     const hasGeneratedTitle = Boolean(cleanupJson && entryTitle.length > 0);
-    const collapsedPrimaryTitle = hasGeneratedTitle ? entryTitle : formattedDate;
+    const collapsedPrimaryTitle = hasGeneratedTitle
+      ? entryTitle
+      : formattedDate;
     const needsAttention = Boolean(
       entry.qa_current_question && entry.qa_thread_id,
     );
@@ -205,18 +211,16 @@ export const HistoryEntryComponent = React.forwardRef<
       autoAiPipelineEnabled &&
       (entry.qa_status === "ready_for_final" ||
         (entry.qa_status === "captured" && !isManualIdleCaptured));
-    const isFinalizing =
-      isRegeneratingQuestions ||
-      isAutoFinalizingState;
+    const isFinalizing = isRegeneratingQuestions || isAutoFinalizingState;
     const entryStateLabel = needsAttention
       ? "Needs attention"
       : isCleanupActive
         ? t("settings.history.cleanupInProgress", "Cleaning transcript")
-      : isFinalizing
-        ? "Finalizing report"
-        : isReadyForReview
-          ? "Ready for review"
-          : "Report is ready";
+        : isFinalizing
+          ? "Finalizing report"
+          : isReadyForReview
+            ? "Ready for review"
+            : "Report is ready";
     const attentionSublabel = needsAttention ? "" : null;
     const isNarrativeGenerating = isRegeneratingNarrative || isFinalizing;
 
@@ -346,9 +350,7 @@ export const HistoryEntryComponent = React.forwardRef<
         (first, second) => second.version_number - first.version_number,
       )[0].id;
     }, [reportVersions]);
-    const sendTargetFinalVersionId = isSelectedFinal
-      ? selectedVersionId
-      : null;
+    const sendTargetFinalVersionId = isSelectedFinal ? selectedVersionId : null;
     const isSaveDraftEnabled =
       isCurrentDraftSelected &&
       !isSavingDraft &&
@@ -386,7 +388,7 @@ export const HistoryEntryComponent = React.forwardRef<
             (selectedVersionId &&
             versions.some((version) => version.id === selectedVersionId)
               ? selectedVersionId
-              : versions[0]?.id ?? null);
+              : (versions[0]?.id ?? null));
 
           if (defaultVersionId) {
             await loadVersionById(defaultVersionId);
@@ -473,7 +475,13 @@ export const HistoryEntryComponent = React.forwardRef<
       return () => {
         isDisposed = true;
       };
-    }, [entry.id, isExpanded, isLoadingVersions, listVersions, reportVersions.length]);
+    }, [
+      entry.id,
+      isExpanded,
+      isLoadingVersions,
+      listVersions,
+      reportVersions.length,
+    ]);
 
     useEffect(() => {
       if (!isExpanded) {
@@ -494,7 +502,10 @@ export const HistoryEntryComponent = React.forwardRef<
           }
 
           setPassOnStatus(event.payload.status);
-          if (event.payload.status === "failed" || event.payload.status === "cancelled") {
+          if (
+            event.payload.status === "failed" ||
+            event.payload.status === "cancelled"
+          ) {
             setPassOnUiState("idle");
           }
           if (event.payload.status === "sent") {
@@ -574,11 +585,12 @@ export const HistoryEntryComponent = React.forwardRef<
       hasFinalVersion;
 
     const recordState = hasStartedReview ? "done" : "active";
-    const analyzeState = hasDraftStageStarted || hasFinalVersion
-      ? "done"
-      : hasStartedReview
-        ? "active"
-        : "idle";
+    const analyzeState =
+      hasDraftStageStarted || hasFinalVersion
+        ? "done"
+        : hasStartedReview
+          ? "active"
+          : "idle";
     const draftState = hasFinalVersion
       ? "done"
       : hasDraftStageStarted
@@ -840,14 +852,17 @@ export const HistoryEntryComponent = React.forwardRef<
       }
     };
 
-    const handleArmQuestion = useCallback((questionKey: string) => {
-      if (!entry.qa_thread_id || !onArmQuestion) {
-        return;
-      }
-      setArmedQuestionKey(questionKey);
-      setTypedAnswerError(null);
-      onArmQuestion(entry.qa_thread_id);
-    }, [entry.qa_thread_id, onArmQuestion]);
+    const handleArmQuestion = useCallback(
+      (questionKey: string) => {
+        if (!entry.qa_thread_id || !onArmQuestion) {
+          return;
+        }
+        setArmedQuestionKey(questionKey);
+        setTypedAnswerError(null);
+        onArmQuestion(entry.qa_thread_id);
+      },
+      [entry.qa_thread_id, onArmQuestion],
+    );
 
     const handleSubmitTypedAnswer = useCallback(
       async (questionKey: string, pendingQuestionId?: number) => {
@@ -967,7 +982,8 @@ export const HistoryEntryComponent = React.forwardRef<
         const refreshedEntry = latestHistoryResult.data.find(
           (historyEntry) => historyEntry.id === entry.id,
         );
-        const generatedNarrative = refreshedEntry?.draft_narrative?.trim() ?? "";
+        const generatedNarrative =
+          refreshedEntry?.draft_narrative?.trim() ?? "";
         if (generatedNarrative.length === 0) {
           return;
         }
@@ -1099,7 +1115,9 @@ export const HistoryEntryComponent = React.forwardRef<
               isRegeneratingQuestions={isRegeneratingQuestions}
               onRegenerateQuestions={() => void handleRegenerateQuestions()}
               regenerateError={regenerateError}
-              showAiError={entry.qa_status === "error" && Boolean(entry.qa_last_error)}
+              showAiError={
+                entry.qa_status === "error" && Boolean(entry.qa_last_error)
+              }
               qaLastError={entry.qa_last_error}
               isQuestionArmActive={isQuestionArmActive}
               armedQuestionKey={armedQuestionKey}

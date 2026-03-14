@@ -52,7 +52,9 @@ vi.mock("../../../hooks/useSettings", () => ({
 }));
 
 vi.mock("./WordCorrectionThreshold", () => ({
-  WordCorrectionThreshold: () => <div data-testid="word-correction-threshold" />,
+  WordCorrectionThreshold: () => (
+    <div data-testid="word-correction-threshold" />
+  ),
 }));
 vi.mock("./LogLevelSelector", () => ({
   LogLevelSelector: () => <div data-testid="log-level-selector" />,
@@ -82,10 +84,14 @@ vi.mock("./LocalLlmHello", () => ({
   LocalLlmHello: () => <div data-testid="local-llm-hello" />,
 }));
 vi.mock("./ExternalTtsSettingsForm", () => ({
-  ExternalTtsSettingsForm: () => <div data-testid="external-tts-settings-form" />,
+  ExternalTtsSettingsForm: () => (
+    <div data-testid="external-tts-settings-form" />
+  ),
 }));
 vi.mock("./ExternalTtsVoiceSelector", () => ({
-  ExternalTtsVoiceSelector: () => <div data-testid="external-tts-voice-selector" />,
+  ExternalTtsVoiceSelector: () => (
+    <div data-testid="external-tts-voice-selector" />
+  ),
 }));
 
 describe("DebugSettings TTS provider selector", () => {
@@ -113,7 +119,9 @@ describe("DebugSettings TTS provider selector", () => {
     render(<DebugSettings />);
 
     await waitFor(() => {
-      expect(screen.getByTestId("tts-provider-mode-select")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("tts-provider-mode-select"),
+      ).toBeInTheDocument();
     });
   });
 
@@ -154,8 +162,12 @@ describe("DebugSettings TTS provider selector", () => {
     render(<DebugSettings />);
 
     await waitFor(() => {
-      expect(screen.getByTestId("external-tts-settings-form")).toBeInTheDocument();
-      expect(screen.getByTestId("external-tts-voice-selector")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("external-tts-settings-form"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("external-tts-voice-selector"),
+      ).toBeInTheDocument();
     });
   });
 
@@ -164,7 +176,9 @@ describe("DebugSettings TTS provider selector", () => {
 
     render(<DebugSettings />);
 
-    fireEvent.click(screen.getByRole("button", { name: "settings.debug.replayOnboarding" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "settings.debug.replayOnboarding" }),
+    );
 
     expect(dispatchSpy).toHaveBeenCalledWith(expect.any(Event));
     const lastCall = dispatchSpy.mock.calls[dispatchSpy.mock.calls.length - 1];

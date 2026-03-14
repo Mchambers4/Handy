@@ -33,7 +33,9 @@ export const useDebugLogs = () => {
   const setSelectedSeverities = useDebugLogStore(
     (state) => state.setSelectedSeverities,
   );
-  const setSelectedStages = useDebugLogStore((state) => state.setSelectedStages);
+  const setSelectedStages = useDebugLogStore(
+    (state) => state.setSelectedStages,
+  );
   const setSelectedOutcomes = useDebugLogStore(
     (state) => state.setSelectedOutcomes,
   );
@@ -128,10 +130,19 @@ export const useDebugLogs = () => {
 
         return severityMatch && stageMatch && outcomeMatch && tagMatch;
       }),
-    [events, selectedSeverities, selectedStages, selectedOutcomes, selectedTags],
+    [
+      events,
+      selectedSeverities,
+      selectedStages,
+      selectedOutcomes,
+      selectedTags,
+    ],
   );
 
-  const groupedEvents = useMemo(() => getGroupedEvents(), [filteredEvents, getGroupedEvents]);
+  const groupedEvents = useMemo(
+    () => getGroupedEvents(),
+    [filteredEvents, getGroupedEvents],
+  );
 
   const runTelemetryQuery = async () => {
     const result = await commands.telemetryGetEvents({

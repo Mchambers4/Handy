@@ -5,10 +5,15 @@ type ListenerEvent<T> = { payload: T };
 const listenerMap: Record<string, (event: ListenerEvent<any>) => void> = {};
 
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (eventName: string, callback: (event: ListenerEvent<any>) => void) => {
-    listenerMap[eventName] = callback;
-    return () => {};
-  }),
+  listen: vi.fn(
+    async (
+      eventName: string,
+      callback: (event: ListenerEvent<any>) => void,
+    ) => {
+      listenerMap[eventName] = callback;
+      return () => {};
+    },
+  ),
 }));
 
 describe("ttsStore", () => {
@@ -48,7 +53,9 @@ describe("ttsStore", () => {
     });
 
     expect(useTtsStore.getState().isDownloading).toBe(false);
-    expect(useTtsStore.getState().downloadProgress["piper-en-us-amy-low"]).toBeUndefined();
+    expect(
+      useTtsStore.getState().downloadProgress["piper-en-us-amy-low"],
+    ).toBeUndefined();
   });
 
   it("records progress and errors from backend events", async () => {
@@ -63,7 +70,10 @@ describe("ttsStore", () => {
       },
     });
 
-    expect(useTtsStore.getState().downloadProgress["piper-en-us-amy-low"]?.percentage).toBe(50);
+    expect(
+      useTtsStore.getState().downloadProgress["piper-en-us-amy-low"]
+        ?.percentage,
+    ).toBe(50);
     expect(useTtsStore.getState().isDownloading).toBe(true);
 
     listenerMap["tts-error"]({ payload: { message: "download failed" } });

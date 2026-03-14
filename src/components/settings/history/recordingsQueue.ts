@@ -21,26 +21,27 @@ const hasUnansweredQuestion = (
     );
   }
 
-  return Boolean(entry.qa_current_question) || entry.qa_status === "needs_answer";
+  return (
+    Boolean(entry.qa_current_question) || entry.qa_status === "needs_answer"
+  );
 };
 
 const isManualIdleCaptured = (
   entry: HistoryEntry,
   autoAiPipelineEnabled: boolean,
 ) =>
-  !autoAiPipelineEnabled
-  && entry.qa_status === "captured"
-  && !entry.qa_current_question;
+  !autoAiPipelineEnabled &&
+  entry.qa_status === "captured" &&
+  !entry.qa_current_question;
 
-const isAnalyzing = (
-  entry: HistoryEntry,
-  autoAiPipelineEnabled: boolean,
-) => {
+const isAnalyzing = (entry: HistoryEntry, autoAiPipelineEnabled: boolean) => {
   if (isManualIdleCaptured(entry, autoAiPipelineEnabled)) {
     return false;
   }
 
-  return entry.qa_status === "captured" || entry.qa_status === "ready_for_final";
+  return (
+    entry.qa_status === "captured" || entry.qa_status === "ready_for_final"
+  );
 };
 
 export const getHeroEntry = (
@@ -77,13 +78,13 @@ export const groupRecordings = (
   const needsAttention = entries.filter(hasEntryUnansweredQuestion);
   const analyzing = entries.filter(
     (entry) =>
-      !hasEntryUnansweredQuestion(entry)
-      && isAnalyzing(entry, autoAiPipelineEnabled),
+      !hasEntryUnansweredQuestion(entry) &&
+      isAnalyzing(entry, autoAiPipelineEnabled),
   );
   const readyForReview = entries.filter(
     (entry) =>
-      !hasEntryUnansweredQuestion(entry)
-      && !isAnalyzing(entry, autoAiPipelineEnabled),
+      !hasEntryUnansweredQuestion(entry) &&
+      !isAnalyzing(entry, autoAiPipelineEnabled),
   );
 
   return {

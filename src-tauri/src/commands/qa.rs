@@ -9,10 +9,10 @@ use crate::managers::qa::{
 use crate::managers::tts::TtsManager;
 use crate::settings::get_settings;
 use crate::tray::set_idle_like_tray_icon;
+use log::debug;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
-use log::debug;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
@@ -35,7 +35,6 @@ pub async fn get_qa_thread(
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "QA thread not found".to_string())
 }
-
 
 #[tauri::command]
 #[specta::specta]
@@ -76,14 +75,15 @@ pub async fn arm_qa_answer_thread(
 
     if should_play_question {
         if let Some(question) = current_or_next_question {
-        let thread_id_owned = thread_id.clone();
-        let tts_manager = tts_manager.inner().clone();
-        std::thread::spawn(move || {
-            if let Err(err) = tts_manager.speak_cached_or_fetch_question(&thread_id_owned, &question)
-            {
-                debug!("Current-question TTS playback skipped/failed: {}", err);
-            }
-        });
+            let thread_id_owned = thread_id.clone();
+            let tts_manager = tts_manager.inner().clone();
+            std::thread::spawn(move || {
+                if let Err(err) =
+                    tts_manager.speak_cached_or_fetch_question(&thread_id_owned, &question)
+                {
+                    debug!("Current-question TTS playback skipped/failed: {}", err);
+                }
+            });
         }
     }
 

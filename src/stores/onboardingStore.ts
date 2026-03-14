@@ -15,8 +15,12 @@ interface OnboardingStore {
   setPhase: (phase: ModelBundlePhase) => void;
   setCorrelationId: (correlationId: string | null) => void;
   incrementRetry: (phase: "downloading" | "extracting" | "validating") => void;
-  canRetryPhase: (phase: "downloading" | "extracting" | "validating") => boolean;
-  exhaustsRetryPhase: (phase: "downloading" | "extracting" | "validating") => boolean;
+  canRetryPhase: (
+    phase: "downloading" | "extracting" | "validating",
+  ) => boolean;
+  exhaustsRetryPhase: (
+    phase: "downloading" | "extracting" | "validating",
+  ) => boolean;
   retryCurrentPhaseOrFail: () => boolean;
   setError: (error: ModelBundleErrorEvent | null) => void;
   resetForRedownload: () => void;

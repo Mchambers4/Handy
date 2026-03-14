@@ -12,7 +12,9 @@ vi.mock("@/bindings", () => ({
   commands: {
     getAvailableModels: vi.fn().mockResolvedValue({ status: "ok", data: [] }),
     getCurrentModel: vi.fn().mockResolvedValue({ status: "ok", data: "" }),
-    getTranscriptionModelStatus: vi.fn().mockResolvedValue({ status: "ok", data: "" }),
+    getTranscriptionModelStatus: vi
+      .fn()
+      .mockResolvedValue({ status: "ok", data: "" }),
     setActiveModel: vi.fn().mockResolvedValue({ status: "ok", data: null }),
     downloadModel: vi.fn().mockResolvedValue({ status: "ok", data: null }),
     deleteModel: vi.fn().mockResolvedValue({ status: "ok", data: null }),

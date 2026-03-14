@@ -45,28 +45,34 @@ export const useTtsStore = create<TtsStoreState>((set) => ({
   setError: (error) => set({ error }),
 }));
 
-listen<{ modelId?: string; state: string }>("tts-model-state-changed", (event) => {
-  const payload = event.payload;
-  if (payload.state === "download_started") {
-    useTtsStore.getState().setIsDownloading(true);
-  }
-  if (payload.state === "download_completed" || payload.state === "download_failed") {
-    useTtsStore.setState((state) => {
-      const nextProgress = { ...state.downloadProgress };
-      if (payload.modelId) {
-        delete nextProgress[payload.modelId];
-      }
+listen<{ modelId?: string; state: string }>(
+  "tts-model-state-changed",
+  (event) => {
+    const payload = event.payload;
+    if (payload.state === "download_started") {
+      useTtsStore.getState().setIsDownloading(true);
+    }
+    if (
+      payload.state === "download_completed" ||
+      payload.state === "download_failed"
+    ) {
+      useTtsStore.setState((state) => {
+        const nextProgress = { ...state.downloadProgress };
+        if (payload.modelId) {
+          delete nextProgress[payload.modelId];
+        }
 
-      return {
-        isDownloading: Object.keys(nextProgress).length > 0,
-        downloadProgress: nextProgress,
-      };
-    });
-  }
-  if (payload.modelId) {
-    useTtsStore.getState().setSelectedModel(payload.modelId);
-  }
-});
+        return {
+          isDownloading: Object.keys(nextProgress).length > 0,
+          downloadProgress: nextProgress,
+        };
+      });
+    }
+    if (payload.modelId) {
+      useTtsStore.getState().setSelectedModel(payload.modelId);
+    }
+  },
+);
 
 listen<TtsDownloadProgress>("tts-download-progress", (event) => {
   const payload = event.payload;

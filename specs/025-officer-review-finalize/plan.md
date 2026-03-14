@@ -30,6 +30,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied for this feature:
+
 - Preserve append-only report history invariant (no in-place mutation of stored versions).
 - Keep officer-facing language consistent with approved copy list and i18n flow.
 - Keep pass-on implementation stubbed locally (no external network integration in this scope).
@@ -102,9 +103,9 @@ Post-Phase-1 gate result: **PASS**
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation                  | Why Needed         | Simpler Alternative Rejected Because |
-| -------------------------- | ------------------ | ------------------------------------ |
-| None | No constitutional violations requiring exemptions | N/A |
+| Violation | Why Needed                                        | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------- | ------------------------------------ |
+| None      | No constitutional violations requiring exemptions | N/A                                  |
 
 ## Final Verification Outcomes (2026-02-28)
 

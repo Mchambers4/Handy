@@ -116,11 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <div className="flex flex-col h-full border-e items-center text-text/70 w-14 px-1 border-mid-gray/10">
       <div className="mt-3 mb-2 flex items-center justify-center w-9 h-9">
-        <img
-          src={appIcon}
-          alt={appName}
-          className="w-7 h-7"
-        />
+        <img src={appIcon} alt={appName} className="w-7 h-7" />
       </div>
       <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-mid-gray/10">
         {availableSections.map((section) => {

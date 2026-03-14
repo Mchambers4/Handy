@@ -111,7 +111,9 @@ pub fn maybe_notify_needs_attention(app: &AppHandle, has_needs_attention: bool) 
     }
 
     if !has_needs_attention {
-        if runtime.state.next_allowed_at_epoch_seconds != 0 || runtime.state.current_delay_seconds != 0 {
+        if runtime.state.next_allowed_at_epoch_seconds != 0
+            || runtime.state.current_delay_seconds != 0
+        {
             runtime.state = BackoffState::default();
             save_state_to_disk(app, &runtime.state);
         }
@@ -135,4 +137,3 @@ pub fn maybe_notify_needs_attention(app: &AppHandle, has_needs_attention: bool) 
 
     save_state_to_disk(app, &runtime.state);
 }
-

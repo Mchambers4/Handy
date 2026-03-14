@@ -1,6 +1,10 @@
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelBundleErrorEvent, ModelBundlePhase, ModelBundleProgressEvent } from "@/lib/types";
+import type {
+  ModelBundleErrorEvent,
+  ModelBundlePhase,
+  ModelBundleProgressEvent,
+} from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 
 interface ModelBundleStepProps {
@@ -34,26 +38,33 @@ const phaseErrorKey = (phase: ModelBundleErrorEvent["phase"]) => {
   return "cleanup";
 };
 
-const percentText = (progress: ModelBundleProgressEvent | null): string | null => {
+const percentText = (
+  progress: ModelBundleProgressEvent | null,
+): string | null => {
   if (typeof progress?.percent !== "number") {
     return null;
   }
   return `${Math.max(0, Math.min(100, Math.round(progress.percent)))}%`;
 };
 
-const resolveProgressPercent = (progress: ModelBundleProgressEvent | null): number | null => {
+const resolveProgressPercent = (
+  progress: ModelBundleProgressEvent | null,
+): number | null => {
   if (typeof progress?.percent === "number") {
     return Math.max(0, Math.min(100, Math.round(progress.percent)));
   }
 
   if (
-    typeof progress?.extractedCount === "number"
-    && typeof progress?.totalCount === "number"
-    && progress.totalCount > 0
+    typeof progress?.extractedCount === "number" &&
+    typeof progress?.totalCount === "number" &&
+    progress.totalCount > 0
   ) {
     return Math.max(
       0,
-      Math.min(100, Math.round((progress.extractedCount / progress.totalCount) * 100)),
+      Math.min(
+        100,
+        Math.round((progress.extractedCount / progress.totalCount) * 100),
+      ),
     );
   }
 
@@ -77,18 +88,25 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
   const isPreparing = phase === "extracting" || phase === "validating";
   const progressPercentValue = resolveProgressPercent(progress);
   const progressPercent =
-    progressPercentValue !== null ? `${progressPercentValue}%` : percentText(progress);
+    progressPercentValue !== null
+      ? `${progressPercentValue}%`
+      : percentText(progress);
 
   const statusText = (() => {
     if (phase === "downloading") {
       if (progressPercent) {
-        return t("onboarding.modelBundle.status.downloadingPercent", { percent: progressPercent });
+        return t("onboarding.modelBundle.status.downloadingPercent", {
+          percent: progressPercent,
+        });
       }
       return t("onboarding.modelBundle.status.downloading");
     }
 
     if (phase === "extracting") {
-      if (typeof progress?.extractedCount === "number" && typeof progress?.totalCount === "number") {
+      if (
+        typeof progress?.extractedCount === "number" &&
+        typeof progress?.totalCount === "number"
+      ) {
         return t("onboarding.modelBundle.status.extractingFiles", {
           extracted: progress.extractedCount,
           total: progress.totalCount,
@@ -108,9 +126,7 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
           : t("onboarding.modelBundle.downloadTitle")}
       </h3>
 
-      <p className="mt-2 text-sm text-text/70">
-        {statusText}
-      </p>
+      <p className="mt-2 text-sm text-text/70">{statusText}</p>
 
       {progressPercentValue !== null ? (
         <div className="mt-2">
@@ -132,12 +148,20 @@ const ModelBundleStep: FC<ModelBundleStepProps> = ({
 
           <div className="mt-3 flex flex-wrap gap-2">
             {canRetry ? (
-              <Button size="sm" variant="primary" onClick={() => void onRetry()}>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => void onRetry()}
+              >
                 {t("onboarding.modelBundle.retry")}
               </Button>
             ) : null}
             {canRedownload ? (
-              <Button size="sm" variant="secondary" onClick={() => void onRedownload()}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void onRedownload()}
+              >
                 {t("onboarding.modelBundle.redownload")}
               </Button>
             ) : null}

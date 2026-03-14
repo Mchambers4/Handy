@@ -4,8 +4,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter};
 use tauri::Manager;
+use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
@@ -217,7 +217,11 @@ impl ReportVersionsManager {
 
     #[allow(dead_code)]
     pub fn bool_to_db(value: bool) -> i64 {
-        if value { 1 } else { 0 }
+        if value {
+            1
+        } else {
+            0
+        }
     }
 
     #[allow(dead_code)]
@@ -252,7 +256,15 @@ impl ReportVersionsManager {
 
         let mut versions = Vec::new();
         for row in rows {
-            let (id, history_entry_id, version_number, status_raw, source_raw, created_at, manual_modified_raw) = row?;
+            let (
+                id,
+                history_entry_id,
+                version_number,
+                status_raw,
+                source_raw,
+                created_at,
+                manual_modified_raw,
+            ) = row?;
             versions.push(ReportVersionSummary {
                 id,
                 history_entry_id,
@@ -291,7 +303,18 @@ impl ReportVersionsManager {
             )
             .optional()?;
 
-        if let Some((id, history_entry_id, version_number, status_raw, source_raw, created_at, content, manual_modified_raw, metadata_json)) = row {
+        if let Some((
+            id,
+            history_entry_id,
+            version_number,
+            status_raw,
+            source_raw,
+            created_at,
+            content,
+            manual_modified_raw,
+            metadata_json,
+        )) = row
+        {
             return Ok(Some(ReportVersion {
                 id,
                 history_entry_id,
@@ -393,7 +416,9 @@ impl ReportVersionsManager {
             )
             .optional()?;
 
-        let Some((history_entry_id, source_type_raw, content, manual_modified_raw, metadata_json)) = source else {
+        let Some((history_entry_id, source_type_raw, content, manual_modified_raw, metadata_json)) =
+            source
+        else {
             return Err(anyhow!("Report version not found"));
         };
 
@@ -415,7 +440,11 @@ impl ReportVersionsManager {
         Ok(id)
     }
 
-    pub fn submit_pass_on(&self, _history_entry_id: i64, _final_version_id: &str) -> Result<PassOnStatus> {
+    pub fn submit_pass_on(
+        &self,
+        _history_entry_id: i64,
+        _final_version_id: &str,
+    ) -> Result<PassOnStatus> {
         Ok(PassOnStatus::Queued)
     }
 

@@ -61,7 +61,8 @@ const BootGate: React.FC<BootGateProps> = ({
 }) => {
   const { t } = useTranslation();
   const [bundleInstalled, setBundleInstalled] = useState(false);
-  const [bundleResponse, setBundleResponse] = useState<InstallModelBundleResponse | null>(null);
+  const [bundleResponse, setBundleResponse] =
+    useState<InstallModelBundleResponse | null>(null);
   const [isFinishingOnboarding, setIsFinishingOnboarding] = useState(false);
   const [installRequested, setInstallRequested] = useState(false);
   const { settings } = useSettings();
@@ -74,13 +75,19 @@ const BootGate: React.FC<BootGateProps> = ({
   ].every((value) => typeof value === "string" && value.trim().length > 0);
   const mustInstallBundle = requiresProvisioning && !allowProvisioningSkip;
   const shouldInstallBundle =
-    requiresProvisioning && !bundleInstalled && (mustInstallBundle || installRequested);
+    requiresProvisioning &&
+    !bundleInstalled &&
+    (mustInstallBundle || installRequested);
   const shouldRenderModelBundleStep =
     requiresProvisioning && (mustInstallBundle || installRequested);
   const showOptionalDownloadButton =
-    requiresProvisioning && allowProvisioningSkip && !installRequested && !bundleInstalled;
+    requiresProvisioning &&
+    allowProvisioningSkip &&
+    !installRequested &&
+    !bundleInstalled;
   const bundleInstallInFlight = shouldInstallBundle;
-  const canAdvance = hasRequiredIdentity && !isFinishingOnboarding && !bundleInstallInFlight;
+  const canAdvance =
+    hasRequiredIdentity && !isFinishingOnboarding && !bundleInstallInFlight;
 
   const logSyncInfo = useCallback(
     (message: string, extra?: Record<string, unknown>) => {
@@ -104,101 +111,122 @@ const BootGate: React.FC<BootGateProps> = ({
     [bundleResponse?.correlationId, bundleResponse?.version],
   );
 
-  const handleBundleSuccess = useCallback((response: InstallModelBundleResponse) => {
-    setBundleInstalled(true);
-    setBundleResponse(response);
-  }, []);
+  const handleBundleSuccess = useCallback(
+    (response: InstallModelBundleResponse) => {
+      setBundleInstalled(true);
+      setBundleResponse(response);
+    },
+    [],
+  );
 
-  const applyImportedSettings = useCallback(async (payload: SettingsTransferPayload) => {
-    if (!settings) {
-      throw new Error("Settings not loaded");
-    }
-
-    const settingsStore = useSettingsStore.getState();
-
-    await settingsStore.updateBinding("transcribe", payload.record_shortcut);
-    await settingsStore.updateSetting("start_hidden", payload.start_hidden);
-    await settingsStore.updateSetting("autostart_enabled", payload.autostart_enabled);
-    await settingsStore.updateSetting(
-      "mute_while_recording",
-      payload.mute_while_recording,
-    );
-    await settingsStore.updateSetting("audio_feedback", payload.audio_feedback);
-    await settingsStore.updateSetting("overlay_position", payload.overlay_position);
-    await settingsStore.updateSetting("tts_enabled", payload.tts_enabled);
-
-    await commands.updateTtsProviderSettings(
-      payload.tts_provider_mode,
-      null,
-      payload.tts_endpoint ?? null,
-      payload.external_voice,
-      null,
-    );
-
-    const availableProviderIds = new Set(
-      (settings.post_process_providers ?? []).map((provider) => provider.id),
-    );
-    const providersToApply = Object.entries(payload.providers).filter(
-      ([providerId]) => availableProviderIds.has(providerId),
-    );
-
-    if (providersToApply.length === 0) {
-      throw new Error("No matching provider found for synced settings");
-    }
-
-    const activeProviderSettings =
-      payload.providers[payload.post_process_provider]
-      ?? providersToApply[0][1];
-
-    await settingsStore.updateSetting(
-      "post_process_cleanup_enabled",
-      activeProviderSettings.post_process_cleanup_enabled,
-    );
-    await settingsStore.updateSetting(
-      "post_process_qa_enabled",
-      activeProviderSettings.post_process_qa_enabled,
-    );
-
-    for (const [providerId, providerSettings] of providersToApply) {
-      await settingsStore.setPostProcessProvider(providerId);
-
-      if (providerId === "custom") {
-        if (providerSettings.base_url) {
-          await settingsStore.updatePostProcessBaseUrl(providerId, providerSettings.base_url);
-        }
-        if (providerSettings.model) {
-          await settingsStore.updatePostProcessModel(providerId, providerSettings.model);
-        }
+  const applyImportedSettings = useCallback(
+    async (payload: SettingsTransferPayload) => {
+      if (!settings) {
+        throw new Error("Settings not loaded");
       }
 
-      await commands.updatePostProcessPrompt(
-        "cleanup",
-        "Cleanup",
-        providerSettings.cleanup_prompt,
-      );
-      await commands.updatePostProcessPrompt(
-        "qa",
-        "Q&A",
-        providerSettings.qa_prompt,
-      );
-      await commands.updatePostProcessPrompt(
-        "report",
-        "Report",
-        providerSettings.report_prompt,
-      );
-    }
+      const settingsStore = useSettingsStore.getState();
 
-    const hasActiveProvider = availableProviderIds.has(
-      payload.post_process_provider,
-    );
-    await settingsStore.setPostProcessProvider(
-      hasActiveProvider
-        ? payload.post_process_provider
-        : providersToApply[0][0],
-    );
+      await settingsStore.updateBinding("transcribe", payload.record_shortcut);
+      await settingsStore.updateSetting("start_hidden", payload.start_hidden);
+      await settingsStore.updateSetting(
+        "autostart_enabled",
+        payload.autostart_enabled,
+      );
+      await settingsStore.updateSetting(
+        "mute_while_recording",
+        payload.mute_while_recording,
+      );
+      await settingsStore.updateSetting(
+        "audio_feedback",
+        payload.audio_feedback,
+      );
+      await settingsStore.updateSetting(
+        "overlay_position",
+        payload.overlay_position,
+      );
+      await settingsStore.updateSetting("tts_enabled", payload.tts_enabled);
 
-    await settingsStore.refreshSettings();
-  }, [settings]);
+      await commands.updateTtsProviderSettings(
+        payload.tts_provider_mode,
+        null,
+        payload.tts_endpoint ?? null,
+        payload.external_voice,
+        null,
+      );
+
+      const availableProviderIds = new Set(
+        (settings.post_process_providers ?? []).map((provider) => provider.id),
+      );
+      const providersToApply = Object.entries(payload.providers).filter(
+        ([providerId]) => availableProviderIds.has(providerId),
+      );
+
+      if (providersToApply.length === 0) {
+        throw new Error("No matching provider found for synced settings");
+      }
+
+      const activeProviderSettings =
+        payload.providers[payload.post_process_provider] ??
+        providersToApply[0][1];
+
+      await settingsStore.updateSetting(
+        "post_process_cleanup_enabled",
+        activeProviderSettings.post_process_cleanup_enabled,
+      );
+      await settingsStore.updateSetting(
+        "post_process_qa_enabled",
+        activeProviderSettings.post_process_qa_enabled,
+      );
+
+      for (const [providerId, providerSettings] of providersToApply) {
+        await settingsStore.setPostProcessProvider(providerId);
+
+        if (providerId === "custom") {
+          if (providerSettings.base_url) {
+            await settingsStore.updatePostProcessBaseUrl(
+              providerId,
+              providerSettings.base_url,
+            );
+          }
+          if (providerSettings.model) {
+            await settingsStore.updatePostProcessModel(
+              providerId,
+              providerSettings.model,
+            );
+          }
+        }
+
+        await commands.updatePostProcessPrompt(
+          "cleanup",
+          "Cleanup",
+          providerSettings.cleanup_prompt,
+        );
+        await commands.updatePostProcessPrompt(
+          "qa",
+          "Q&A",
+          providerSettings.qa_prompt,
+        );
+        await commands.updatePostProcessPrompt(
+          "report",
+          "Report",
+          providerSettings.report_prompt,
+        );
+      }
+
+      const hasActiveProvider = availableProviderIds.has(
+        payload.post_process_provider,
+      );
+      await settingsStore.setPostProcessProvider(
+        hasActiveProvider
+          ? payload.post_process_provider
+          : providersToApply[0][0],
+      );
+
+      await settingsStore.refreshSettings();
+    },
+    [settings],
+  );
 
   const syncSettingsWithServer = useCallback(async () => {
     const promptsMetadataUrl = import.meta.env.BP_PROMPTS_METADATA_URL as
@@ -295,7 +323,9 @@ const BootGate: React.FC<BootGateProps> = ({
             {t("bootProvisioning.title")}
           </h2>
           <p className="mt-2 text-text/70">{t("bootProvisioning.subtitle")}</p>
-          <p className="mt-1 text-text/70">{t("bootProvisioning.preparingTools")}</p>
+          <p className="mt-1 text-text/70">
+            {t("bootProvisioning.preparingTools")}
+          </p>
         </div>
 
         <SettingsGroup title={t("bootProvisioning.confirmIdentityTitle")}>

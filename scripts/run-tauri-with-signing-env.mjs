@@ -8,8 +8,7 @@ if (keyValue && existsSync(keyValue)) {
     if (lstatSync(keyValue).isFile()) {
       process.env.TAURI_SIGNING_PRIVATE_KEY = readFileSync(keyValue, "utf8");
     }
-  } catch {
-  }
+  } catch {}
 }
 
 const args = process.argv.slice(2);

@@ -1,7 +1,7 @@
+use crate::managers::history::HistoryManager;
 use crate::managers::report_versions::{
     PassOnStatus, ReportVersion, ReportVersionSourceType, ReportVersionSummary,
 };
-use crate::managers::history::HistoryManager;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
@@ -42,7 +42,10 @@ pub struct SubmitPassOnRequest {
 #[specta::specta]
 pub async fn list_report_versions(
     _app: AppHandle,
-    report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    report_versions_manager: State<
+        '_,
+        Arc<crate::managers::report_versions::ReportVersionsManager>,
+    >,
     history_entry_id: i64,
 ) -> Result<Vec<ReportVersionSummary>, String> {
     report_versions_manager
@@ -54,7 +57,10 @@ pub async fn list_report_versions(
 #[specta::specta]
 pub async fn get_report_version(
     _app: AppHandle,
-    report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    report_versions_manager: State<
+        '_,
+        Arc<crate::managers::report_versions::ReportVersionsManager>,
+    >,
     version_id: String,
 ) -> Result<ReportVersion, String> {
     report_versions_manager
@@ -67,7 +73,10 @@ pub async fn get_report_version(
 #[specta::specta]
 pub async fn create_report_version_from_llm(
     _app: AppHandle,
-    report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    report_versions_manager: State<
+        '_,
+        Arc<crate::managers::report_versions::ReportVersionsManager>,
+    >,
     request: CreateReportVersionFromLlmRequest,
 ) -> Result<CreateReportVersionResponse, String> {
     let version_id = report_versions_manager
@@ -90,7 +99,10 @@ pub async fn create_report_version_from_llm(
 #[specta::specta]
 pub async fn create_report_version_from_manual(
     _app: AppHandle,
-    report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    report_versions_manager: State<
+        '_,
+        Arc<crate::managers::report_versions::ReportVersionsManager>,
+    >,
     request: CreateReportVersionFromManualRequest,
 ) -> Result<CreateReportVersionResponse, String> {
     let version_id = report_versions_manager
@@ -112,7 +124,10 @@ pub async fn create_report_version_from_manual(
 #[specta::specta]
 pub async fn finalize_report_version(
     _app: AppHandle,
-    report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    report_versions_manager: State<
+        '_,
+        Arc<crate::managers::report_versions::ReportVersionsManager>,
+    >,
     version_id: String,
 ) -> Result<CreateReportVersionResponse, String> {
     let final_version_id = report_versions_manager
@@ -137,7 +152,10 @@ pub async fn finalize_report_version(
 #[specta::specta]
 pub async fn submit_pass_on(
     app: AppHandle,
-    report_versions_manager: State<'_, Arc<crate::managers::report_versions::ReportVersionsManager>>,
+    report_versions_manager: State<
+        '_,
+        Arc<crate::managers::report_versions::ReportVersionsManager>,
+    >,
     history_manager: State<'_, Arc<HistoryManager>>,
     request: SubmitPassOnRequest,
 ) -> Result<SubmitPassOnResponse, String> {
@@ -159,13 +177,9 @@ pub async fn submit_pass_on(
     }
 
     let settings = crate::settings::get_settings(&app);
-    let officer_name = format!(
-        "{} {}",
-        settings.rank.trim(),
-        settings.username.trim(),
-    )
-    .trim()
-    .to_string();
+    let officer_name = format!("{} {}", settings.rank.trim(), settings.username.trim(),)
+        .trim()
+        .to_string();
     let normalized_officer_name = if officer_name.is_empty() {
         "Officer".to_string()
     } else {

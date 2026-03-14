@@ -115,9 +115,9 @@ export const DebugSettings: React.FC = () => {
       SettingsTransferPayload["providers"]
     >((accumulator, nextProviderId) => {
       const providerPrompts =
-        settings.post_process_prompts_by_provider?.[nextProviderId]
-        ?? (nextProviderId === providerId ? settings.post_process_prompts : [])
-        ?? [];
+        settings.post_process_prompts_by_provider?.[nextProviderId] ??
+        (nextProviderId === providerId ? settings.post_process_prompts : []) ??
+        [];
       const getPrompt = (id: "cleanup" | "qa" | "report") =>
         providerPrompts.find((prompt) => prompt.id === id)?.prompt ?? "";
 
@@ -127,9 +127,9 @@ export const DebugSettings: React.FC = () => {
         post_process_qa_enabled: settings.post_process_qa_enabled ?? false,
         base_url:
           nextProviderId === "custom"
-            ? (settings.post_process_providers ?? []).find(
-              (provider) => provider.id === "custom",
-            )?.base_url ?? null
+            ? ((settings.post_process_providers ?? []).find(
+                (provider) => provider.id === "custom",
+              )?.base_url ?? null)
             : null,
         model: settings.post_process_models?.[nextProviderId] ?? null,
         cleanup_prompt: getPrompt("cleanup"),
@@ -143,9 +143,9 @@ export const DebugSettings: React.FC = () => {
     return {
       schema: SETTINGS_EXPORT_SCHEMA,
       record_shortcut:
-        settings.bindings?.transcribe?.current_binding
-        ?? settings.bindings?.transcribe?.default_binding
-        ?? "",
+        settings.bindings?.transcribe?.current_binding ??
+        settings.bindings?.transcribe?.default_binding ??
+        "",
       start_hidden: settings.start_hidden ?? false,
       autostart_enabled: settings.autostart_enabled ?? false,
       auto_ai_pipeline_enabled: settings.auto_ai_pipeline_enabled ?? false,
@@ -156,7 +156,8 @@ export const DebugSettings: React.FC = () => {
       overlay_position: settings.overlay_position ?? "none",
       tts_enabled: settings.tts_enabled ?? false,
       tts_provider_mode: settings.tts_provider_mode ?? "internal",
-      external_voice: settings.tts_external_voice_name ?? DEFAULT_EXTERNAL_VOICE,
+      external_voice:
+        settings.tts_external_voice_name ?? DEFAULT_EXTERNAL_VOICE,
       tts_endpoint: settings.tts_external_endpoint ?? null,
       post_process_provider: providerId,
       providers,
@@ -177,7 +178,8 @@ export const DebugSettings: React.FC = () => {
         ...payload,
         external_voice:
           providerSettings.external?.voiceName ?? DEFAULT_EXTERNAL_VOICE,
-        tts_endpoint: providerSettings.external?.endpoint ?? payload.tts_endpoint,
+        tts_endpoint:
+          providerSettings.external?.endpoint ?? payload.tts_endpoint,
       };
 
       await navigator.clipboard.writeText(
@@ -204,10 +206,7 @@ export const DebugSettings: React.FC = () => {
       "qa_notification_sound_enabled",
       payload.qa_notification_sound_enabled,
     );
-    await updateSetting(
-      "mute_while_recording",
-      payload.mute_while_recording,
-    );
+    await updateSetting("mute_while_recording", payload.mute_while_recording);
     await updateSetting("audio_feedback", payload.audio_feedback);
     await updateSetting("overlay_position", payload.overlay_position);
     await updateSetting("tts_enabled", payload.tts_enabled);
@@ -219,7 +218,7 @@ export const DebugSettings: React.FC = () => {
     });
 
     const availableProviderIds = new Set(
-      ((settings?.post_process_providers ?? []).map((provider) => provider.id)),
+      (settings?.post_process_providers ?? []).map((provider) => provider.id),
     );
     const providersToApply = Object.entries(payload.providers).filter(
       ([providerId]) => availableProviderIds.has(providerId),
@@ -230,8 +229,8 @@ export const DebugSettings: React.FC = () => {
     }
 
     const activeProviderSettings =
-      payload.providers[payload.post_process_provider]
-      ?? providersToApply[0][1];
+      payload.providers[payload.post_process_provider] ??
+      providersToApply[0][1];
 
     await updateSetting(
       "post_process_cleanup_enabled",
@@ -259,7 +258,11 @@ export const DebugSettings: React.FC = () => {
         "Cleanup",
         providerSettings.cleanup_prompt,
       );
-      await commands.updatePostProcessPrompt("qa", "Q&A", providerSettings.qa_prompt);
+      await commands.updatePostProcessPrompt(
+        "qa",
+        "Q&A",
+        providerSettings.qa_prompt,
+      );
       await commands.updatePostProcessPrompt(
         "report",
         "Report",
@@ -290,7 +293,9 @@ export const DebugSettings: React.FC = () => {
     setIsImportingSettings(true);
     try {
       const fileContent = await file.text();
-      const parsedPayload = settingsTransferSchema.parse(JSON.parse(fileContent));
+      const parsedPayload = settingsTransferSchema.parse(
+        JSON.parse(fileContent),
+      );
       await applyImportedSettings(parsedPayload);
       toast.success(t("settings.debug.settingsTransfer.importSuccess"));
     } catch (error) {
@@ -388,18 +393,16 @@ export const DebugSettings: React.FC = () => {
         >
           {t("settings.history.openFolder")}
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={handleReplayOnboarding}
-        >
+        <Button size="sm" variant="secondary" onClick={handleReplayOnboarding}>
           {t("settings.debug.replayOnboarding")}
         </Button>
         <Button
           size="sm"
           variant="secondary"
           onClick={handleExportSettings}
-          disabled={isExportingSettings || isImportingSettings || isSyncingSettings}
+          disabled={
+            isExportingSettings || isImportingSettings || isSyncingSettings
+          }
         >
           {t("settings.debug.settingsTransfer.exportButton")}
         </Button>
@@ -407,7 +410,9 @@ export const DebugSettings: React.FC = () => {
           size="sm"
           variant="secondary"
           onClick={triggerImportDialog}
-          disabled={isExportingSettings || isImportingSettings || isSyncingSettings}
+          disabled={
+            isExportingSettings || isImportingSettings || isSyncingSettings
+          }
         >
           {t("settings.debug.settingsTransfer.importButton")}
         </Button>
@@ -415,7 +420,9 @@ export const DebugSettings: React.FC = () => {
           size="sm"
           variant="secondary"
           onClick={handleSyncSettingsWithServer}
-          disabled={isExportingSettings || isImportingSettings || isSyncingSettings}
+          disabled={
+            isExportingSettings || isImportingSettings || isSyncingSettings
+          }
         >
           {t("settings.debug.settingsTransfer.syncButton")}
         </Button>

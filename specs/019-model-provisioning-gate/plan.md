@@ -25,11 +25,12 @@ Add a startup provisioning gate that verifies and repairs required local model r
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-` .specify/memory/constitution.md ` currently contains placeholder template text and no enforceable project principles.
+`.specify/memory/constitution.md` currently contains placeholder template text and no enforceable project principles.
 
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied from repository standards and spec constraints:
+
 - Preserve manager/command/event architecture and avoid cross-cutting rewrites.
 - Keep production UX minimal: no model-selection UI exposed outside debug mode.
 - Keep changes i18n-compliant for new user-facing strings.
@@ -112,6 +113,6 @@ Post-Phase-1 gate result: **PASS**
 
 ## Complexity Tracking
 
-| Violation                  | Why Needed         | Simpler Alternative Rejected Because |
-| -------------------------- | ------------------ | ------------------------------------ |
-| None | No constitutional violations requiring complexity exemptions | N/A |
+| Violation | Why Needed                                                   | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------------------ | ------------------------------------ |
+| None      | No constitutional violations requiring complexity exemptions | N/A                                  |

@@ -30,6 +30,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied for this feature:
+
 - Preserve existing onboarding flow shape outside the model-download replacement scope.
 - Preserve backend API contracts and existing auth scheme usage.
 - Enforce security constraints from spec (ZipSlip prevention, no API key logs, SAS URL not persisted).
@@ -103,9 +104,9 @@ Post-Phase-1 gate result: **PASS**
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-| --------- | ---------- | ------------------------------------ |
-| None | No constitutional violations requiring exemptions | N/A |
+| Violation | Why Needed                                        | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------- | ------------------------------------ |
+| None      | No constitutional violations requiring exemptions | N/A                                  |
 
 ## Final Verification Notes
 

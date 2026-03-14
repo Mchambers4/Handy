@@ -26,6 +26,6 @@ export const isEntryQuestionArmActive = (
     "isInterviewMode" | "isHeroArmed" | "armedThreadId"
   >,
 ) =>
-  !props.isInterviewMode
-  && props.isHeroArmed
-  && props.armedThreadId === entry.qa_thread_id;
+  !props.isInterviewMode &&
+  props.isHeroArmed &&
+  props.armedThreadId === entry.qa_thread_id;

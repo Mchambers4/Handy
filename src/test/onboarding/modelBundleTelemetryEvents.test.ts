@@ -6,10 +6,12 @@ const listeners = new Map<string, (event: { payload: any }) => void>();
 const installModelBundleMock = vi.fn();
 
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (eventName: string, callback: (event: { payload: any }) => void) => {
-    listeners.set(eventName, callback);
-    return () => listeners.delete(eventName);
-  }),
+  listen: vi.fn(
+    async (eventName: string, callback: (event: { payload: any }) => void) => {
+      listeners.set(eventName, callback);
+      return () => listeners.delete(eventName);
+    },
+  ),
 }));
 
 vi.mock("@/bindings", () => ({

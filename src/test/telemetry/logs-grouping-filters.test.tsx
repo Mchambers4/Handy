@@ -59,9 +59,13 @@ describe("LogsView grouping and filters", () => {
 
     render(<LogsView />);
 
-    expect(screen.getByText(/settings.logs.groups.session/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/settings.logs.groups.session/i),
+    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /settings.logs.groups.collapse/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /settings.logs.groups.collapse/i }),
+    );
     expect(toggleSessionCollapsed).toHaveBeenCalledWith("session-1");
   });
 });

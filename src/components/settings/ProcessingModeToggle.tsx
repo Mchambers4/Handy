@@ -29,18 +29,18 @@ export const ProcessingModeToggle: React.FC<ProcessingModeToggleProps> =
 
     const postProcessProviderId = getSetting("post_process_provider_id");
     const ttsProviderMode =
-      (getSetting("tts_provider_mode") as TtsProviderMode | undefined)
-      ?? "internal";
+      (getSetting("tts_provider_mode") as TtsProviderMode | undefined) ??
+      "internal";
     const agencyApiKey =
-      getSetting("post_process_api_keys")?.[AGENCY_POST_PROCESS_PROVIDER_ID]
-      ?? "";
+      getSetting("post_process_api_keys")?.[AGENCY_POST_PROCESS_PROVIDER_ID] ??
+      "";
     const isAgencyApiKeyUpdating = isUpdating(
       `post_process_api_key:${AGENCY_POST_PROCESS_PROVIDER_ID}`,
     );
 
     const isAgencyMode =
-      postProcessProviderId === AGENCY_POST_PROCESS_PROVIDER_ID
-      || ttsProviderMode === "external";
+      postProcessProviderId === AGENCY_POST_PROCESS_PROVIDER_ID ||
+      ttsProviderMode === "external";
 
     const handleChange = async (agencyEnabled: boolean) => {
       const providerId = agencyEnabled
@@ -90,7 +90,9 @@ export const ProcessingModeToggle: React.FC<ProcessingModeToggleProps> =
               <ApiKeyField
                 value={agencyApiKey}
                 onBlur={handleAgencyApiKeyChange}
-                placeholder={t("settings.postProcessing.api.apiKey.placeholder")}
+                placeholder={t(
+                  "settings.postProcessing.api.apiKey.placeholder",
+                )}
                 disabled={isAgencyApiKeyUpdating || isApplying}
                 className="min-w-[320px]"
               />

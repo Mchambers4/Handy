@@ -11,7 +11,9 @@ const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
 }) => {
   const { t } = useTranslation();
   const orderedCategories: ModelCategory[] = ["stt", "tts", "llm"];
-  const categoryById = new Map(categories.map((category) => [category.category, category]));
+  const categoryById = new Map(
+    categories.map((category) => [category.category, category]),
+  );
   const activeStepId =
     orderedCategories.find((categoryId) => {
       const category = categoryById.get(categoryId);
@@ -47,7 +49,9 @@ const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
                 <p className="text-sm font-medium text-text">{stepLabel}</p>
                 <p className="text-sm text-text/70">
                   {status === "downloading"
-                    ? t("bootProvisioning.status.downloadingWithPercent", { percent })
+                    ? t("bootProvisioning.status.downloadingWithPercent", {
+                        percent,
+                      })
                     : t(`bootProvisioning.status.${status}`)}
                 </p>
                 {isActiveDownloading ? (

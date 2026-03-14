@@ -26,29 +26,26 @@ export const ArchiveSettings: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
 
-  const loadArchived = useCallback(
-    async (offset: number, search: string) => {
-      setLoading(true);
-      try {
-        const result = await commands.listArchivedHistoryEntries({
-          limit: PAGE_SIZE,
-          offset,
-          query: search.trim().length > 0 ? search.trim() : null,
-          date_from: null,
-          date_to: null,
-        });
+  const loadArchived = useCallback(async (offset: number, search: string) => {
+    setLoading(true);
+    try {
+      const result = await commands.listArchivedHistoryEntries({
+        limit: PAGE_SIZE,
+        offset,
+        query: search.trim().length > 0 ? search.trim() : null,
+        date_from: null,
+        date_to: null,
+      });
 
-        if (result.status === "ok") {
-          setPage(result.data);
-        }
-      } catch (error) {
-        console.error("Failed to load archived entries:", error);
-      } finally {
-        setLoading(false);
+      if (result.status === "ok") {
+        setPage(result.data);
       }
-    },
-    [],
-  );
+    } catch (error) {
+      console.error("Failed to load archived entries:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     void loadArchived(0, "");
@@ -138,7 +135,10 @@ export const ArchiveSettings: React.FC = () => {
           type="text"
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder={t("settings.archive.searchPlaceholder", "Search archive")}
+          placeholder={t(
+            "settings.archive.searchPlaceholder",
+            "Search archive",
+          )}
           className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
         />
       </div>
@@ -151,7 +151,10 @@ export const ArchiveSettings: React.FC = () => {
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-text/70">
           <p>{t("settings.archive.empty", "No archived transcripts yet.")}</p>
           <p className="text-xs text-text/60">
-            {t("settings.archive.emptyHint", "Archive items from Field Notes to see them here.")}
+            {t(
+              "settings.archive.emptyHint",
+              "Archive items from Field Notes to see them here.",
+            )}
           </p>
         </div>
       ) : (
@@ -163,7 +166,10 @@ export const ArchiveSettings: React.FC = () => {
               formatDateTime(String(entry.timestamp), i18n.language);
             const secondary =
               entry.transcription_text?.trim() ||
-              formatDateTime(String(entry.archived_at ?? entry.timestamp), i18n.language);
+              formatDateTime(
+                String(entry.archived_at ?? entry.timestamp),
+                i18n.language,
+              );
 
             return (
               <div
@@ -171,7 +177,9 @@ export const ArchiveSettings: React.FC = () => {
                 className="flex items-center justify-between gap-3 px-4 py-3 border-b last:border-b-0 border-mid-gray/10"
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-medium text-text truncate">{primary}</div>
+                  <div className="text-sm font-medium text-text truncate">
+                    {primary}
+                  </div>
                   <div className="text-xs text-text/70 truncate">
                     {secondary}
                   </div>

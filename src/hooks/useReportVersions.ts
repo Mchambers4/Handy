@@ -45,32 +45,38 @@ export const useReportVersions = () => {
     versionByIdCacheRef.current.set(version.id, version);
   }, []);
 
-  const listVersions = useCallback(async (historyEntryId: number) => {
-    const response = await commands.listReportVersions(historyEntryId);
-    if (response.status === "error") {
-      throw new Error(response.error);
-    }
+  const listVersions = useCallback(
+    async (historyEntryId: number) => {
+      const response = await commands.listReportVersions(historyEntryId);
+      if (response.status === "error") {
+        throw new Error(response.error);
+      }
 
-    const versions = (response.data ?? []) as ReportVersionSummary[];
-    cacheVersions(historyEntryId, versions);
-    return versions;
-  }, [cacheVersions]);
+      const versions = (response.data ?? []) as ReportVersionSummary[];
+      cacheVersions(historyEntryId, versions);
+      return versions;
+    },
+    [cacheVersions],
+  );
 
-  const getVersion = useCallback(async (versionId: string) => {
-    const cached = versionByIdCacheRef.current.get(versionId);
-    if (cached) {
-      return cached;
-    }
+  const getVersion = useCallback(
+    async (versionId: string) => {
+      const cached = versionByIdCacheRef.current.get(versionId);
+      if (cached) {
+        return cached;
+      }
 
-    const response = await commands.getReportVersion(versionId);
-    if (response.status === "error") {
-      throw new Error(response.error);
-    }
+      const response = await commands.getReportVersion(versionId);
+      if (response.status === "error") {
+        throw new Error(response.error);
+      }
 
-    const version = response.data as ReportVersion;
-    cacheVersion(version);
-    return version;
-  }, [cacheVersion]);
+      const version = response.data as ReportVersion;
+      cacheVersion(version);
+      return version;
+    },
+    [cacheVersion],
+  );
 
   const refreshHistoryVersions = useCallback(
     async (historyEntryId: number, preferredVersionId?: string) => {
@@ -89,10 +95,10 @@ export const useReportVersions = () => {
   const createFromLlm = useCallback(
     async (request: CreateReportVersionFromLlmRequest) => {
       const response = await commands.createReportVersionFromLlm({
-          history_entry_id: request.historyEntryId,
+        history_entry_id: request.historyEntryId,
         content: request.content,
-          source_type: request.sourceType ?? "llm",
-          metadata_json: request.metadataJson ?? null,
+        source_type: request.sourceType ?? "llm",
+        metadata_json: request.metadataJson ?? null,
       });
 
       if (response.status === "error") {
@@ -108,9 +114,9 @@ export const useReportVersions = () => {
   const createFromManual = useCallback(
     async (request: CreateReportVersionFromManualRequest) => {
       const response = await commands.createReportVersionFromManual({
-          history_entry_id: request.historyEntryId,
+        history_entry_id: request.historyEntryId,
         content: request.content,
-          metadata_json: request.metadataJson ?? null,
+        metadata_json: request.metadataJson ?? null,
       });
 
       if (response.status === "error") {

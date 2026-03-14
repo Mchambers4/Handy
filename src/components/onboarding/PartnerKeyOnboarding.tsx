@@ -30,7 +30,10 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const trimmedKey = useMemo(() => partnerKey.trim(), [partnerKey]);
-  const trimmedAgencyApiKey = useMemo(() => agencyApiKey.trim(), [agencyApiKey]);
+  const trimmedAgencyApiKey = useMemo(
+    () => agencyApiKey.trim(),
+    [agencyApiKey],
+  );
 
   const validate = (): boolean => {
     if (!trimmedKey) {
@@ -80,11 +83,16 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
           <h2 className="text-2xl font-semibold text-text">
             {t("onboarding.partnerKey.title")}
           </h2>
-          <p className="mt-2 text-text/70">{t("onboarding.partnerKey.description")}</p>
+          <p className="mt-2 text-text/70">
+            {t("onboarding.partnerKey.description")}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium text-text" htmlFor="partner-key-input">
+          <label
+            className="text-sm font-medium text-text"
+            htmlFor="partner-key-input"
+          >
             {t("onboarding.partnerKey.inputLabel")}
           </label>
           <Input
@@ -131,7 +139,9 @@ const PartnerKeyOnboarding: React.FC<PartnerKeyOnboardingProps> = ({
             onClick={handleContinue}
             disabled={isSaving}
           >
-            {isSaving ? t("common.loading") : t("onboarding.partnerKey.continue")}
+            {isSaving
+              ? t("common.loading")
+              : t("onboarding.partnerKey.continue")}
           </Button>
         </div>
       </div>

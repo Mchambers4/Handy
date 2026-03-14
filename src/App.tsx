@@ -46,10 +46,11 @@ function App() {
     null,
   );
   const [hasRequiredApiKeys, setHasRequiredApiKeys] = useState(false);
-  const [onboardingPartnerKey, setOnboardingPartnerKey] = useState<string | null>(
-    null,
-  );
-  const [bootRequiresProvisioning, setBootRequiresProvisioning] = useState(false);
+  const [onboardingPartnerKey, setOnboardingPartnerKey] = useState<
+    string | null
+  >(null);
+  const [bootRequiresProvisioning, setBootRequiresProvisioning] =
+    useState(false);
   const [currentSection, setCurrentSection] =
     useState<SidebarSection>("general");
   const { settings, updateSetting, getTtsProviderSettings } = useSettings();
@@ -138,8 +139,7 @@ function App() {
       "model-provisioning-runtime-missing",
       (event) => {
         const message =
-          event.payload?.message ??
-          i18n.t("bootProvisioning.runtimeMissing");
+          event.payload?.message ?? i18n.t("bootProvisioning.runtimeMissing");
         toast.error(message);
         setOnboardingStep("boot");
       },
@@ -268,7 +268,10 @@ function App() {
             return;
           }
         } catch (modelCheckError) {
-          console.warn("Failed to check downloaded models status:", modelCheckError);
+          console.warn(
+            "Failed to check downloaded models status:",
+            modelCheckError,
+          );
         }
       }
 
@@ -325,7 +328,6 @@ function App() {
     setOnboardingStep("partnerKey");
   };
 
-
   const handleBootOnboardingComplete = () => {
     setOnboardingStep("done");
     setCurrentSection("history");
@@ -348,7 +350,10 @@ function App() {
       handleReplayOnboarding();
     };
 
-    window.addEventListener(REPLAY_ONBOARDING_EVENT, handleReplayOnboardingRequest);
+    window.addEventListener(
+      REPLAY_ONBOARDING_EVENT,
+      handleReplayOnboardingRequest,
+    );
     return () => {
       window.removeEventListener(
         REPLAY_ONBOARDING_EVENT,
@@ -382,7 +387,11 @@ function App() {
         requiresProvisioning={bootRequiresProvisioning}
         allowProvisioningSkip={false}
         onComplete={handleBootOnboardingComplete}
-        onBack={platform() === "macos" || !hasRequiredApiKeys ? handleBootBack : undefined}
+        onBack={
+          platform() === "macos" || !hasRequiredApiKeys
+            ? handleBootBack
+            : undefined
+        }
       />
     );
   }

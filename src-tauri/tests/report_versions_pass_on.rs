@@ -29,5 +29,8 @@ fn pass_on_status_payload_contains_expected_fields() {
 
     assert_eq!(payload.history_entry_id, 42);
     assert!(matches!(payload.status, PassOnStatus::Queued));
-    assert_eq!(payload.final_version_id.as_deref(), Some("final-version-123"));
+    assert_eq!(
+        payload.final_version_id.as_deref(),
+        Some("final-version-123")
+    );
 }

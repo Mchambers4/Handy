@@ -300,7 +300,9 @@ export const HistorySettings: React.FC = () => {
   }, [activeThreadId]);
 
   useEffect(() => {
-    const entriesWithThreads = historyEntries.filter((entry) => entry.qa_thread_id);
+    const entriesWithThreads = historyEntries.filter(
+      (entry) => entry.qa_thread_id,
+    );
     if (entriesWithThreads.length === 0) {
       return;
     }
@@ -428,7 +430,10 @@ export const HistorySettings: React.FC = () => {
             }
           }
 
-          if (!changed && Object.keys(next).length === Object.keys(prev).length) {
+          if (
+            !changed &&
+            Object.keys(next).length === Object.keys(prev).length
+          ) {
             return prev;
           }
 
@@ -1113,8 +1118,8 @@ export const HistorySettings: React.FC = () => {
         onCollapse={() => disarmActiveIncident("unknown")}
         showStatusIndicators={entryRenderProps.showStatusIndicators}
         isRecordingActive={
-          entryRenderProps.isRecordingActive
-          && entryRenderProps.activeRecordingId === entry.id
+          entryRenderProps.isRecordingActive &&
+          entryRenderProps.activeRecordingId === entry.id
         }
         onCopyContent={entryRenderProps.onCopyContent}
         getAudioUrl={entryRenderProps.getAudioUrl}

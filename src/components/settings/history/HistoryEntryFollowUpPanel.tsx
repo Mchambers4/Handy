@@ -21,7 +21,10 @@ interface HistoryEntryFollowUpPanelProps {
   armedQuestionKey: string | null;
   typedAnswersByQuestionKey: Record<string, string>;
   onTypedAnswerChange: (questionKey: string, value: string) => void;
-  onSubmitTypedAnswer: (questionKey: string, pendingQuestionId?: number) => void;
+  onSubmitTypedAnswer: (
+    questionKey: string,
+    pendingQuestionId?: number,
+  ) => void;
   submittingQuestionKey: string | null;
   hasQaThread: boolean;
   isRecordingActive: boolean;
@@ -79,16 +82,22 @@ export const HistoryEntryFollowUpPanel: React.FC<
           >
             {isRegeneratingQuestions
               ? t("settings.history.moreQuestionsLoading", "Generating...")
-              : t("settings.history.askFollowUpQuestions", "Ask Follow-Up Questions")}
+              : t(
+                  "settings.history.askFollowUpQuestions",
+                  "Ask Follow-Up Questions",
+                )}
           </Button>
         ) : null}
       </div>
-      {regenerateError ? <div className="text-xs text-red-300">{regenerateError}</div> : null}
+      {regenerateError ? (
+        <div className="text-xs text-red-300">{regenerateError}</div>
+      ) : null}
       {qaItems.length > 0 ? (
         <div className="space-y-1.5">
           {qaItems.map((item, index) => {
             const questionKey = `${item.question}-${index}`;
-            const isRowArmed = isQuestionArmActive && armedQuestionKey === questionKey;
+            const isRowArmed =
+              isQuestionArmActive && armedQuestionKey === questionKey;
 
             return (
               <div
@@ -124,28 +133,45 @@ export const HistoryEntryFollowUpPanel: React.FC<
                       <input
                         type="text"
                         value={typedAnswersByQuestionKey[questionKey] ?? ""}
-                        onChange={(event) => onTypedAnswerChange(questionKey, event.target.value)}
+                        onChange={(event) =>
+                          onTypedAnswerChange(questionKey, event.target.value)
+                        }
                         onKeyDown={(event) => {
                           if (event.key === "Enter") {
                             event.preventDefault();
-                            onSubmitTypedAnswer(questionKey, item.pendingQuestionId);
+                            onSubmitTypedAnswer(
+                              questionKey,
+                              item.pendingQuestionId,
+                            );
                           }
                         }}
-                        placeholder={t("settings.history.typeAnswerPlaceholder", "Type your answer")}
+                        placeholder={t(
+                          "settings.history.typeAnswerPlaceholder",
+                          "Type your answer",
+                        )}
                         className="w-full rounded-md border border-mid-gray/20 bg-mid-gray/3 px-3 py-2 text-sm text-text/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary/30"
                         disabled={submittingQuestionKey === questionKey}
                       />
                       <Button
                         size="sm"
-                        onClick={() => onSubmitTypedAnswer(questionKey, item.pendingQuestionId)}
+                        onClick={() =>
+                          onSubmitTypedAnswer(
+                            questionKey,
+                            item.pendingQuestionId,
+                          )
+                        }
                         disabled={
-                          submittingQuestionKey === questionKey
-                          || (typedAnswersByQuestionKey[questionKey] ?? "").trim().length === 0
+                          submittingQuestionKey === questionKey ||
+                          (typedAnswersByQuestionKey[questionKey] ?? "").trim()
+                            .length === 0
                         }
                         className="whitespace-nowrap"
                       >
                         {submittingQuestionKey === questionKey
-                          ? t("settings.history.confirmingAnswer", "Confirming...")
+                          ? t(
+                              "settings.history.confirmingAnswer",
+                              "Confirming...",
+                            )
                           : t("settings.history.confirmAnswer", "Confirm")}
                       </Button>
                     </div>
@@ -155,11 +181,19 @@ export const HistoryEntryFollowUpPanel: React.FC<
                       size="sm"
                       variant="secondary"
                       onClick={() => onArmQuestion(questionKey)}
-                      disabled={!hasQaThread || isRecordingActive || isQuestionArmActive}
+                      disabled={
+                        !hasQaThread || isRecordingActive || isQuestionArmActive
+                      }
                     >
                       {isRowArmed
-                        ? t("settings.history.waitingForHotkey", "Waiting for hotkey...")
-                        : t("settings.history.answerQuestion", "Answer Question")}
+                        ? t(
+                            "settings.history.waitingForHotkey",
+                            "Waiting for hotkey...",
+                          )
+                        : t(
+                            "settings.history.answerQuestion",
+                            "Answer Question",
+                          )}
                     </Button>
                     {isRowArmed ? (
                       <Button
@@ -174,7 +208,9 @@ export const HistoryEntryFollowUpPanel: React.FC<
                   </div>
                 </div>
                 {isRowArmed && answerHotkeyInstruction ? (
-                  <div className="text-xs text-text/60">{answerHotkeyInstruction}</div>
+                  <div className="text-xs text-text/60">
+                    {answerHotkeyInstruction}
+                  </div>
                 ) : null}
                 {isRowArmed && typedAnswerError ? (
                   <div className="text-xs text-red-300">{typedAnswerError}</div>

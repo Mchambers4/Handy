@@ -50,7 +50,7 @@
 
 - [x] T016 [P] [US1] Add command-level tests for list/select/get settings behavior in src-tauri/src/commands/tts_tests.rs
 - [x] T017 [P] [US1] Add manager tests for model download status/progress transitions in src-tauri/src/managers/tts_tests.rs
-- [x] T018 [P] [US1] Add frontend store test for TTS model event handling in src/stores/__tests__/ttsStore.test.ts
+- [x] T018 [P] [US1] Add frontend store test for TTS model event handling in src/stores/**tests**/ttsStore.test.ts
 
 ### Implementation for User Story 1
 
@@ -116,10 +116,10 @@
 **Purpose**: Final validation, regression checks, and documentation alignment
 
 - [x] T039 [P] Run and document quickstart validation results in specs/018-piper-tts-playback/quickstart.md
-- [x] T040 [P] Add regression tests for STT/LLM selector non-regression in src/components/model-selector/__tests__/ModelSelector.test.tsx and src/components/llm-model-selector/__tests__/LlmModelSelector.test.tsx
+- [x] T040 [P] Add regression tests for STT/LLM selector non-regression in src/components/model-selector/**tests**/ModelSelector.test.tsx and src/components/llm-model-selector/**tests**/LlmModelSelector.test.tsx
 - [x] T041 Verify offline-first and non-blocking failure behavior across stories in src-tauri/src/managers/tts_tests.rs
 - [x] T042 Update feature notes and release checklist entries in specs/018-piper-tts-playback/spec.md
-- [x] T043 [P] Add UI non-regression test proving no Q&A visual flow/state changes during playback in src/components/inbox/__tests__/InboxView.tts-nonvisual.test.tsx
+- [x] T043 [P] Add UI non-regression test proving no Q&A visual flow/state changes during playback in src/components/inbox/**tests**/InboxView.tts-nonvisual.test.tsx
 - [x] T044 Add cold-start latency benchmark task for SC-001 (<1.5s) in src-tauri/src/managers/tts_tests.rs
 - [x] T045 Add warm-start latency benchmark task for SC-002 (<500ms) in src-tauri/src/managers/tts_tests.rs
 
@@ -153,7 +153,7 @@
 
 - T016 [US1] command tests in src-tauri/src/commands/tts_tests.rs
 - T017 [US1] manager tests in src-tauri/src/managers/tts_tests.rs
-- T018 [US1] frontend store test in src/stores/__tests__/ttsStore.test.ts
+- T018 [US1] frontend store test in src/stores/**tests**/ttsStore.test.ts
 
 ### User Story 2
 

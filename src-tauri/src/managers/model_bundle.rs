@@ -851,13 +851,14 @@ impl ModelBundleManager {
         }
 
         let raw = fs::read_to_string(&registry_path)?;
-        let mut registry_value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| {
-            anyhow!(
-                "Failed to parse installed registry {}: {}",
-                registry_path.display(),
-                error
-            )
-        })?;
+        let mut registry_value: serde_json::Value =
+            serde_json::from_str(&raw).map_err(|error| {
+                anyhow!(
+                    "Failed to parse installed registry {}: {}",
+                    registry_path.display(),
+                    error
+                )
+            })?;
 
         let records = registry_value
             .get_mut("records")
@@ -870,7 +871,6 @@ impl ModelBundleManager {
             })?;
 
         for (category_key, install_subdir, entrypoint) in INSTALL_PATH_HINTS {
-
             let Some(record) = records
                 .get_mut(category_key)
                 .and_then(|record| record.as_object_mut())

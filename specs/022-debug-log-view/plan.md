@@ -30,6 +30,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied from repository standards and approved spec:
+
 - Preserve existing Tauri manager-command-event architecture (no separate logging service/process).
 - Keep all new user-facing UI strings translation-backed via i18next.
 - Enforce debug-mode gating so log tooling is unavailable in non-debug user mode.
@@ -107,6 +108,6 @@ Post-Phase-1 gate result: **PASS**
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-| --------- | ---------- | ------------------------------------ |
-| None | No constitutional violations requiring complexity exemptions | N/A |
+| Violation | Why Needed                                                   | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------------------ | ------------------------------------ |
+| None      | No constitutional violations requiring complexity exemptions | N/A                                  |

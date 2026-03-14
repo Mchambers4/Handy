@@ -96,7 +96,9 @@ describe("review update draft versioning", () => {
     });
 
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.queryByText("settings.history.viewVersions")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("settings.history.viewVersions"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows Rewrite Draft when transcript exists without Q&A or draft", async () => {
@@ -356,7 +358,9 @@ describe("review update draft versioning", () => {
       />,
     );
 
-    expect(await screen.findByText("Southbound on Sugar Mill.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Southbound on Sugar Mill."),
+    ).toBeInTheDocument();
 
     const answerButton = await screen.findByRole("button", {
       name: /answer question/i,
@@ -637,7 +641,10 @@ describe("review update draft versioning", () => {
   });
 
   it("creates a new selected version on update draft and preserves prior content", async () => {
-    const versionsById = new Map<string, { id: string; status: "draft" | "final"; content: string }>([
+    const versionsById = new Map<
+      string,
+      { id: string; status: "draft" | "final"; content: string }
+    >([
       ["v1", { id: "v1", status: "draft", content: "Original officer draft" }],
       ["v2", { id: "v2", status: "draft", content: "LLM refreshed draft" }],
     ]);
@@ -760,7 +767,9 @@ describe("review update draft versioning", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue("Original officer draft")).toBeInTheDocument();
+      expect(
+        screen.getByDisplayValue("Original officer draft"),
+      ).toBeInTheDocument();
     });
 
     await actionsRef.current?.regenerateNarrative();

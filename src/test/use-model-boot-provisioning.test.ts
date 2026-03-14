@@ -4,14 +4,20 @@ import { useModelBootProvisioning } from "@/hooks/useModelBootProvisioning";
 
 const listeners = new Map<string, (event: { payload: unknown }) => void>();
 
-const { mockListen, mockGetStatus, mockGetProvisioningState, mockStartProvisioning, mockRetryFailedProvisioning } = vi.hoisted(() => ({
+const {
+  mockListen,
+  mockGetStatus,
+  mockGetProvisioningState,
+  mockStartProvisioning,
+  mockRetryFailedProvisioning,
+} = vi.hoisted(() => ({
   mockListen: vi.fn(
-  async (event: string, handler: (event: { payload: unknown }) => void) => {
-    listeners.set(event, handler);
-    return () => {
-      listeners.delete(event);
-    };
-  },
+    async (event: string, handler: (event: { payload: unknown }) => void) => {
+      listeners.set(event, handler);
+      return () => {
+        listeners.delete(event);
+      };
+    },
   ),
   mockGetStatus: vi.fn(),
   mockGetProvisioningState: vi.fn(),

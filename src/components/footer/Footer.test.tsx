@@ -47,7 +47,9 @@ describe("Footer debug indicators", () => {
 
     render(<Footer />);
 
-    expect(screen.queryByLabelText("footer-debug-model-indicators")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("footer-debug-model-indicators"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows STT/LLM/TTS indicator labels in debug mode", () => {

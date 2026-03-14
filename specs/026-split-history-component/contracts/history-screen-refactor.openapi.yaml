@@ -13,7 +13,7 @@ paths:
       summary: Retrieve history entries for screen rendering
       operationId: getHistoryEntries
       responses:
-        '200':
+        "200":
           description: History entries returned
 
   /history/entries/archive:
@@ -25,9 +25,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArchiveHistoryEntryRequest'
+              $ref: "#/components/schemas/ArchiveHistoryEntryRequest"
       responses:
-        '200':
+        "200":
           description: Entry archived
 
   /history/audio/file-path:
@@ -39,9 +39,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GetAudioFilePathRequest'
+              $ref: "#/components/schemas/GetAudioFilePathRequest"
       responses:
-        '200':
+        "200":
           description: Audio path resolved
 
   /history/qa/thread/get:
@@ -53,9 +53,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GetQaThreadRequest'
+              $ref: "#/components/schemas/GetQaThreadRequest"
       responses:
-        '200':
+        "200":
           description: QA thread detail returned
 
   /history/qa/thread/arm-answer:
@@ -67,9 +67,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArmQaAnswerThreadRequest'
+              $ref: "#/components/schemas/ArmQaAnswerThreadRequest"
       responses:
-        '200':
+        "200":
           description: Arming status returned
 
   /history/qa/thread/clear-answer-target:
@@ -77,7 +77,7 @@ paths:
       summary: Clear currently armed QA thread target
       operationId: clearQaAnswerThread
       responses:
-        '200':
+        "200":
           description: Target cleared
 
   /history/qa/submit-text-answer:
@@ -89,9 +89,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubmitQaTextAnswerRequest'
+              $ref: "#/components/schemas/SubmitQaTextAnswerRequest"
       responses:
-        '200':
+        "200":
           description: Answer accepted
 
   /history/qa/regenerate-questions:
@@ -103,9 +103,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegenerateQaQuestionsRequest'
+              $ref: "#/components/schemas/RegenerateQaQuestionsRequest"
       responses:
-        '200':
+        "200":
           description: Regeneration started/completed
 
   /history/qa/regenerate-narrative:
@@ -117,9 +117,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegenerateQaNarrativeRequest'
+              $ref: "#/components/schemas/RegenerateQaNarrativeRequest"
       responses:
-        '200':
+        "200":
           description: Narrative regeneration status returned
 
   /history/report-versions/list:
@@ -127,7 +127,7 @@ paths:
       summary: List report versions
       operationId: listReportVersions
       responses:
-        '200':
+        "200":
           description: Version summaries returned
 
   /history/report-versions/get:
@@ -135,7 +135,7 @@ paths:
       summary: Get report version content
       operationId: getReportVersion
       responses:
-        '200':
+        "200":
           description: Version returned
 
   /history/report-versions/create-llm:
@@ -143,7 +143,7 @@ paths:
       summary: Create LLM-derived report version
       operationId: createReportVersionFromLlm
       responses:
-        '200':
+        "200":
           description: Version created
 
   /history/report-versions/create-manual:
@@ -151,7 +151,7 @@ paths:
       summary: Create manual report version
       operationId: createReportVersionFromManual
       responses:
-        '200':
+        "200":
           description: Version created
 
   /history/report-versions/finalize:
@@ -159,7 +159,7 @@ paths:
       summary: Finalize report version
       operationId: finalizeReportVersion
       responses:
-        '200':
+        "200":
           description: Final version created
 
   /history/pass-on/submit:
@@ -167,7 +167,7 @@ paths:
       summary: Submit pass-on for selected final report
       operationId: submitPassOn
       responses:
-        '200':
+        "200":
           description: Pass-on status returned
 
 components:

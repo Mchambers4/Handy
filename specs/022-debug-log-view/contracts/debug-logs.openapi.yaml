@@ -19,7 +19,7 @@ paths:
           schema:
             type: array
             items:
-              $ref: '#/components/schemas/Severity'
+              $ref: "#/components/schemas/Severity"
             style: form
             explode: true
         - in: query
@@ -32,12 +32,12 @@ paths:
             style: form
             explode: true
       responses:
-        '200':
+        "200":
           description: Snapshot returned
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogsFeedSnapshot'
+                $ref: "#/components/schemas/LogsFeedSnapshot"
   /debug/logs/stream:
     get:
       summary: Subscribe to live debug log events
@@ -45,23 +45,23 @@ paths:
       description: |
         Represents an event-stream subscription (mapped to Tauri event/listener mechanics).
       responses:
-        '200':
+        "200":
           description: Event stream established
           content:
             text/event-stream:
               schema:
-                $ref: '#/components/schemas/DiagnosticEvent'
+                $ref: "#/components/schemas/DiagnosticEvent"
   /debug/logs/taxonomy:
     get:
       summary: Get current flat tag taxonomy
       operationId: getDebugLogTaxonomy
       responses:
-        '200':
+        "200":
           description: Taxonomy returned
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TagTaxonomy'
+                $ref: "#/components/schemas/TagTaxonomy"
 components:
   schemas:
     Severity:
@@ -78,7 +78,7 @@ components:
           format: int64
           description: Epoch milliseconds
         severity:
-          $ref: '#/components/schemas/Severity'
+          $ref: "#/components/schemas/Severity"
         tag:
           type: string
           description: Taxonomy-approved tag value; unknown source tags are normalized to uncategorized.
@@ -135,11 +135,11 @@ components:
         events:
           type: array
           items:
-            $ref: '#/components/schemas/DiagnosticEvent'
+            $ref: "#/components/schemas/DiagnosticEvent"
         available_severities:
           type: array
           items:
-            $ref: '#/components/schemas/Severity'
+            $ref: "#/components/schemas/Severity"
         available_tags:
           type: array
           items:

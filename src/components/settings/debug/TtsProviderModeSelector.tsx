@@ -10,15 +10,19 @@ interface TtsProviderModeSelectorProps {
   grouped?: boolean;
 }
 
-export const TtsProviderModeSelector: React.FC<TtsProviderModeSelectorProps> = ({
-  descriptionMode = "tooltip",
-  grouped = false,
-}) => {
+export const TtsProviderModeSelector: React.FC<
+  TtsProviderModeSelectorProps
+> = ({ descriptionMode = "tooltip", grouped = false }) => {
   const { t } = useTranslation();
-  const { getSetting, getTtsProviderSettings, updateTtsProviderSettings, refreshSettings } =
-    useSettings();
+  const {
+    getSetting,
+    getTtsProviderSettings,
+    updateTtsProviderSettings,
+    refreshSettings,
+  } = useSettings();
   const [mode, setMode] = useState<TtsProviderMode>(
-    (getSetting("tts_provider_mode") as TtsProviderMode | undefined) ?? "internal",
+    (getSetting("tts_provider_mode") as TtsProviderMode | undefined) ??
+      "internal",
   );
 
   useEffect(() => {

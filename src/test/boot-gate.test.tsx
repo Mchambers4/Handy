@@ -40,7 +40,10 @@ vi.mock("@/stores/settingsStore", () => ({
 
 vi.mock("@/components/onboarding/OnboardingFlow", () => ({
   default: ({ enabled }: { enabled: boolean }) => (
-    <div data-testid="onboarding-flow" data-enabled={enabled ? "true" : "false"} />
+    <div
+      data-testid="onboarding-flow"
+      data-enabled={enabled ? "true" : "false"}
+    />
   ),
 }));
 
@@ -66,8 +69,12 @@ describe("BootGate", () => {
 
     expect(screen.getByText("bootProvisioning.title")).toBeInTheDocument();
     expect(screen.getByText("bootProvisioning.subtitle")).toBeInTheDocument();
-    expect(screen.getByText("bootProvisioning.preparingTools")).toBeInTheDocument();
-    expect(screen.getByText("bootProvisioning.confirmIdentityTitle")).toBeInTheDocument();
+    expect(
+      screen.getByText("bootProvisioning.preparingTools"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("bootProvisioning.confirmIdentityTitle"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("bootProvisioning.confirmIdentityDescription"),
     ).toBeInTheDocument();
@@ -136,9 +143,14 @@ describe("BootGate", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "bootProvisioning.continue" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "bootProvisioning.continue" }),
+    );
 
     expect(onComplete).not.toHaveBeenCalled();
-    expect(screen.getByTestId("onboarding-flow")).toHaveAttribute("data-enabled", "true");
+    expect(screen.getByTestId("onboarding-flow")).toHaveAttribute(
+      "data-enabled",
+      "true",
+    );
   });
 });

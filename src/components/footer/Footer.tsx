@@ -45,7 +45,8 @@ const Footer: React.FC = () => {
   const { settings } = useSettings();
   const isDebugMode = settings?.debug_mode ?? false;
   const [version, setVersion] = React.useState<string>("");
-  const [agencyHealthTone, setAgencyHealthTone] = React.useState<IndicatorTone>("green");
+  const [agencyHealthTone, setAgencyHealthTone] =
+    React.useState<IndicatorTone>("green");
   const [indicators, setIndicators] = React.useState<DebugIndicator[]>([
     { id: "stt", tone: "yellow" },
     { id: "llm", tone: "yellow" },
@@ -53,11 +54,12 @@ const Footer: React.FC = () => {
   ]);
 
   const isAgencyMode =
-    settings?.tts_provider_mode === "external"
-    && settings?.post_process_provider_id === "custom";
+    settings?.tts_provider_mode === "external" &&
+    settings?.post_process_provider_id === "custom";
   const agencyName = settings?.agency?.trim() ?? "";
   const showAgencyName = isAgencyMode && agencyName.length > 0;
-  const healthUrl = (import.meta.env.BP_HEALTH_URL as string | undefined)?.trim() ?? "";
+  const healthUrl =
+    (import.meta.env.BP_HEALTH_URL as string | undefined)?.trim() ?? "";
 
   React.useEffect(() => {
     let mounted = true;
@@ -97,19 +99,25 @@ const Footer: React.FC = () => {
           {
             id: "stt",
             tone: statusToneFromLifecycle(
-              result.data.categories.find((category) => category.category === "stt")?.status,
+              result.data.categories.find(
+                (category) => category.category === "stt",
+              )?.status,
             ),
           },
           {
             id: "llm",
             tone: statusToneFromLifecycle(
-              result.data.categories.find((category) => category.category === "llm")?.status,
+              result.data.categories.find(
+                (category) => category.category === "llm",
+              )?.status,
             ),
           },
           {
             id: "tts",
             tone: statusToneFromLifecycle(
-              result.data.categories.find((category) => category.category === "tts")?.status,
+              result.data.categories.find(
+                (category) => category.category === "tts",
+              )?.status,
             ),
           },
         ];
@@ -210,14 +218,22 @@ const Footer: React.FC = () => {
           {!isDebugMode ? <UpdateChecker variant="availableOnly" /> : null}
 
           {isDebugMode ? (
-            <div className="flex items-center gap-3" aria-label="footer-debug-model-indicators">
+            <div
+              className="flex items-center gap-3"
+              aria-label="footer-debug-model-indicators"
+            >
               {indicators.map((indicator) => (
-                <div key={indicator.id} className="flex items-center gap-1.5 text-text/70">
+                <div
+                  key={indicator.id}
+                  className="flex items-center gap-1.5 text-text/70"
+                >
                   <span
                     aria-hidden="true"
                     className={`h-2 w-2 rounded-full ${indicatorDotClass(indicator.tone)}`}
                   />
-                  <span className="font-medium">{t(`footer.${indicator.id}`)}</span>
+                  <span className="font-medium">
+                    {t(`footer.${indicator.id}`)}
+                  </span>
                 </div>
               ))}
             </div>
@@ -231,7 +247,9 @@ const Footer: React.FC = () => {
                   className={`h-2 w-2 rounded-full ${indicatorDotClass(agencyHealthTone)}`}
                 />
               ) : null}
-              <span className="truncate" title={agencyName}>{agencyName}</span>
+              <span className="truncate" title={agencyName}>
+                {agencyName}
+              </span>
             </div>
           ) : null}
         </div>

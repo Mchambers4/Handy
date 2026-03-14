@@ -36,12 +36,10 @@ fn is_category_required(category: &ModelCategory) -> bool {
 }
 
 pub(crate) fn requires_provisioning(categories: &[CategoryState]) -> bool {
-    categories
-        .iter()
-        .any(|category| {
-            is_category_required(&category.category)
-                && category.status != CategoryLifecycleStatus::Ready
-        })
+    categories.iter().any(|category| {
+        is_category_required(&category.category)
+            && category.status != CategoryLifecycleStatus::Ready
+    })
 }
 
 pub(crate) fn categories_to_provision(categories: &[CategoryState]) -> Vec<ModelCategory> {

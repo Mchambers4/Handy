@@ -9,7 +9,8 @@ vi.mock("@/bindings", () => ({
   commands: {
     listArchivedHistoryEntries: (...args: unknown[]) =>
       mockListArchivedHistoryEntries(...args),
-    unarchiveHistoryEntry: (...args: unknown[]) => mockUnarchiveHistoryEntry(...args),
+    unarchiveHistoryEntry: (...args: unknown[]) =>
+      mockUnarchiveHistoryEntry(...args),
   },
 }));
 
@@ -35,7 +36,9 @@ describe("ArchiveSettings", () => {
     render(<ArchiveSettings />);
 
     await waitFor(() => {
-      expect(screen.getByText("No archived transcripts yet.")).toBeInTheDocument();
+      expect(
+        screen.getByText("No archived transcripts yet."),
+      ).toBeInTheDocument();
     });
 
     expect(mockListArchivedHistoryEntries).toHaveBeenCalledWith({

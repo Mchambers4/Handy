@@ -1,6 +1,4 @@
-use crate::managers::history::{
-    ArchivedListQuery, HistoryEntry, HistoryManager, PassOnEntry,
-};
+use crate::managers::history::{ArchivedListQuery, HistoryEntry, HistoryManager, PassOnEntry};
 use crate::tray::set_idle_like_tray_icon;
 use serde::{Deserialize, Serialize};
 use specta::Type;

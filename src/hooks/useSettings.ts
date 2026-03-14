@@ -2,10 +2,7 @@ import { useEffect } from "react";
 import { useSettingsStore } from "../stores/settingsStore";
 import type { AppSettings as Settings, AudioDevice } from "@/bindings";
 import { commands } from "@/bindings";
-import type {
-  TtsProviderMode,
-  TtsProviderSettings,
-} from "@/lib/types";
+import type { TtsProviderMode, TtsProviderSettings } from "@/lib/types";
 
 interface UseSettingsReturn {
   // State
@@ -100,9 +97,9 @@ export const useSettings = (): UseSettingsReturn => {
         external: response.data.external
           ? {
               endpoint:
-                response.data.external.tts_endpoint
-                ?? response.data.external.token_endpoint
-                ?? "",
+                response.data.external.tts_endpoint ??
+                response.data.external.token_endpoint ??
+                "",
               voiceName: response.data.external.voice_name ?? null,
               tokenApiKeyMasked:
                 response.data.external.token_api_key_masked ?? null,
@@ -135,9 +132,9 @@ export const useSettings = (): UseSettingsReturn => {
         external: response.data.external
           ? {
               endpoint:
-                response.data.external.tts_endpoint
-                ?? response.data.external.token_endpoint
-                ?? "",
+                response.data.external.tts_endpoint ??
+                response.data.external.token_endpoint ??
+                "",
               voiceName: response.data.external.voice_name ?? null,
               tokenApiKeyMasked:
                 response.data.external.token_api_key_masked ?? null,

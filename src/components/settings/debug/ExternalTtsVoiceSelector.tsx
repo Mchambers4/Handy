@@ -11,10 +11,9 @@ interface ExternalTtsVoiceSelectorProps {
 
 const DEFAULT_VOICE = "en-US-Ava:DragonHDLatestNeural";
 
-export const ExternalTtsVoiceSelector: React.FC<ExternalTtsVoiceSelectorProps> = ({
-  descriptionMode = "tooltip",
-  grouped = false,
-}) => {
+export const ExternalTtsVoiceSelector: React.FC<
+  ExternalTtsVoiceSelectorProps
+> = ({ descriptionMode = "tooltip", grouped = false }) => {
   const { t } = useTranslation();
   const { getTtsProviderSettings, updateTtsProviderSettings } = useSettings();
   const [voiceName, setVoiceName] = useState(DEFAULT_VOICE);
@@ -28,7 +27,8 @@ export const ExternalTtsVoiceSelector: React.FC<ExternalTtsVoiceSelectorProps> =
           return;
         }
 
-        const storedVoice = providerSettings.external?.voiceName ?? DEFAULT_VOICE;
+        const storedVoice =
+          providerSettings.external?.voiceName ?? DEFAULT_VOICE;
         setVoiceName(storedVoice);
       })
       .catch((error) => {

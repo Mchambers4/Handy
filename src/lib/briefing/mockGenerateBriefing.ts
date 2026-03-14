@@ -16,7 +16,8 @@ export type PassOnBriefing = {
   builtAt: number;
 };
 
-const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+const delay = (ms: number) =>
+  new Promise((resolve) => window.setTimeout(resolve, ms));
 
 const extractKeyword = (text: string) => {
   const normalized = text.toLowerCase();
@@ -94,7 +95,9 @@ export const mockGenerateBriefing = async (
   ];
 
   return {
-    headline: headlineByTheme[topTheme] ?? headlineByTheme["cross-shift recurring activity"],
+    headline:
+      headlineByTheme[topTheme] ??
+      headlineByTheme["cross-shift recurring activity"],
     bullets: bullets.slice(0, 6),
     watchForTonight,
     builtAt: Date.now(),

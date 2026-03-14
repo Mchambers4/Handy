@@ -17,7 +17,8 @@ type TtsModelInfo = {
 
 const TtsModelSelector: React.FC = () => {
   const { t } = useTranslation();
-  const { fetchModels, fetchSettings, selectModel, downloadModel } = useTtsModels();
+  const { fetchModels, fetchSettings, selectModel, downloadModel } =
+    useTtsModels();
   const {
     availableModels,
     selectedModel,
@@ -33,13 +34,22 @@ const TtsModelSelector: React.FC = () => {
 
   const refresh = React.useCallback(async () => {
     try {
-      const [models, settings] = await Promise.all([fetchModels(), fetchSettings()]);
+      const [models, settings] = await Promise.all([
+        fetchModels(),
+        fetchSettings(),
+      ]);
       setAvailableModels(models as TtsModelInfo[]);
       setSelectedModel(settings.selected_model_id ?? null);
     } catch (error) {
       setError(`${error}`);
     }
-  }, [fetchModels, fetchSettings, setAvailableModels, setSelectedModel, setError]);
+  }, [
+    fetchModels,
+    fetchSettings,
+    setAvailableModels,
+    setSelectedModel,
+    setError,
+  ]);
 
   React.useEffect(() => {
     refresh();
@@ -51,7 +61,10 @@ const TtsModelSelector: React.FC = () => {
     }
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
         setIsOpen(false);
       }
     };
@@ -79,16 +92,20 @@ const TtsModelSelector: React.FC = () => {
     }
   };
 
-  const currentModel = availableModels.find((model) => model.id === selectedModel);
+  const currentModel = availableModels.find(
+    (model) => model.id === selectedModel,
+  );
   const displayText = isDownloading
     ? t("ttsSelector.downloading")
-    : currentModel?.display_name ?? t("ttsSelector.notSelected");
+    : (currentModel?.display_name ?? t("ttsSelector.notSelected"));
 
   return (
     <>
       <div className="relative" ref={dropdownRef}>
         <ModelStatusButton
-          status={isDownloading ? "downloading" : currentModel ? "ready" : "unloaded"}
+          status={
+            isDownloading ? "downloading" : currentModel ? "ready" : "unloaded"
+          }
           displayText={displayText}
           isDropdownOpen={isOpen}
           onClick={() => setIsOpen((prev) => !prev)}

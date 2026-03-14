@@ -30,8 +30,12 @@ describe("ModelBundleStep error actions", () => {
       />,
     );
 
-    expect(screen.getByText("onboarding.modelBundle.errors.requestingUrl")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "onboarding.modelBundle.backToKey" }));
+    expect(
+      screen.getByText("onboarding.modelBundle.errors.requestingUrl"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "onboarding.modelBundle.backToKey" }),
+    );
     expect(onBackToKey).toHaveBeenCalledTimes(1);
   });
 
@@ -51,8 +55,12 @@ describe("ModelBundleStep error actions", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "onboarding.modelBundle.retry" }));
-    fireEvent.click(screen.getByRole("button", { name: "onboarding.modelBundle.redownload" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "onboarding.modelBundle.retry" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "onboarding.modelBundle.redownload" }),
+    );
 
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onRedownload).toHaveBeenCalledTimes(1);
@@ -74,6 +82,8 @@ describe("ModelBundleStep error actions", () => {
       />,
     );
 
-    expect(screen.getByText("onboarding.modelBundle.errors.extracting")).toBeInTheDocument();
+    expect(
+      screen.getByText("onboarding.modelBundle.errors.extracting"),
+    ).toBeInTheDocument();
   });
 });

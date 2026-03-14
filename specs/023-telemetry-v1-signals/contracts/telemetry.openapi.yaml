@@ -25,7 +25,7 @@ paths:
           schema:
             type: array
             items:
-              $ref: '#/components/schemas/Level'
+              $ref: "#/components/schemas/Level"
             style: form
             explode: true
         - in: query
@@ -34,7 +34,7 @@ paths:
           schema:
             type: array
             items:
-              $ref: '#/components/schemas/Stage'
+              $ref: "#/components/schemas/Stage"
             style: form
             explode: true
         - in: query
@@ -49,12 +49,12 @@ paths:
             type: integer
             minimum: 1
       responses:
-        '200':
+        "200":
           description: Filtered telemetry events in deterministic order
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TelemetryQueryResult'
+                $ref: "#/components/schemas/TelemetryQueryResult"
   /telemetry/sessions/{session_id}/export:
     get:
       summary: Export one session timeline
@@ -66,22 +66,22 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Pretty-printed JSON array payload for selected session
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/TelemetryEvent'
-        '404':
+                  $ref: "#/components/schemas/TelemetryEvent"
+        "404":
           description: Session not found
   /telemetry/events/clear:
     post:
       summary: Clear telemetry events
       operationId: telemetryClearEvents
       responses:
-        '204':
+        "204":
           description: Telemetry store cleared
 components:
   schemas:
@@ -130,7 +130,7 @@ components:
           - type: string
           - type: number
           - type: boolean
-          - type: 'null'
+          - type: "null"
     TelemetryEvent:
       type: object
       required:
@@ -151,25 +151,25 @@ components:
           format: int64
           description: Ingestion sequence for deterministic tie-break ordering
         level:
-          $ref: '#/components/schemas/Level'
+          $ref: "#/components/schemas/Level"
         event:
           type: string
           example: session_started
         stage:
-          $ref: '#/components/schemas/Stage'
+          $ref: "#/components/schemas/Stage"
         outcome:
-          $ref: '#/components/schemas/Outcome'
+          $ref: "#/components/schemas/Outcome"
         session_id:
           type: string
           nullable: true
         entity_ids:
-          $ref: '#/components/schemas/TelemetryEntityIds'
+          $ref: "#/components/schemas/TelemetryEntityIds"
         duration_ms:
           type: integer
         error:
-          $ref: '#/components/schemas/TelemetryError'
+          $ref: "#/components/schemas/TelemetryError"
         context:
-          $ref: '#/components/schemas/SafeContext'
+          $ref: "#/components/schemas/SafeContext"
       examples:
         sessionStarted:
           value:
@@ -217,7 +217,7 @@ components:
         events:
           type: array
           items:
-            $ref: '#/components/schemas/TelemetryEvent'
+            $ref: "#/components/schemas/TelemetryEvent"
         total:
           type: integer
           minimum: 0

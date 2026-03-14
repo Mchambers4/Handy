@@ -142,7 +142,8 @@ impl TtsManager {
     }
 
     fn signal_playback_cancel(&self) {
-        self.playback_cancel_generation.fetch_add(1, Ordering::SeqCst);
+        self.playback_cancel_generation
+            .fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn cancel_in_flight_playback(&self) {

@@ -13,34 +13,34 @@ paths:
       summary: Get startup model boot readiness snapshot
       operationId: model_boot_status
       responses:
-        '200':
+        "200":
           description: Boot readiness state
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BootStatus'
+                $ref: "#/components/schemas/BootStatus"
   /model-boot/provisioning/start:
     post:
       summary: Start provisioning session if needed and not already running
       operationId: start_model_provisioning
       responses:
-        '202':
+        "202":
           description: Provisioning accepted or already in progress
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StartProvisioningResponse'
+                $ref: "#/components/schemas/StartProvisioningResponse"
   /model-boot/provisioning/state:
     get:
       summary: Get latest provisioning state for current boot session
       operationId: get_model_provisioning_state
       responses:
-        '200':
+        "200":
           description: Provisioning state snapshot
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProvisioningState'
+                $ref: "#/components/schemas/ProvisioningState"
 components:
   schemas:
     Category:
@@ -59,9 +59,9 @@ components:
         - status
       properties:
         category:
-          $ref: '#/components/schemas/Category'
+          $ref: "#/components/schemas/Category"
         status:
-          $ref: '#/components/schemas/CategoryLifecycleStatus'
+          $ref: "#/components/schemas/CategoryLifecycleStatus"
         progressPercent:
           type: number
           format: double
@@ -91,13 +91,13 @@ components:
         requiresProvisioning:
           type: boolean
         bootPhase:
-          $ref: '#/components/schemas/BootPhase'
+          $ref: "#/components/schemas/BootPhase"
         categories:
           type: array
           minItems: 3
           maxItems: 3
           items:
-            $ref: '#/components/schemas/CategoryState'
+            $ref: "#/components/schemas/CategoryState"
         activeSessionId:
           type: string
           nullable: true
@@ -111,13 +111,13 @@ components:
         sessionId:
           type: string
         bootPhase:
-          $ref: '#/components/schemas/BootPhase'
+          $ref: "#/components/schemas/BootPhase"
         categories:
           type: array
           minItems: 3
           maxItems: 3
           items:
-            $ref: '#/components/schemas/CategoryState'
+            $ref: "#/components/schemas/CategoryState"
         canRetry:
           type: boolean
     StartProvisioningResponse:
@@ -138,4 +138,4 @@ x-events:
   - name: model-provisioning-state-changed
     description: Emitted whenever aggregate provisioning state changes.
     payload:
-      $ref: '#/components/schemas/ProvisioningState'
+      $ref: "#/components/schemas/ProvisioningState"

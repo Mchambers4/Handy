@@ -117,7 +117,9 @@ export const useDebugLogStore = create<DebugLogStore>((set, get) => ({
         if (state.collapsedSessionIds.includes(sessionId)) {
           return state;
         }
-        return { collapsedSessionIds: [...state.collapsedSessionIds, sessionId] };
+        return {
+          collapsedSessionIds: [...state.collapsedSessionIds, sessionId],
+        };
       }
 
       return {

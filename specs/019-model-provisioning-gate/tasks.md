@@ -124,8 +124,8 @@
 **Purpose**: Finalize quality, regressions, and documentation.
 
 - [x] T047 [P] Ensure production debug-only dropdown behavior remains unchanged in src/components/footer/Footer.tsx
-- [x] T048 [P] Add/refresh selector visibility regression tests in src/components/llm-model-selector/__tests__/LlmModelSelector.test.tsx
-- [x] T049 [P] Add/refresh selector visibility regression tests in src/components/tts-model-selector/__tests__/TtsModelSelector.test.tsx
+- [x] T048 [P] Add/refresh selector visibility regression tests in src/components/llm-model-selector/**tests**/LlmModelSelector.test.tsx
+- [x] T049 [P] Add/refresh selector visibility regression tests in src/components/tts-model-selector/**tests**/TtsModelSelector.test.tsx
 - [x] T050 Run backend regression suite for provisioning changes in src-tauri/src/managers/model_boot_tests.rs
 - [x] T051 Run frontend regression suite for boot gate and footer behavior in src/test/
 - [x] T052 Update feature quickstart verification notes in specs/019-model-provisioning-gate/quickstart.md

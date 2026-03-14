@@ -89,7 +89,7 @@ describe("pass-on status flow", () => {
         onCopyContent={vi.fn()}
         getAudioUrl={vi.fn().mockResolvedValue(null)}
         deleteAudio={vi.fn().mockResolvedValue(undefined)}
-      />, 
+      />,
     );
 
     await waitFor(() => {
@@ -165,7 +165,7 @@ describe("pass-on status flow", () => {
         onCopyContent={vi.fn()}
         getAudioUrl={vi.fn().mockResolvedValue(null)}
         deleteAudio={vi.fn().mockResolvedValue(undefined)}
-      />, 
+      />,
     );
 
     const sendButton = await screen.findByTestId("send-pass-on-56");

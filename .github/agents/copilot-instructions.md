@@ -3,6 +3,7 @@
 Auto-generated from all feature plans. Last updated: 2026-02-05
 
 ## Active Technologies
+
 - Rust (stable, Tauri 2 backend), TypeScript/React (Vite frontend) + Tauri state + events, existing model managers (`model.rs`, `llm_models.rs`), existing Q&A manager (`qa.rs`), existing settings store (`settings.rs`), Piper CLI subprocess integration (018-piper-tts-playback)
 - App data filesystem for models and temp WAV files; existing tauri-plugin-store-backed settings persistence (018-piper-tts-playback)
 - Rust (Tauri 2 backend, edition 2021), TypeScript + React (Vite frontend) + Tauri 2, tauri-specta, reqwest, tokio, futures-util, tauri-plugin-store, existing `ModelManager`/`LlmModelManager`/`TtsManager` (019-model-provisioning-gate)
@@ -69,10 +70,10 @@ cargo test; cargo clippy
 Rust (edition 2021), TypeScript ~5.6, React 18.3, Tauri 2.9.1: Follow standard conventions
 
 ## Recent Changes
+
 - 026-split-history-component: Added TypeScript 5.6 + React 18 frontend, Rust 2021 backend (unchanged in this pass) + React, react-i18next, Zustand, Tauri API/event bridge, existing UI components (`Button`, `AudioPlayer`)
 - 025-officer-review-finalize: Added Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, SQLite persistence layer in backend history manager, serde/specta bindings, React hooks/stores, i18next UI localization
 - 024-model-bundle-onboarding: Added Rust 2021 (Tauri backend), TypeScript + React (Vite frontend) + Tauri command/event system, reqwest networking, zip archive handling in backend, serde/specta bindings, Zustand onboarding state, i18next UI localization
-
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

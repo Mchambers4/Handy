@@ -9,9 +9,9 @@ export const LocalLlmHello: React.FC = () => {
   const { t } = useTranslation();
   const [output, setOutput] = useState("");
   const [meta, setMeta] = useState("");
-  const [status, setStatus] = useState<"idle" | "running" | "success" | "error">(
-    "idle",
-  );
+  const [status, setStatus] = useState<
+    "idle" | "running" | "success" | "error"
+  >("idle");
   const [error, setError] = useState<string | null>(null);
 
   const statusLabel = useMemo(() => {
@@ -68,12 +68,7 @@ export const LocalLlmHello: React.FC = () => {
         layout="horizontal"
       >
         <div className="flex flex-col items-end gap-1">
-          <Button
-            type="button"
-            onClick={handleRun}
-            disabled={isBusy}
-            size="sm"
-          >
+          <Button type="button" onClick={handleRun} disabled={isBusy} size="sm">
             {t("settings.debug.localLlmHello.runButton")}
           </Button>
           {statusLabel && (
@@ -92,9 +87,7 @@ export const LocalLlmHello: React.FC = () => {
         copyable={true}
       />
 
-      {meta && (
-        <div className="px-4 text-xs text-mid-gray">{meta}</div>
-      )}
+      {meta && <div className="px-4 text-xs text-mid-gray">{meta}</div>}
 
       {showError && (
         <div className="px-4 text-xs text-red-500">

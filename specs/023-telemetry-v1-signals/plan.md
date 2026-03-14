@@ -30,6 +30,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 Pre-Phase-0 gate result: **PASS (no explicit constitutional constraints to violate)**
 
 Operational gates applied for this feature:
+
 - Maintain existing Tauri manager/command/event architecture (no separate telemetry service).
 - Preserve i18n compliance for any new UI-visible strings.
 - Enforce privacy constraints from spec (no transcript/Q&A/prompt/identity/full-path logging).
@@ -112,9 +113,9 @@ Post-Phase-1 gate result: **PASS**
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-| --------- | ---------- | ------------------------------------ |
-| None | No constitutional violations requiring exemptions | N/A |
+| Violation | Why Needed                                        | Simpler Alternative Rejected Because |
+| --------- | ------------------------------------------------- | ------------------------------------ |
+| None      | No constitutional violations requiring exemptions | N/A                                  |
 
 ## Final Implementation Notes
 
@@ -127,10 +128,10 @@ Post-Phase-1 gate result: **PASS**
 ## Gate Outcomes (Phase 6)
 
 - Backend telemetry-focused verification: PASS
-    - `cargo test --test retention_persistence --test query_ordering --test privacy_redaction --test schema_conformance`
+  - `cargo test --test retention_persistence --test query_ordering --test privacy_redaction --test schema_conformance`
 - Frontend lint verification: PASS
-    - `bun run lint`
+  - `bun run lint`
 - Frontend full test suite: FAIL (known environment/runtime instability)
-    - `bun run test` reported unhandled worker error (`Error: Terminating worker thread`) despite majority passing tests.
+  - `bun run test` reported unhandled worker error (`Error: Terminating worker thread`) despite majority passing tests.
 
 Overall feature status: implementation complete for US1/US2/US3 with documented verification evidence and remaining non-feature-blocking frontend test-run instability captured for follow-up.

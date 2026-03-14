@@ -19,13 +19,13 @@ use specta::Type;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
 use crate::settings::{
     self, get_settings, ClipboardHandling, KeyboardImplementation, LLMPrompt, OverlayPosition,
     PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_PROVIDER_ID,
     EXTERNAL_POST_PROCESS_PROVIDER_ID, INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
 use crate::tray;
 
 // Note: Commands are accessed via shortcut::handy_keys:: in lib.rs
@@ -800,7 +800,10 @@ pub fn change_post_process_qa_enabled_setting(app: AppHandle, enabled: bool) -> 
 
 #[tauri::command]
 #[specta::specta]
-pub fn change_auto_ai_pipeline_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+pub fn change_auto_ai_pipeline_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     let _ = enabled;
     settings.auto_ai_pipeline_enabled = false;
