@@ -232,7 +232,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     let qa_manager = Arc::new(QAManager::new(app_handle, key_service.clone()).expect("Failed to initialize QA manager"));
 
-    let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle));
+    let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle ,key_service.clone()));
 
     let tts_manager =
         Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));

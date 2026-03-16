@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use tauri::Manager;
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
+use std::sync::Arc;
+use crate::managers::key_service::KeyService;
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -121,10 +123,11 @@ pub struct PassOnStatusUpdatedPayload {
 pub struct ReportVersionsManager {
     app_handle: Option<AppHandle>,
     db_path: PathBuf,
+    key_service: Arc<KeyService>,
 }
 
 impl ReportVersionsManager {
-    pub fn new(app_handle: &AppHandle) -> Self {
+    pub fn new(app_handle: &AppHandle, key_service: Arc<KeyService>) -> Self {
         let db_path = app_handle
             .path()
             .app_data_dir()
@@ -134,6 +137,7 @@ impl ReportVersionsManager {
         Self {
             app_handle: Some(app_handle.clone()),
             db_path,
+            key_service,
         }
     }
 
@@ -142,11 +146,12 @@ impl ReportVersionsManager {
         Self {
             app_handle: None,
             db_path,
+            key_service: Arc::new(KeyService::initialize().expect("Failed to initialize key service for tests")),
         }
     }
 
     fn get_connection(&self) -> Result<Connection> {
-        Ok(Connection::open(&self.db_path)?)
+        Ok(crate::managers::key_service::open_encrypted_db(&self.db_path, &self.key_service)?)
     }
 
     fn now_unix_ms() -> i64 {
