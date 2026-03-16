@@ -31,6 +31,7 @@ use managers::debug_logs::{
 use managers::history::HistoryManager;
 use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::key_service::KeyService;
 use managers::model_boot::ModelBootManager;
 use managers::model_bundle::ModelBundleManager;
 use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
@@ -220,12 +221,19 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         TranscriptionManager::new(app_handle, model_manager.clone())
             .expect("Failed to initialize transcription manager"),
     );
+    let key_service = Arc::new(
+        KeyService::initialize().expect("Failed to initialize key service"),
+    );
     let history_manager =
-        Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+        Arc::new(HistoryManager::new(app_handle, key_service.clone()).expect("Failed to initialize history manager"));
+    
     let _ = history_manager.get_first_needs_attention_entry();
     let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
+
     let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+
     let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle));
+
     let tts_manager =
         Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
     let model_boot_manager = Arc::new(
@@ -255,6 +263,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(model_boot_manager.clone());
     app_handle.manage(qa_answer_state);
     app_handle.manage(active_thread_state);
+    app_handle.manage(key_service.clone());
 
     let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
         level: DebugLogSeverity::Info,

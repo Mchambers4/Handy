@@ -12,6 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
+use crate::managers::key_service::{KeyService, open_encrypted_db};
 
 use crate::audio_toolkit::save_wav_file;
 
@@ -183,6 +184,7 @@ pub struct HistoryManager {
     app_handle: AppHandle,
     recordings_dir: PathBuf,
     db_path: PathBuf,
+    key_service: Arc<KeyService>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -221,7 +223,7 @@ impl HistoryManager {
         text.trim().to_string()
     }
 
-    pub fn new(app_handle: &AppHandle) -> Result<Self> {
+    pub fn new(app_handle: &AppHandle, key_service: Arc<KeyService>) -> Result<Self> {
         // Create recordings directory in app data dir
         let app_data_dir = app_handle.path().app_data_dir()?;
         let recordings_dir = app_data_dir.join("recordings");
@@ -237,6 +239,7 @@ impl HistoryManager {
             app_handle: app_handle.clone(),
             recordings_dir,
             db_path,
+            key_service,
         };
 
         // Initialize database and run migrations synchronously
@@ -248,7 +251,7 @@ impl HistoryManager {
     fn init_database(&self) -> Result<()> {
         info!("Initializing database at {:?}", self.db_path);
 
-        let mut conn = Connection::open(&self.db_path)?;
+        let mut conn = open_encrypted_db(&self.db_path, &self.key_service)?;
 
         // Handle migration from tauri-plugin-sql to rusqlite_migration
         // tauri-plugin-sql used _sqlx_migrations table, rusqlite_migration uses user_version pragma
@@ -263,14 +266,14 @@ impl HistoryManager {
 
         // Get current version before migration
         let version_before: i32 =
-            conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            conn.pragma_query_value(None, "user_version", |row: &rusqlite::Row| row.get(0))?;
         debug!("Database version before migration: {}", version_before);
 
         // Apply any pending migrations
         migrations.to_latest(&mut conn)?;
 
         // Get version after migration
-        let version_after: i32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        let version_after: i32 = conn.pragma_query_value(None, "user_version", |row: &rusqlite::Row| row.get(0))?;
 
         if version_after > version_before {
             info!(
@@ -342,7 +345,7 @@ impl HistoryManager {
     }
 
     fn get_connection(&self) -> Result<Connection> {
-        Ok(Connection::open(&self.db_path)?)
+        Ok(open_encrypted_db(&self.db_path, &self.key_service)?)
     }
 
     /// Save a transcription to history (both database and WAV file)
