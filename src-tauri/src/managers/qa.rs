@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
+use std::sync::Arc;
+use crate::managers::key_service::KeyService;
 
 use crate::local_llm::LlmQuestionItem;
 use crate::managers::debug_logs::{
@@ -128,11 +130,13 @@ pub struct QaThreadRecord {
 pub struct QAManager {
     app_handle: Option<AppHandle>,
     db_path: PathBuf,
+    key_service: Arc<crate::managers::key_service::KeyService>,
 }
 
 pub struct QaAnswerState {
     active_thread_id: Mutex<Option<String>>,
     thread_audio_modes: Mutex<HashMap<String, QaSessionAudioMode>>,
+    
 }
 
 pub struct ActiveThreadState {
@@ -246,13 +250,14 @@ impl ActiveThreadState {
 }
 
 impl QAManager {
-    pub fn new(app_handle: &AppHandle) -> Result<Self> {
+    pub fn new(app_handle: &AppHandle, key_service:Arc<crate::managers::key_service::KeyService>) -> Result<Self> {
         let app_data_dir = app_handle.path().app_data_dir()?;
         let db_path = app_data_dir.join("history.db");
 
         Ok(Self {
             app_handle: Some(app_handle.clone()),
             db_path,
+            key_service,
         })
     }
 
@@ -265,7 +270,7 @@ impl QAManager {
     }
 
     fn get_connection(&self) -> Result<Connection> {
-        Ok(Connection::open(&self.db_path)?)
+        Ok(crate::managers::key_service::open_encrypted_db(&self.db_path, &self.key_service)?)
     }
 
     fn timestamp_to_string(timestamp: i64) -> String {

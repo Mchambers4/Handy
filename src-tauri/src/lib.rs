@@ -230,7 +230,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let _ = history_manager.get_first_needs_attention_entry();
     let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
 
-    let qa_manager = Arc::new(QAManager::new(app_handle).expect("Failed to initialize QA manager"));
+    let qa_manager = Arc::new(QAManager::new(app_handle, key_service.clone()).expect("Failed to initialize QA manager"));
 
     let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle));
 
