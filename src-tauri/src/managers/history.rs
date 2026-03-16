@@ -153,6 +153,15 @@ static MIGRATIONS: &[M] = &[
     ),
     M::up("ALTER TABLE transcription_history ADD COLUMN transcript_clean TEXT;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN transcript_json TEXT;"),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS encryption_metadata (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            key_version INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            last_verified_at TEXT
+        );",
+    ),
+    M::up("ALTER TABLE transcription_history ADD COLUMN wrapped_dek BLOB;"),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
