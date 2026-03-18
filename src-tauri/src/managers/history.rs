@@ -13,6 +13,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 use crate::managers::key_service::{KeyService, open_encrypted_db};
+use crate::audio_toolkit::wav_to_bytes;
+use crate::managers::recording_crypto::encrypt_recording;
+use zeroize::Zeroize;
 
 use crate::audio_toolkit::save_wav_file;
 
@@ -366,15 +369,33 @@ impl HistoryManager {
         post_process_prompt: Option<String>,
     ) -> Result<i64> {
         let timestamp = Utc::now().timestamp();
-        let file_name = format!("bp-{}.wav", timestamp);
+        let file_name = format!("bp-{}.bpaud", timestamp);
         let title = self.format_timestamp_title(timestamp);
         let transcription_text = Self::format_transcript_text(timestamp, &transcription_text);
         let post_processed_text =
             post_processed_text.map(|text| Self::format_transcript_text(timestamp, &text));
 
         // Save WAV file
-        let file_path = self.recordings_dir.join(&file_name);
-        save_wav_file(file_path, &audio_samples).await?;
+        // Get WAV bytes in memory
+        let wav_bytes = wav_to_bytes(&audio_samples)?;
+
+        // Generate DEK
+        let (mut plaintext_dek, wrapped_dek) = self.key_service.generate_wrapped_dek()
+            .map_err(|e| anyhow::anyhow!("Failed to generate DEK: {:?}", e))?;
+
+        // Encrypt recording
+        let entry_id_str = timestamp.to_string();
+        let encrypted = encrypt_recording(&wav_bytes, &plaintext_dek, 1u16, &entry_id_str)
+            .map_err(|e| anyhow::anyhow!("Failed to encrypt recording: {:?}", e))?;
+
+        // Zeroize DEK
+        plaintext_dek.zeroize();
+
+        // Write encrypted file atomically
+        let tmp_path = self.recordings_dir.join(format!("bp-{}.bpaud.tmp", timestamp));
+        let final_path = self.recordings_dir.join(&file_name);
+        std::fs::write(&tmp_path, &encrypted)?;
+        std::fs::rename(&tmp_path, &final_path)?;
 
         // Save to database
         let entry_id = self.save_to_database(
@@ -384,6 +405,7 @@ impl HistoryManager {
             transcription_text,
             post_processed_text,
             post_process_prompt,
+            wrapped_dek,
         )?;
 
         // Clean up old entries
@@ -442,6 +464,8 @@ impl HistoryManager {
         transcription_text: String,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
+        wrapped_dek: Vec<u8>,
+    
     ) -> Result<i64> {
         let conn = self.get_connection()?;
         conn.execute(
@@ -460,8 +484,9 @@ impl HistoryManager {
                 sync_status,
                 sync_attempts,
                 last_sync_at,
-                last_sync_error
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                last_sync_error,
+                wrapped_dek
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 file_name,
                 timestamp,
@@ -477,7 +502,8 @@ impl HistoryManager {
                 "pending",
                 0,
                 Option::<i64>::None,
-                Option::<String>::None
+                Option::<String>::None,
+                wrapped_dek,
             ],
         )?;
 

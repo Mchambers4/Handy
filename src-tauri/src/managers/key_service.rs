@@ -29,6 +29,14 @@ impl From<keyring::Error> for KeyServiceError {
 pub enum CryptoError {
     InvalidWrappedKey,
     EncryptionError,
+    InvalidContainer,
+    UnsupportedVersion,
+}
+
+impl From<chacha20poly1305::Error> for CryptoError {
+    fn from(_: chacha20poly1305::Error) -> Self {
+        CryptoError::EncryptionError
+    }
 }
 
 pub struct KeyService {
