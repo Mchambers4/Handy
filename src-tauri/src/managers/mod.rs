@@ -13,7 +13,6 @@ pub mod report_versions;
 pub mod transcription;
 pub mod tts;
 pub mod key_service;
-
 #[cfg(test)]
 mod model_boot_tests;
 
