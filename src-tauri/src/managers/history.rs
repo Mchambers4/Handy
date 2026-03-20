@@ -165,6 +165,12 @@ static MIGRATIONS: &[M] = &[
         );",
     ),
     M::up("ALTER TABLE transcription_history ADD COLUMN wrapped_dek BLOB;"),
+    M::up(
+        "CREATE TABLE IF NOT EXISTS qa_audio_dek_cache (
+            cache_key TEXT PRIMARY KEY,
+            wrapped_dek BLOB NOT NULL
+        );"
+    ),
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -887,7 +893,7 @@ impl HistoryManager {
     
         let dek = key_service.unwrap_dek(&wrapped_dek)
             .map_err(|e| anyhow::anyhow!("Failed to unwrap DEK: {:?}", e))?;
-        
+
         let wav_bytes = crate::managers::recording_crypto::decrypt_recording(&container, &dek, &timestamp.to_string())
         .map_err(|e| anyhow::anyhow!("Failed to decrypt recording: {:?}", e))?;
     

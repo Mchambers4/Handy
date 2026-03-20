@@ -20,6 +20,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
+use zeroize::Zeroize;
 
 const TRUSTED_TTS_DOWNLOAD_HOSTS: [&str; 2] = ["blob.handy.computer", "huggingface.co"];
 
@@ -95,6 +96,10 @@ pub struct TtsManager {
     qa_prefetch_in_progress: Mutex<HashSet<String>>,
     qa_prefetch_delete_after_complete: Mutex<HashSet<String>>,
     qa_prefetch_worker_active: AtomicBool,
+    key_service: Arc<crate::managers::key_service::KeyService>,
+    qa_manager: Arc<crate::managers::qa::QAManager>,
+
+
 }
 
 impl TtsManager {
@@ -661,7 +666,7 @@ impl TtsManager {
     }
 
     fn qa_audio_cache_path_for_key(&self, cache_key: &str) -> PathBuf {
-        self.qa_audio_cache_dir.join(format!("{}.wav", cache_key))
+        self.qa_audio_cache_dir.join(format!("{}.bpaud", cache_key))
     }
 
     fn mark_qa_audio_in_progress(&self, cache_key: &str) -> bool {
@@ -767,14 +772,30 @@ impl TtsManager {
                 .synthesize_external_question_audio_for_prefetch(&job.question)
                 .await;
 
-            if let Ok(bytes) = synthesis_result {
-                if let Err(err) = fs::write(&cache_path, &bytes) {
-                    debug!(
-                        "QA prefetch cache write failed: key={} error={}",
-                        job.cache_key, err
-                    );
+
+
+
+
+
+                if let Ok(bytes) = synthesis_result {
+                    if let Ok((mut plaintext_dek, wrapped_dek)) = self.key_service.generate_wrapped_dek() {
+                        if let Ok(encrypted) = crate::managers::recording_crypto::encrypt_recording(
+                            &bytes, &plaintext_dek, 1u16, &job.cache_key,
+                        ) {
+                            plaintext_dek.zeroize();
+                            let tmp_path = cache_path.with_extension("bpaud.tmp");
+                            if fs::write(&tmp_path, &encrypted).is_ok() {
+                                let _ = fs::rename(&tmp_path, &cache_path);
+                                let _ = self.qa_manager.store_qa_audio_wrapped_dek(&job.cache_key, &wrapped_dek);
+                            }
+                        }
+                    }
                 }
-            }
+
+
+
+
+
 
             self.clear_qa_audio_in_progress(&job.cache_key);
 
@@ -860,10 +881,30 @@ impl TtsManager {
                     });
                     self.clear_qa_audio_in_progress(&cache_key);
 
+
+
+
+
+
+
+
                     let bytes = synthesis_result?;
-                    fs::write(&cache_path, &bytes).map_err(|err| {
-                        anyhow::anyhow!("synthesis: failed writing cached question WAV ({})", err)
-                    })?;
+                    if let Ok((mut plaintext_dek, wrapped_dek)) = self.key_service.generate_wrapped_dek() {
+                        if let Ok(encrypted) = crate::managers::recording_crypto::encrypt_recording(
+                            &bytes, &plaintext_dek, 1u16, &cache_key,
+                        ) {
+                            plaintext_dek.zeroize();
+                            let tmp_path = cache_path.with_extension("bpaud.tmp");
+                            fs::write(&tmp_path, &encrypted).map_err(|err| {
+                                anyhow::anyhow!("synthesis: failed writing cached question WAV ({})", err)
+                            })?;
+                            fs::rename(&tmp_path, &cache_path).map_err(|err| {
+                                anyhow::anyhow!("synthesis: failed renaming cached question WAV ({})", err)
+                            })?;
+                            let _ = self.qa_manager.store_qa_audio_wrapped_dek(&cache_key, &wrapped_dek);
+                        }
+                    }
+
                 } else {
                     let _ = self.wait_for_qa_audio_ready(&cache_key, 20_000);
                 }
@@ -876,8 +917,51 @@ impl TtsManager {
             ));
         }
 
-        self.play_audio_file(&cache_path, settings.selected_output_device, 1.0)
-            .map_err(|err| anyhow::anyhow!("playback: {}", err))
+       // Decrypt the cached audio before playback
+        let encrypted = fs::read(&cache_path)
+        .map_err(|err| anyhow::anyhow!("playback: failed reading cached audio ({})", err))?;
+
+        let wrapped_dek = self.qa_manager
+        .get_qa_audio_wrapped_dek(&cache_key)
+        .map_err(|err| anyhow::anyhow!("playback: failed getting wrapped DEK ({})", err))?
+        .ok_or_else(|| anyhow::anyhow!("playback: no DEK found for cache key"))?;
+
+        let dek = self.key_service.unwrap_dek(&wrapped_dek)
+        .map_err(|err| anyhow::anyhow!("playback: failed unwrapping DEK ({:?})", err))?;
+
+        let wav_bytes = crate::managers::recording_crypto::decrypt_recording(&encrypted, &dek, &cache_key)
+        .map_err(|err| anyhow::anyhow!("playback: failed decrypting cached audio ({:?})", err))?;
+
+        let tmp_path = std::env::temp_dir().join(format!("handy-tts-qa-{}.wav", cache_key));
+        fs::write(&tmp_path, &wav_bytes)
+        .map_err(|err| anyhow::anyhow!("playback: failed writing temp WAV ({})", err))?;
+
+        let result = self.play_audio_file(&tmp_path, settings.selected_output_device, 1.0)
+        .map_err(|err| anyhow::anyhow!("playback: {}", err));
+        let _ = fs::remove_file(&tmp_path);
+        result
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     }
 
     pub fn delete_question_audio_cache(&self, thread_id: &str, question: &str) {
@@ -926,7 +1010,7 @@ impl TtsManager {
         Ok(())
     }
 
-    pub fn new(app_handle: &AppHandle) -> Result<Self> {
+    pub fn new(app_handle: &AppHandle, key_service: Arc<crate::managers::key_service::KeyService>, qa_manager: Arc<crate::managers::qa::QAManager>) -> Result<Self> {
         let app_data_dir = app_handle
             .path()
             .app_data_dir()
@@ -985,6 +1069,8 @@ impl TtsManager {
             qa_prefetch_in_progress: Mutex::new(HashSet::new()),
             qa_prefetch_delete_after_complete: Mutex::new(HashSet::new()),
             qa_prefetch_worker_active: AtomicBool::new(false),
+            key_service: key_service.clone(),
+            qa_manager: qa_manager.clone(),
         };
 
         manager.update_download_status()?;
@@ -1002,6 +1088,8 @@ impl TtsManager {
             qa_prefetch_in_progress: manager.qa_prefetch_in_progress,
             qa_prefetch_delete_after_complete: manager.qa_prefetch_delete_after_complete,
             qa_prefetch_worker_active: manager.qa_prefetch_worker_active,
+            key_service: manager.key_service, 
+            qa_manager: manager.qa_manager, 
         })
     }
 

@@ -236,7 +236,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle ,key_service.clone()));
 
     let tts_manager =
-        Arc::new(TtsManager::new(app_handle).expect("Failed to initialize TTS manager"));
+        Arc::new(TtsManager::new(app_handle, key_service.clone(), qa_manager.clone()).expect("Failed to initialize TTS manager"));
     let model_boot_manager = Arc::new(
         ModelBootManager::new(
             app_handle,

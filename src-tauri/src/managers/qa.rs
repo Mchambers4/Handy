@@ -259,6 +259,12 @@ impl QAManager {
             db_path,
             key_service,
         })
+
+        
+
+
+
+
     }
 
     #[cfg(test)]
@@ -854,4 +860,30 @@ impl QAManager {
 
         Ok(())
     }
+
+    pub fn store_qa_audio_wrapped_dek(&self, cache_key: &str, wrapped_dek: &[u8]) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "INSERT OR REPLACE INTO qa_audio_dek_cache (cache_key, wrapped_dek) VALUES (?1, ?2)",
+            rusqlite::params![cache_key, wrapped_dek],
+        )?;
+        Ok(())
+    }
+    
+    pub fn get_qa_audio_wrapped_dek(&self, cache_key: &str) -> Result<Option<Vec<u8>>> {
+        let conn = self.get_connection()?;
+        conn.query_row(
+            "SELECT wrapped_dek FROM qa_audio_dek_cache WHERE cache_key = ?1",
+            rusqlite::params![cache_key],
+            |row| row.get(0),
+        ).optional().map_err(Into::into)
+    }
+
+
+
+
+
+
+
+
 }
