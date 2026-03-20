@@ -17,7 +17,7 @@ use crate::audio_toolkit::wav_to_bytes;
 use crate::managers::recording_crypto::encrypt_recording;
 use zeroize::Zeroize;
 
-use crate::audio_toolkit::save_wav_file;
+
 
 /// Database migrations for transcription history.
 /// Each migration is applied in order. The library tracks which migrations
@@ -435,13 +435,42 @@ impl HistoryManager {
             )
             .optional()?;
 
-        let file_name = format!("bp-{}.wav", Utc::now().timestamp());
-        let file_path = self.recordings_dir.join(&file_name);
-        save_wav_file(file_path, &audio_samples).await?;
+
+
+
+
+
+
+            let timestamp = Utc::now().timestamp();
+            let file_name = format!("bp-{}.bpaud", timestamp);
+            
+            let wav_bytes = wav_to_bytes(&audio_samples)?;
+            
+            let (mut plaintext_dek, wrapped_dek) = self.key_service.generate_wrapped_dek()
+                .map_err(|e| anyhow::anyhow!("Failed to generate DEK: {:?}", e))?;
+            
+            let entry_id_str = timestamp.to_string();
+            let encrypted = encrypt_recording(&wav_bytes, &plaintext_dek, 1u16, &entry_id_str)
+                .map_err(|e| anyhow::anyhow!("Failed to encrypt recording: {:?}", e))?;
+            
+            plaintext_dek.zeroize();
+            
+            let tmp_path = self.recordings_dir.join(format!("bp-{}.bpaud.tmp", timestamp));
+            let final_path = self.recordings_dir.join(&file_name);
+            std::fs::write(&tmp_path, &encrypted)?;
+            std::fs::rename(&tmp_path, &final_path)?;
+
+
+
+
+
+
+
+
 
         conn.execute(
             "UPDATE transcription_history SET file_name = ?1, updated_at = ?2 WHERE id = ?3",
-            params![file_name, Utc::now().timestamp(), entry_id],
+            params![file_name, Utc::now().timestamp(), entry_id , wrapped_dek],
         )?;
 
         if let Some(old_file_name) = old_file_name {
