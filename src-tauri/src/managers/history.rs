@@ -870,6 +870,41 @@ impl HistoryManager {
         self.recordings_dir.join(file_name)
     }
 
+    pub async fn get_audio_file_bytes(
+        &self,
+        entry_id: &str,
+        key_service: &crate::managers::key_service::KeyService,
+    ) -> anyhow::Result<Vec<u8>> {
+        let conn = self.get_connection()?;
+    
+        let (file_name, wrapped_dek, timestamp): (String, Vec<u8>, i64) = conn.query_row(
+            "SELECT file_name, wrapped_dek, timestamp FROM transcription_history WHERE id = ?1",
+            rusqlite::params![entry_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )?;
+    
+        let container = std::fs::read(self.recordings_dir.join(&file_name))?;
+    
+        let dek = key_service.unwrap_dek(&wrapped_dek)
+            .map_err(|e| anyhow::anyhow!("Failed to unwrap DEK: {:?}", e))?;
+        
+        let wav_bytes = crate::managers::recording_crypto::decrypt_recording(&container, &dek, &timestamp.to_string())
+        .map_err(|e| anyhow::anyhow!("Failed to decrypt recording: {:?}", e))?;
+    
+        Ok(wav_bytes)
+    }
+
+
+
+
+
+
+
+
+
+
+
+
     pub async fn archive_entry(&self, id: i64) -> Result<bool> {
         let conn = self.get_connection()?;
         let changed = Self::archive_entry_with_conn(&conn, id)?;

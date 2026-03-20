@@ -142,6 +142,32 @@ pub async fn get_audio_file_path(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn get_audio_file_bytes(
+    _app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    key_service: State<'_, Arc<crate::managers::key_service::KeyService>>,
+    entry_id: String,
+) -> Result<Vec<u8>, String> {
+    history_manager
+        .get_audio_file_bytes(&entry_id, &key_service)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+#[tauri::command]
+#[specta::specta]
 pub async fn archive_history_entry(
     app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
@@ -155,6 +181,11 @@ pub async fn archive_history_entry(
     set_idle_like_tray_icon(&app);
     Ok(build_archive_mutation_result(id, "archived", changed))
 }
+
+
+
+
+
 
 #[tauri::command]
 #[specta::specta]

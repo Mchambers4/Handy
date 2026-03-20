@@ -56,6 +56,7 @@ use tauri_plugin_log::{Builder as LogBuilder, RotationStrategy, Target, TargetKi
 
 use crate::settings::{get_settings, INTERNAL_POST_PROCESS_PROVIDER_ID};
 
+
 // Global atomic to store the file log level filter
 // We use u8 to store the log::LevelFilter as a number
 pub static FILE_LOG_LEVEL: AtomicU8 = AtomicU8::new(log::LevelFilter::Debug as u8);
@@ -630,6 +631,8 @@ pub fn run() {
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
         commands::history::trigger_sync_now,
+        commands::history::get_audio_file_path,
+        commands::history::get_audio_file_bytes,
         commands::debug_logs::get_debug_logs_snapshot,
         commands::debug_logs::get_debug_log_taxonomy,
         commands::debug_logs::subscribe_debug_logs,

@@ -569,6 +569,14 @@ async installModelBundle(request: InstallModelBundleRequest) : Promise<Result<In
     else return { status: "error", error: e  as any };
 }
 },
+async isModelBundleInstalled() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("is_model_bundle_installed") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async runLocalLlmHello(prompt: string | null) : Promise<Result<LocalLlmHelloResponse, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("run_local_llm_hello", { prompt }) };
@@ -917,17 +925,17 @@ async listArchivedHistoryEntries(query: ArchivedListQuery) : Promise<Result<Arch
     else return { status: "error", error: e  as any };
 }
 },
-async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
+async listPassOnHistoryEntries(query: ArchivedListQuery) : Promise<Result<PassOnHistoryEntriesResponse, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("toggle_history_entry_saved", { id }) };
+    return { status: "ok", data: await TAURI_INVOKE("list_pass_on_history_entries", { query }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-async getAudioFilePath(fileName: string) : Promise<Result<string, string>> {
+async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_audio_file_path", { fileName }) };
+    return { status: "ok", data: await TAURI_INVOKE("toggle_history_entry_saved", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -944,6 +952,14 @@ async archiveHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, st
 async unarchiveHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("unarchive_history_entry", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async retractPassOnHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("retract_pass_on_history_entry", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -968,6 +984,22 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 async triggerSyncNow() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("trigger_sync_now") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getAudioFilePath(fileName: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_audio_file_path", { fileName }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getAudioFileBytes(entryId: string) : Promise<Result<number[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_audio_file_bytes", { entryId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1040,6 +1072,14 @@ async armQaAnswerThread(threadId: string) : Promise<Result<null, string>> {
 async clearQaAnswerThread() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("clear_qa_answer_thread") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async submitQaTextAnswer(threadId: string, answer: string, pendingQuestionId: number | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("submit_qa_text_answer", { threadId, answer, pendingQuestionId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1134,8 +1174,10 @@ async submitPassOn(request: SubmitPassOnRequest) : Promise<Result<SubmitPassOnRe
 }
 },
 /**
- * Stub implementation for non-macOS platforms
- * Always returns false since laptop detection is macOS-specific
+ * Checks if the Mac is a laptop by detecting battery presence
+ * 
+ * This uses pmset to check for battery information.
+ * Returns true if a battery is detected (laptop), false otherwise (desktop)
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1179,7 +1221,7 @@ export type DebugLogsSnapshot = { events: DiagnosticEvent[]; available_severitie
 export type DiagnosticEvent = { id: string; timestamp: number; severity: DebugLogSeverity; tag: string; message: string; source: string | null; context: string | null; ts: number; seq: number; level: DebugLogSeverity; event: string; stage: TelemetryStage; outcome: TelemetryOutcome; session_id: string | null; entity_ids: TelemetryEntityIds | null; duration_ms: number | null; error: TelemetryError | null; safe_context: Partial<{ [key in string]: string }> | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine"
 export type ExternalTtsProviderSettings = { token_endpoint: string | null; tts_endpoint: string | null; voice_name: string | null; token_api_key_masked: string | null }
-export type HistoryEntry = { id: number; file_name: string; timestamp: number; updated_at: number; archived_at: number | null; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
+export type HistoryEntry = { id: number; file_name: string; timestamp: number; updated_at: number; archived_at: number | null; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; transcript_clean: string | null; transcript_json: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
 /**
  * Result of changing keyboard implementation
  */
@@ -1201,6 +1243,8 @@ export type ModelInfo = { id: string; name: string; description: string; filenam
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_5"
 export type OverlayPosition = "none" | "top" | "bottom"
+export type PassOnEntry = { id: number; title: string; timestamp: number; updated_at: number; pass_on_at: number; officer_name: string; narrative: string; final_version_id: string | null }
+export type PassOnHistoryEntriesResponse = { items: PassOnEntry[]; offset: number; limit: number; has_previous: boolean; has_next: boolean; total: number | null }
 export type PassOnStatus = "queued" | "failed" | "cancelled" | "sent"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; available?: boolean; reason_unavailable?: string | null }

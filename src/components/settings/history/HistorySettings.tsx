@@ -565,26 +565,22 @@ export const HistorySettings: React.FC = () => {
   };
 
   const getAudioUrl = useCallback(
-    async (fileName: string) => {
+    async (entryId: string) => {
+      console.log("getAudioUrl called with entryId:", entryId);
       try {
-        const result = await commands.getAudioFilePath(fileName);
+        const result = await commands.getAudioFileBytes(entryId);
+        console.log("getAudioFileBytes result:", result);
         if (result.status === "ok") {
-          if (osType === "linux") {
-            const fileData = await readFile(result.data);
-            const blob = new Blob([fileData], { type: "audio/wav" });
-
-            return URL.createObjectURL(blob);
-          }
-
-          return convertFileSrc(result.data, "asset");
+          const blob = new Blob([new Uint8Array(result.data)], { type: "audio/wav" });
+          return URL.createObjectURL(blob);
         }
         return null;
       } catch (error) {
-        console.error("Failed to get audio file path:", error);
+        console.error("Failed to get audio file bytes:", error);
         return null;
       }
     },
-    [osType],
+    [],
   );
 
   const archiveAudioEntry = async (id: number) => {

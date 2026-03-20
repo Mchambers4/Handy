@@ -11,7 +11,7 @@ export interface HistoryEntryRenderProps {
   onSelectEntry: (entryId: number) => void;
   onCollapseEntry: () => void;
   onCopyContent: (text: string) => void;
-  getAudioUrl: (fileName: string) => Promise<string | null>;
+  getAudioUrl: (entryId: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
   onArmQuestion: (threadId: string) => void;
   onCancelQuestionArm: () => void;

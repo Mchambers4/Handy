@@ -49,7 +49,7 @@ interface HistoryEntryProps {
   showStatusIndicators: boolean;
   isRecordingActive: boolean;
   onCopyContent: (text: string) => void;
-  getAudioUrl: (fileName: string) => Promise<string | null>;
+  getAudioUrl: (entryId: string) => Promise<string | null>;
   deleteAudio: (id: number) => Promise<void>;
   onArmQuestion?: (threadId: string) => void;
   isQuestionArmActive?: boolean;
@@ -148,8 +148,8 @@ export const HistoryEntryComponent = React.forwardRef<
     const canRegenerateNarrative = Boolean(entry.qa_thread_id);
 
     const handleLoadAudio = useCallback(
-      () => getAudioUrl(entry.file_name),
-      [getAudioUrl, entry.file_name],
+      () => getAudioUrl(String(entry.id)),
+      [getAudioUrl, entry.id],
     );
 
     const handleDeleteEntry = async () => {
