@@ -901,9 +901,6 @@ impl HistoryManager {
         Ok(())
     }
 
-    pub fn get_audio_file_path(&self, file_name: &str) -> PathBuf {
-        self.recordings_dir.join(file_name)
-    }
 
     pub async fn get_audio_file_bytes(
         &self,
