@@ -1408,3 +1408,39 @@ pub fn get_use_mocked_sync(app: &AppHandle) -> bool {
     let settings = get_settings(app);
     settings.use_mocked_sync
 }
+
+
+
+
+
+pub fn get_tts_api_key(_app: &AppHandle) -> Option<String> {
+    let entry = keyring::Entry::new("handy-app", "tts-api-key").ok()?;
+    entry.get_password().ok().filter(|s| !s.is_empty())
+}
+
+pub fn set_tts_api_key(_app: &AppHandle, key: &str) -> anyhow::Result<()> {
+    let entry = keyring::Entry::new("handy-app", "tts-api-key")?;
+    if key.is_empty() {
+        let _ = entry.delete_credential();
+    } else {
+        entry.set_password(key)?;
+    }
+    Ok(())
+}
+
+pub fn get_post_process_api_key(provider_id: &str) -> Option<String> {
+    let keyring_key = format!("pp-api-key-{}", provider_id);
+    let entry = keyring::Entry::new("handy-app", &keyring_key).ok()?;
+    entry.get_password().ok().filter(|s| !s.is_empty())
+}
+
+pub fn set_post_process_api_key(provider_id: &str, key: &str) -> anyhow::Result<()> {
+    let keyring_key = format!("pp-api-key-{}", provider_id);
+    let entry = keyring::Entry::new("handy-app", &keyring_key)?;
+    if key.is_empty() {
+        let _ = entry.delete_credential();
+    } else {
+        entry.set_password(key)?;
+    }
+    Ok(())
+}

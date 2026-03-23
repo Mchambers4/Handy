@@ -718,8 +718,8 @@ impl TtsManager {
 
         self.validate_external_provider_preflight(
             settings.tts_external_endpoint.as_deref(),
-            settings.tts_external_token_api_key.as_deref(),
-        )?;
+            crate::settings::get_tts_api_key(&self.app_handle).as_deref(),
+        )?; 
 
         let endpoint = settings
             .tts_external_endpoint
@@ -727,7 +727,14 @@ impl TtsManager {
             .map(str::trim)
             .unwrap_or_default();
         let voice_name = settings.tts_external_voice_name.as_deref();
-        let api_key = self.read_external_api_key(settings.tts_external_token_api_key.as_deref())?;
+
+
+
+        let api_key = self.read_external_api_key(
+            crate::settings::get_tts_api_key(&self.app_handle).as_deref()
+        )?;
+
+
 
         self.synthesize_external_wav(question, endpoint, &api_key, voice_name)
             .await
@@ -1390,7 +1397,7 @@ impl TtsManager {
         if matches!(settings.tts_provider_mode, TtsProviderMode::External) {
             self.validate_external_provider_preflight(
                 settings.tts_external_endpoint.as_deref(),
-                settings.tts_external_token_api_key.as_deref(),
+                crate::settings::get_tts_api_key(&self.app_handle).as_deref(),
             )
             .inspect_err(|err| self.emit_tts_error(&err.to_string()))?;
 
@@ -1402,7 +1409,9 @@ impl TtsManager {
             let voice_name = settings.tts_external_voice_name.as_deref();
 
             let api_key =
-                self.read_external_api_key(settings.tts_external_token_api_key.as_deref())?;
+                self.read_external_api_key(crate::settings::get_tts_api_key(&self.app_handle).as_deref())?;
+
+
             let external_wav = tauri::async_runtime::block_on(async {
                 self.synthesize_external_wav(text, tts_endpoint, &api_key, voice_name)
                     .await
