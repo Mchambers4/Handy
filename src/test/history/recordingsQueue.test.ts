@@ -25,6 +25,8 @@ const createEntry = (
   sync_attempts: 0,
   last_sync_at: null,
   last_sync_error: null,
+  transcript_clean: null,
+  transcript_json: null,
   ...overrides,
 });
 

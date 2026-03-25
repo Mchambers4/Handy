@@ -79,6 +79,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         isExpanded={true}
         onSelect={vi.fn()}
@@ -125,6 +127,8 @@ describe("review update draft versioning", () => {
       sync_attempts: 0,
       last_sync_at: null,
       last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
     };
 
     render(
@@ -173,6 +177,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         threadDetail={{
           thread_id: "thread-104",
@@ -241,6 +247,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         threadDetail={{
           thread_id: "thread-103",
@@ -315,6 +323,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         threadDetail={{
           thread_id: "thread-106",
@@ -435,6 +445,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         },
       ],
     });
@@ -520,6 +532,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         isExpanded={true}
         onSelect={vi.fn()}
@@ -614,6 +628,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         isExpanded={false}
         onSelect={vi.fn()}
@@ -706,6 +722,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         },
       ],
     });
@@ -747,6 +765,8 @@ describe("review update draft versioning", () => {
       sync_attempts: 0,
       last_sync_at: null,
       last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
     };
 
     const actionsRef = React.createRef<HistoryEntryActionsHandle>();
@@ -828,6 +848,8 @@ describe("review update draft versioning", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         isExpanded={false}
         onSelect={vi.fn()}

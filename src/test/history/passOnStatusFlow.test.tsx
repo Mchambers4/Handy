@@ -80,6 +80,8 @@ describe("pass-on status flow", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         isExpanded={true}
         onSelect={vi.fn()}
@@ -156,6 +158,8 @@ describe("pass-on status flow", () => {
           sync_attempts: 0,
           last_sync_at: null,
           last_sync_error: null,
+          transcript_clean: null,
+          transcript_json: null,
         }}
         isExpanded={true}
         onSelect={vi.fn()}
