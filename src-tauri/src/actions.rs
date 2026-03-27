@@ -330,10 +330,12 @@ pub(crate) async fn run_cleanup_step(
         }
     }
 
-    let api_key = crate::settings::get_post_process_api_key(&provider.id)
-    .unwrap_or_default();
+    let api_key = settings
+        .post_process_api_keys
+        .get(&provider.id)
+        .cloned()
+        .unwrap_or_default();
     crate::llm_client::send_chat_completion_text(&provider, api_key, &model, processed_prompt).await
-
 }
 
 pub(crate) async fn run_question_step(
@@ -405,8 +407,11 @@ pub(crate) async fn run_question_step(
             return Err("Apple Intelligence is only available on Apple silicon Macs".to_string());
         }
     } else {
-        let api_key = crate::settings::get_post_process_api_key(&provider.id)
-    .unwrap_or_default();
+        let api_key = settings
+            .post_process_api_keys
+            .get(&provider.id)
+            .cloned()
+            .unwrap_or_default();
         crate::llm_client::send_chat_completion_text(&provider, api_key, &model, prompt).await?
     };
 
@@ -497,8 +502,11 @@ pub(crate) async fn run_report_step(
         }
     }
 
-    let api_key = crate::settings::get_post_process_api_key(&provider.id)
-    .unwrap_or_default();
+    let api_key = settings
+        .post_process_api_keys
+        .get(&provider.id)
+        .cloned()
+        .unwrap_or_default();
     crate::llm_client::send_chat_completion_text(&provider, api_key, &model, prompt).await
 }
 

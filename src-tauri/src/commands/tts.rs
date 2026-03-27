@@ -43,10 +43,12 @@ fn mask_secret(value: &str) -> String {
     format!("••••{}", suffix)
 }
 
-fn read_masked_provider_secret(app_handle: &AppHandle) -> Option<String> {
-    crate::settings::get_tts_api_key(app_handle)
-        .filter(|value| !value.is_empty())
+fn read_masked_provider_secret(settings: &AppSettings) -> Option<String> {
+    settings
+        .tts_external_token_api_key
         .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .map(mask_secret)
 }
 
@@ -157,7 +159,6 @@ pub fn update_tts_settings(
     tts_enabled: Option<bool>,
     model_unload_timeout_seconds: Option<u64>,
 ) -> Result<TtsSettingsState, String> {
-
     let mut settings = get_settings(&app_handle);
     apply_tts_settings_update(&mut settings, tts_enabled, model_unload_timeout_seconds);
     write_settings(&app_handle, settings.clone());
@@ -171,7 +172,7 @@ pub fn get_tts_provider_settings(
     app_handle: AppHandle,
 ) -> Result<TtsProviderSettingsState, String> {
     let settings = get_settings(&app_handle);
-    let masked_key = read_masked_provider_secret(&app_handle);
+    let masked_key = read_masked_provider_secret(&settings);
     Ok(build_tts_provider_settings_state(&settings, masked_key))
 }
 
@@ -183,11 +184,12 @@ pub fn set_tts_provider_api_key(app_handle: AppHandle, api_key: String) -> Resul
         return Err("Token API key is required".to_string());
     }
 
-    crate::settings::set_tts_api_key(&app_handle, &normalized)
-    .map_err(|e| e.to_string())?;
+    let mut settings = get_settings(&app_handle);
+    settings.tts_external_token_api_key = Some(normalized);
+    write_settings(&app_handle, settings.clone());
 
-    
-    Ok(mask_secret(&normalized))
+    read_masked_provider_secret(&settings)
+        .ok_or_else(|| "Token API key could not be verified in storage".to_string())
 }
 
 #[tauri::command]
@@ -227,12 +229,15 @@ pub fn update_tts_provider_settings(
 
     if let Some(secret) = token_api_key {
         let normalized = secret.trim().to_string();
-        crate::settings::set_tts_api_key(&app_handle, &normalized)
-            .map_err(|e| e.to_string())?;
+        if normalized.is_empty() {
+            settings.tts_external_token_api_key = None;
+        } else {
+            settings.tts_external_token_api_key = Some(normalized);
+        }
     }
 
     write_settings(&app_handle, settings.clone());
-    let masked_key = read_masked_provider_secret(&app_handle);
+    let masked_key = read_masked_provider_secret(&settings);
     Ok(build_tts_provider_settings_state(&settings, masked_key))
 }
 

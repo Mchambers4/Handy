@@ -916,10 +916,10 @@ pub fn change_post_process_api_key_setting(
     provider_id: String,
     api_key: String,
 ) -> Result<(), String> {
-    let settings = settings::get_settings(&app);
+    let mut settings = settings::get_settings(&app);
     validate_provider_exists(&settings, &provider_id)?;
-    settings::set_post_process_api_key(&provider_id, &api_key)
-        .map_err(|e| e.to_string())?;
+    settings.post_process_api_keys.insert(provider_id, api_key);
+    settings::write_settings(&app, settings);
     Ok(())
 }
 
