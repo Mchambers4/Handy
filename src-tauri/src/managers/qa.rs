@@ -272,6 +272,10 @@ impl QAManager {
         Self {
             app_handle: None,
             db_path,
+            key_service: Arc::new(
+                crate::managers::key_service::KeyService::initialize()
+                    .expect("Failed to initialize key service for test")
+            ),
         }
     }
 

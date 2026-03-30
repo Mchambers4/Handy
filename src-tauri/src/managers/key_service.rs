@@ -131,3 +131,42 @@ pub fn open_encrypted_db(
         .map_err(|_| anyhow::anyhow!("Wrong database key"))?;
     Ok(conn)
 }
+
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn derive_db_key_is_deterministic() {
+        let ks = KeyService::initialize().expect("init");
+        let key1 = ks.derive_db_key();
+        let key2 = ks.derive_db_key();
+        assert_eq!(key1, key2);
+    }
+
+    #[test]
+    fn derive_db_key_and_recording_kek_are_different() {
+        let ks = KeyService::initialize().expect("init");
+        let db_key = ks.derive_db_key();
+        let kek = ks.derive_recording_kek();
+        assert_ne!(db_key, kek);
+    }
+
+    #[test]
+    fn generate_and_unwrap_dek_roundtrip() {
+        let ks = KeyService::initialize().expect("init");
+        let (plaintext_dek, wrapped_dek) = ks.generate_wrapped_dek().expect("generate");
+        let unwrapped = ks.unwrap_dek(&wrapped_dek).expect("unwrap");
+        assert_eq!(plaintext_dek, unwrapped);
+    }
+
+    #[test]
+    fn unwrap_dek_with_corrupted_data_fails() {
+        let ks = KeyService::initialize().expect("init");
+        let corrupted = vec![0u8; 48];
+        assert!(ks.unwrap_dek(&corrupted).is_err());
+    }
+}
