@@ -1,0 +1,215 @@
+openapi: 3.0.3
+info:
+  title: Handy External TTS Provider Contract
+  version: 0.1.0
+  description: |
+    Command-oriented contract for debug TTS provider selection and external synthesis.
+    Modeled as API-style endpoints for planning, testing, and contract validation.
+servers:
+  - url: tauri://localhost
+paths:
+  /tts/provider:
+    get:
+      summary: Get active TTS provider mode and external endpoint settings (masked secret)
+      operationId: get_tts_provider_settings
+      responses:
+        "200":
+          description: Provider settings snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TtsProviderSettings"
+    patch:
+      summary: Update provider mode and/or external endpoint configuration
+      operationId: update_tts_provider_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTtsProviderSettingsRequest"
+      responses:
+        "200":
+          description: Updated provider settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TtsProviderSettings"
+        "400":
+          description: Invalid configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Secure storage or runtime update failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /tts/questions/speak:
+    post:
+      summary: Speak a question using currently selected TTS provider
+      operationId: speak_question_tts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpeakQuestionRequest"
+      responses:
+        "202":
+          description: Playback accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeakQuestionResponse"
+        "400":
+          description: Validation error (missing fields, malformed URLs, empty text)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream token or synthesis failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    ProviderMode:
+      type: string
+      enum: [internal, external]
+    ExternalSettings:
+      type: object
+      required:
+        - tokenEndpoint
+        - ttsEndpoint
+        - tokenApiKeyMasked
+      properties:
+        tokenEndpoint:
+          type: string
+          format: uri
+        ttsEndpoint:
+          type: string
+          format: uri
+        tokenApiKeyMasked:
+          type: string
+          description: Masked display value only; secret stored separately.
+    TtsProviderSettings:
+      type: object
+      required:
+        - mode
+        - external
+      properties:
+        mode:
+          $ref: "#/components/schemas/ProviderMode"
+        external:
+          $ref: "#/components/schemas/ExternalSettings"
+    UpdateTtsProviderSettingsRequest:
+      type: object
+      properties:
+        mode:
+          $ref: "#/components/schemas/ProviderMode"
+        tokenEndpoint:
+          type: string
+          format: uri
+          nullable: true
+        ttsEndpoint:
+          type: string
+          format: uri
+          nullable: true
+        tokenApiKey:
+          type: string
+          minLength: 1
+          nullable: true
+          description: Raw secret input; persisted via secure secret storage.
+    SpeakQuestionRequest:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+        playbackRequestId:
+          type: string
+          nullable: true
+    SpeakQuestionResponse:
+      type: object
+      required:
+        - requestId
+        - mode
+        - status
+      properties:
+        requestId:
+          type: string
+        mode:
+          $ref: "#/components/schemas/ProviderMode"
+        status:
+          type: string
+          enum:
+            [
+              queued,
+              tokenizing,
+              synthesizing,
+              playing,
+              finished,
+              failed,
+              canceled,
+            ]
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+x-behavior:
+  - name: token-request-auth
+    description: External token requests send token API key in x-api-key header.
+  - name: token-cache-policy
+    description: Token is cached in memory per app session and refreshed near expiry.
+  - name: failure-policy
+    description: External failures do not auto-fallback to internal provider.
+  - name: cancellation-policy
+    description: Provider mode switch cancels in-flight playback request and ignores canceled audio.
+x-events:
+  - name: tts-speaking-started
+    description: Emitted when a playback request begins.
+    payload:
+      type: object
+      properties:
+        playbackAttemptId:
+          type: string
+  - name: tts-speaking-finished
+    description: Emitted when playback completes successfully.
+    payload:
+      type: object
+      additionalProperties: true
+  - name: tts-error
+    description: Emitted when synthesis or playback fails.
+    payload:
+      type: object
+      properties:
+        message:
+          type: string
+  - name: tts-playback-canceled
+    description: Emitted when an in-flight request is canceled due to provider mode switch.
+    payload:
+      type: object
+      properties:
+        requestId:
+          type: string

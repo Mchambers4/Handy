@@ -19,10 +19,12 @@ use specta::Type;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
 use crate::settings::{
     self, get_settings, ClipboardHandling, KeyboardImplementation, LLMPrompt, OverlayPosition,
-    PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_DEFAULT_MODEL_ID,
-    APPLE_INTELLIGENCE_PROVIDER_ID,
+    PasteMethod, ShortcutBinding, SoundTheme, APPLE_INTELLIGENCE_PROVIDER_ID,
+    EXTERNAL_POST_PROCESS_PROVIDER_ID, INTERNAL_POST_PROCESS_PROVIDER_ID,
 };
 use crate::tray;
 
@@ -466,6 +468,16 @@ pub fn change_audio_feedback_setting(app: AppHandle, enabled: bool) -> Result<()
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_qa_notification_sound_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let _ = enabled;
+    settings.qa_notification_sound_enabled = false;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_audio_feedback_volume_setting(app: AppHandle, volume: f32) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.audio_feedback_volume = volume;
@@ -616,6 +628,87 @@ pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(),
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_local_llm_hello_model_path_setting(
+    app: AppHandle,
+    model_path: Option<String>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_model_path = model_path.clone();
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_model_path",
+            "value": model_path
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_max_tokens_setting(
+    app: AppHandle,
+    max_tokens: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_max_tokens = max_tokens;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_max_tokens",
+            "value": max_tokens
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_temperature_setting(
+    app: AppHandle,
+    temperature: f32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_temperature = temperature;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_temperature",
+            "value": temperature
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_local_llm_hello_top_p_setting(app: AppHandle, top_p: f32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.local_llm_hello_top_p = top_p;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "local_llm_hello_top_p",
+            "value": top_p
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.custom_words = words;
@@ -686,6 +779,76 @@ pub fn change_post_process_enabled_setting(app: AppHandle, enabled: bool) -> Res
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_post_process_cleanup_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.post_process_cleanup_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_qa_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.post_process_qa_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_auto_ai_pipeline_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let _ = enabled;
+    settings.auto_ai_pipeline_enabled = false;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_username_setting(app: AppHandle, username: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.username = username.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_rank_setting(app: AppHandle, rank: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.rank = rank.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_agency_setting(app: AppHandle, agency: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.agency = agency.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_jurisdiction_setting(app: AppHandle, jurisdiction: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.jurisdiction = jurisdiction.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_experimental_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.experimental_enabled = enabled;
@@ -727,12 +890,21 @@ fn validate_provider_exists(
     settings: &settings::AppSettings,
     provider_id: &str,
 ) -> Result<(), String> {
-    if !settings
+    let provider = settings
         .post_process_providers
         .iter()
-        .any(|provider| provider.id == provider_id)
-    {
-        return Err(format!("Provider '{}' not found", provider_id));
+        .find(|provider| provider.id == provider_id)
+        .ok_or_else(|| format!("Provider '{}' not found", provider_id))?;
+
+    if !provider.available {
+        let reason = provider
+            .reason_unavailable
+            .clone()
+            .unwrap_or_else(|| "Provider is not available".to_string());
+        return Err(format!(
+            "Provider '{}' is unavailable: {}",
+            provider_id, reason
+        ));
     }
     Ok(())
 }
@@ -769,9 +941,25 @@ pub fn change_post_process_model_setting(
 #[specta::specta]
 pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
-    validate_provider_exists(&settings, &provider_id)?;
-    settings.post_process_provider_id = provider_id;
+    let _ = provider_id;
+    let selected_provider_id = EXTERNAL_POST_PROCESS_PROVIDER_ID.to_string();
+    validate_provider_exists(&settings, &selected_provider_id)?;
+    settings.post_process_provider_id = selected_provider_id.clone();
+    let selected_provider_id = settings.post_process_provider_id.clone();
+    if let Some(pipeline) = settings
+        .post_process_prompt_pipeline(&selected_provider_id)
+        .cloned()
+    {
+        settings.post_process_prompts = pipeline;
+    }
     settings::write_settings(&app, settings);
+
+    if selected_provider_id != INTERNAL_POST_PROCESS_PROVIDER_ID {
+        tauri::async_runtime::spawn(async move {
+            let _ = crate::local_llm::shutdown_llama_server_on_exit().await;
+        });
+    }
+
     Ok(())
 }
 
@@ -782,21 +970,10 @@ pub fn add_post_process_prompt(
     name: String,
     prompt: String,
 ) -> Result<LLMPrompt, String> {
-    let mut settings = settings::get_settings(&app);
-
-    // Generate unique ID using timestamp and random component
-    let id = format!("prompt_{}", chrono::Utc::now().timestamp_millis());
-
-    let new_prompt = LLMPrompt {
-        id: id.clone(),
-        name,
-        prompt,
-    };
-
-    settings.post_process_prompts.push(new_prompt.clone());
-    settings::write_settings(&app, settings);
-
-    Ok(new_prompt)
+    let _ = app;
+    let _ = name;
+    let _ = prompt;
+    Err("Post-processing prompt creation is disabled".to_string())
 }
 
 #[tauri::command]
@@ -807,48 +984,50 @@ pub fn update_post_process_prompt(
     name: String,
     prompt: String,
 ) -> Result<(), String> {
-    let mut settings = settings::get_settings(&app);
+    settings::validate_qa_prompt(&prompt)?;
 
-    if let Some(existing_prompt) = settings
-        .post_process_prompts
-        .iter_mut()
-        .find(|p| p.id == id)
-    {
-        existing_prompt.name = name;
-        existing_prompt.prompt = prompt;
-        settings::write_settings(&app, settings);
-        Ok(())
-    } else {
-        Err(format!("Prompt with id '{}' not found", id))
-    }
+    let mut settings = settings::get_settings(&app);
+    let selected_provider_id = settings.post_process_provider_id.clone();
+    let allowed_names = ["Cleanup", "Q&A", "Report"];
+
+    let updated_pipeline = {
+        let pipeline = settings
+            .post_process_prompt_pipeline_mut(&selected_provider_id)
+            .ok_or_else(|| {
+                format!(
+                    "Prompt pipeline for provider '{}' not found",
+                    selected_provider_id
+                )
+            })?;
+
+        if let Some(existing_prompt) = pipeline.iter_mut().find(|p| p.id == id) {
+            if !allowed_names
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(&existing_prompt.name))
+                && !["cleanup", "qa", "report"].contains(&existing_prompt.id.as_str())
+            {
+                return Err("Only Cleanup, Q&A, and Report prompts can be updated".to_string());
+            }
+
+            let _ = name;
+            existing_prompt.prompt = prompt.trim().to_string();
+            pipeline.clone()
+        } else {
+            return Err(format!("Prompt with id '{}' not found", id));
+        }
+    };
+
+    settings.post_process_prompts = updated_pipeline;
+    settings::write_settings(&app, settings);
+    Ok(())
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn delete_post_process_prompt(app: AppHandle, id: String) -> Result<(), String> {
-    let mut settings = settings::get_settings(&app);
-
-    // Don't allow deleting the last prompt
-    if settings.post_process_prompts.len() <= 1 {
-        return Err("Cannot delete the last prompt".to_string());
-    }
-
-    // Find and remove the prompt
-    let original_len = settings.post_process_prompts.len();
-    settings.post_process_prompts.retain(|p| p.id != id);
-
-    if settings.post_process_prompts.len() == original_len {
-        return Err(format!("Prompt with id '{}' not found", id));
-    }
-
-    // If the deleted prompt was selected, select the first one or None
-    if settings.post_process_selected_prompt_id.as_ref() == Some(&id) {
-        settings.post_process_selected_prompt_id =
-            settings.post_process_prompts.first().map(|p| p.id.clone());
-    }
-
-    settings::write_settings(&app, settings);
-    Ok(())
+    let _ = app;
+    let _ = id;
+    Err("Post-processing prompt deletion is disabled".to_string())
 }
 
 #[tauri::command]
@@ -900,12 +1079,24 @@ pub async fn fetch_post_process_models(
 #[specta::specta]
 pub fn set_post_process_selected_prompt(app: AppHandle, id: String) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
+    let selected_provider_id = settings.post_process_provider_id.clone();
 
     // Verify the prompt exists
-    if !settings.post_process_prompts.iter().any(|p| p.id == id) {
+    let pipeline = settings
+        .post_process_prompt_pipeline(&selected_provider_id)
+        .ok_or_else(|| {
+            format!(
+                "Prompt pipeline for provider '{}' not found",
+                selected_provider_id
+            )
+        })?
+        .clone();
+
+    if !pipeline.iter().any(|p| p.id == id) {
         return Err(format!("Prompt with id '{}' not found", id));
     }
 
+    settings.post_process_prompts = pipeline.clone();
     settings.post_process_selected_prompt_id = Some(id);
     settings::write_settings(&app, settings);
     Ok(())

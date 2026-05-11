@@ -1,0 +1,128 @@
+openapi: 3.0.3
+info:
+  title: Quick Hotkey Q&A Orchestration Contract
+  version: 1.0.0
+  description: |
+    Logical contract for classifying transcribe hotkey interactions and activating
+    Q&A interview mode for the first needs-attention recording.
+servers:
+  - url: tauri://local
+paths:
+  /hotkey/transcribe/interactions:
+    post:
+      summary: Classify and route one transcribe hotkey interaction
+      operationId: routeTranscribeHotkeyInteraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HotkeyInteractionRequest"
+      responses:
+        "200":
+          description: Routed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotkeyInteractionResponse"
+  /qa/needs-attention/first:
+    get:
+      summary: Resolve first needs-attention recording in current queue order
+      operationId: getFirstNeedsAttentionTarget
+      responses:
+        "200":
+          description: Resolution result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NeedsAttentionResolutionResponse"
+  /qa/interview/activate:
+    post:
+      summary: Activate interview mode for resolved target (Answer Questions equivalent)
+      operationId: activateInterviewMode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InterviewActivationRequest"
+      responses:
+        "200":
+          description: Activation accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewActivationResponse"
+components:
+  schemas:
+    HotkeyInteractionRequest:
+      type: object
+      required: [bindingId, pressedAtMs, releasedAtMs, isRecordingActive]
+      properties:
+        bindingId:
+          type: string
+          enum: [transcribe]
+        pressedAtMs:
+          type: integer
+          format: int64
+        releasedAtMs:
+          type: integer
+          format: int64
+        isRecordingActive:
+          type: boolean
+    HotkeyInteractionResponse:
+      type: object
+      required: [classification, action]
+      properties:
+        classification:
+          type: string
+          enum: [quick_tap, hold]
+        action:
+          type: string
+          enum:
+            - no_op
+            - ptt_record
+            - focus_and_activate_interview
+        reason:
+          type: string
+          enum:
+            - no_target
+            - recording_active
+            - hold_classification
+            - target_found
+    NeedsAttentionResolutionResponse:
+      type: object
+      required: [found]
+      properties:
+        found:
+          type: boolean
+        target:
+          $ref: "#/components/schemas/NeedsAttentionTarget"
+    NeedsAttentionTarget:
+      type: object
+      required: [recordingId, qaThreadId]
+      properties:
+        recordingId:
+          type: integer
+          format: int64
+        qaThreadId:
+          type: string
+    InterviewActivationRequest:
+      type: object
+      required: [recordingId, qaThreadId, source]
+      properties:
+        recordingId:
+          type: integer
+          format: int64
+        qaThreadId:
+          type: string
+        source:
+          type: string
+          enum: [quick_hotkey_tap]
+    InterviewActivationResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]

@@ -1,24 +1,24 @@
 import { listen } from "@tauri-apps/api/event";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  MicrophoneIcon,
-  TranscriptionIcon,
-  CancelIcon,
-} from "../components/icons";
+import { Mic } from "lucide-react";
+import { CancelIcon } from "../components/icons";
 import "./RecordingOverlay.css";
 import { commands } from "@/bindings";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 
 type OverlayState = "recording" | "transcribing";
+const OVERLAY_BAR_COUNT = 9;
 
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
   const [state, setState] = useState<OverlayState>("recording");
-  const [levels, setLevels] = useState<number[]>(Array(16).fill(0));
-  const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
+  const [levels, setLevels] = useState<number[]>(
+    Array(OVERLAY_BAR_COUNT).fill(0),
+  );
+  const smoothedLevelsRef = useRef<number[]>(Array(OVERLAY_BAR_COUNT).fill(0));
   const direction = getLanguageDirection(i18n.language);
 
   useEffect(() => {
@@ -48,7 +48,7 @@ const RecordingOverlay: React.FC = () => {
         });
 
         smoothedLevelsRef.current = smoothed;
-        setLevels(smoothed.slice(0, 9));
+        setLevels(smoothed.slice(0, OVERLAY_BAR_COUNT));
       });
 
       // Cleanup function
@@ -63,11 +63,12 @@ const RecordingOverlay: React.FC = () => {
   }, []);
 
   const getIcon = () => {
+    const iconColor = "#2f6bff";
     if (state === "recording") {
-      return <MicrophoneIcon />;
-    } else {
-      return <TranscriptionIcon />;
+      return <Mic width={20} height={20} color={iconColor} />;
     }
+
+    return <Mic width={20} height={20} color={iconColor} />;
   };
 
   return (
@@ -106,7 +107,7 @@ const RecordingOverlay: React.FC = () => {
               commands.cancelOperation();
             }}
           >
-            <CancelIcon />
+            <CancelIcon color="#2f6bff" />
           </div>
         )}
       </div>

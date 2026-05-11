@@ -61,12 +61,24 @@ Handy is built as a Tauri application combining:
   - `rdev`: Global keyboard shortcuts and system events
   - `rubato`: Audio resampling
 
+  ### Local Notes (Mocked Suggestions)
+
+  Handy includes a local-only notes surface with inline ghost text suggestions.
+  - Notes are stored in a dedicated SQLite database at the app data directory (`notes.db`).
+  - Suggestions are produced by a deterministic mock provider in [src/lib/suggestions/mockSuggestionProvider.ts](src/lib/suggestions/mockSuggestionProvider.ts).
+
+  To replace the mock provider later, inject a new provider into the editor (see [src/components/notes/NotesEditor.tsx](src/components/notes/NotesEditor.tsx)) or swap the default provider in that file. The provider API is intentionally simple: it receives the full text and cursor offset, and returns an inline suggestion string.
+
 ### Debug Mode
 
 Handy includes an advanced debug mode for development and troubleshooting. Access it by pressing:
 
 - **macOS**: `Cmd+Shift+D`
 - **Windows/Linux**: `Ctrl+Shift+D`
+
+For the embedded local LLM hello-world action, see [docs/local-llm-hello-world.md](docs/local-llm-hello-world.md).
+
+For the Local LLM Q&A Inbox smoke test, see [specs/008-local-llm-qa-inbox/quickstart.md](specs/008-local-llm-qa-inbox/quickstart.md).
 
 ## Known Issues & Current Limitations
 
@@ -263,6 +275,20 @@ Final structure should look like:
 2. Open Settings → Models
 3. Your manually installed models should now appear as "Downloaded"
 4. Select the model you want to use and test transcription
+
+### Onboarding Model Bundle Install
+
+During onboarding, Handy now installs models using a single authenticated bundle flow (`models.zip`).
+
+- Bundle is downloaded once into a temporary downloads location under app data
+- Archive is extracted into app data root (not a nested subdirectory)
+- Required folders after install:
+  - `{app_data_dir}/models/`
+  - `{app_data_dir}/tts_models/`
+  - `{app_data_dir}/llm_models/`
+- Existing matching files are overwritten in-place; non-conflicting files are preserved
+- Cleanup delete of the downloaded zip is attempted after success; cleanup failure is non-fatal
+- Security constraints include ZipSlip path traversal rejection and no API key logging
 
 ### How to Contribute
 

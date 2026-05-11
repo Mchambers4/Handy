@@ -1,0 +1,111 @@
+name: "Publish Updater Artifacts"
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to mirror (for example: v0.1.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish-updater-artifacts:
+    runs-on: ubuntu-latest
+    env:
+      TARGET_REPO: ${{ vars.PUBLIC_UPDATES_REPO != '' && vars.PUBLIC_UPDATES_REPO || 'ryanbourque/bp-notes-updates' }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.event.release.tag_name }}
+    steps:
+      - name: Validate mirror configuration
+        run: |
+          if [ -z "${RELEASE_TAG}" ]; then
+            echo "Missing release tag"
+            exit 1
+          fi
+          if [ -z "${TARGET_REPO}" ]; then
+            echo "Missing TARGET_REPO"
+            exit 1
+          fi
+
+      - name: Download release artifacts from source repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p staging
+          gh release download "${RELEASE_TAG}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --dir staging \
+            --pattern "latest.json" \
+            --pattern "*.exe" \
+            --pattern "*.exe.sig" \
+            --pattern "*.msi" \
+            --pattern "*.msi.sig"
+
+          test -f staging/latest.json
+          ls -la staging
+
+      - name: Rewrite latest.json URLs to public updates repo
+        run: |
+          jq \
+            --arg repo "${TARGET_REPO}" \
+            --arg tag "${RELEASE_TAG}" \
+            '.platforms |= with_entries(.value.url |= ("https://github.com/" + $repo + "/releases/download/" + $tag + "/" + (split("/") | last)))' \
+            staging/latest.json > staging/latest.json.rewritten
+
+          mv staging/latest.json.rewritten staging/latest.json
+          jq '.version, (.platforms | keys)' staging/latest.json
+
+      - name: Prefer EXE updater payload for Windows
+        run: |
+          EXE_ASSET="$(find staging -maxdepth 1 -type f -name '*-setup.exe' -printf '%f\n' | head -n 1)"
+          if [ -z "${EXE_ASSET}" ]; then
+            EXE_ASSET="$(find staging -maxdepth 1 -type f -name '*.exe' -printf '%f\n' | head -n 1)"
+          fi
+          if [ -z "${EXE_ASSET}" ]; then
+            echo "No EXE asset found in staging; keeping latest.json unchanged"
+            exit 0
+          fi
+
+          if [ ! -f "staging/${EXE_ASSET}.sig" ]; then
+            echo "Missing signature for ${EXE_ASSET}; cannot safely rewrite Windows updater metadata"
+            exit 1
+          fi
+
+          EXE_SIG="$(tr -d '\r\n' < "staging/${EXE_ASSET}.sig")"
+
+          jq \
+            --arg exe_asset "${EXE_ASSET}" \
+            --arg exe_sig "${EXE_SIG}" \
+            '.platforms |= with_entries(
+              if (.key | test("windows"; "i")) then
+                .value.url |= ((split("/")[:-1] + [$exe_asset]) | join("/"))
+                | .value.signature = $exe_sig
+              else
+                .
+              end
+            )' \
+            staging/latest.json > staging/latest.json.rewritten
+
+          mv staging/latest.json.rewritten staging/latest.json
+          jq '.platforms | with_entries(select(.key | test("windows"; "i")))' staging/latest.json
+
+      - name: Create target release if missing
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}
+        run: |
+          if ! gh release view "${RELEASE_TAG}" --repo "${TARGET_REPO}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" \
+              --repo "${TARGET_REPO}" \
+              --title "${RELEASE_TAG}" \
+              --notes "Updater artifacts mirrored from ${GITHUB_REPOSITORY} ${RELEASE_TAG}."
+          fi
+
+      - name: Upload mirrored updater artifacts
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}
+        run: |
+          gh release upload "${RELEASE_TAG}" staging/* --repo "${TARGET_REPO}" --clobber

@@ -246,7 +246,10 @@
         "title": "API (Compatível com OpenAI)",
         "provider": {
           "title": "Provedor",
-          "description": "Selecione um provedor compatível com OpenAI."
+          "description": "Selecione um provedor compatível com OpenAI.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",
@@ -329,6 +332,22 @@
       "wordCorrectionThreshold": {
         "title": "Limite de Correção de Palavras",
         "description": "Sensibilidade para correções de palavras personalizadas"
+      },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
       },
       "historyLimit": {
         "title": "Limite de Histórico",

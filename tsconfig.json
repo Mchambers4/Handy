@@ -16,10 +16,10 @@
     "jsx": "react-jsx",
 
     /* Path Aliases */
-    "baseUrl": ".",
+    "baseUrl": "./src",
     "paths": {
-      "@/*": ["./src/*"],
-      "@/bindings": ["./src/bindings.ts"]
+      "@/*": ["*"],
+      "@/bindings": ["bindings.ts"]
     },
 
     /* Linting */

@@ -1,16 +1,20 @@
 {
   "tray": {
-    "settings": "Settings...",
+    "settings": "Open Settings",
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
     "quit": "Quit",
     "cancel": "Cancel"
   },
   "sidebar": {
-    "general": "General",
+    "appName": "Blue Partner",
+    "general": "Settings",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
-    "history": "History",
+    "history": "Recordings",
+    "archive": "Archive",
+    "passOns": "Pass Ons",
+    "logs": "Logs",
     "debug": "Debug",
     "about": "About"
   },
@@ -76,7 +80,89 @@
         "checkFailed": "Failed to check permissions. Please try again.",
         "requestFailed": "Failed to request permission. Please try again."
       }
+    },
+    "partnerKey": {
+      "title": "Enter your Blue Partner Key",
+      "description": "Both keys are required to continue setup.",
+      "inputLabel": "Blue Partner Key",
+      "agencyInputLabel": "Agency API Key",
+      "placeholder": "Enter key",
+      "agencyPlaceholder": "Enter API key",
+      "show": "Show",
+      "hide": "Hide",
+      "continue": "Continue",
+      "back": "Back",
+      "errors": {
+        "required": "Blue Partner Key is required",
+        "agencyRequired": "Agency API Key is required",
+        "invalidFormat": "Enter a valid key format",
+        "saveFailed": "Failed to save API keys"
+      }
+    },
+    "modelBundle": {
+      "downloadTitle": "Downloading models…",
+      "prepareTitle": "Preparing models…",
+      "extracting": "Extracting…",
+      "status": {
+        "idle": "Waiting to start…",
+        "requestingUrl": "Requesting download URL…",
+        "downloading": "Downloading package…",
+        "downloadingPercent": "Downloading package… {{percent}}",
+        "extracting": "Extracting package…",
+        "extractingFiles": "Extracting files… {{extracted}} / {{total}}",
+        "validating": "Validating installed models…",
+        "ready": "Models ready"
+      },
+      "diagnostics": {
+        "correlation": "Install ID:",
+        "pending": "pending",
+        "downloaded": "Downloaded: {{downloaded}} / {{total}}",
+        "currentFile": "Current file: {{file}}",
+        "unknown": "unknown",
+        "stalled": "No progress update for {{seconds}}s."
+      },
+      "retry": "Retry",
+      "redownload": "Re-download",
+      "backToKey": "Back to Key",
+      "errors": {
+        "requestingUrl": "Failed to request model package.",
+        "downloading": "Failed while downloading models.",
+        "extracting": "Failed while preparing models.",
+        "validating": "Model validation failed.",
+        "cleanup": "Model package cleanup did not complete."
+      }
     }
+  },
+  "bootProvisioning": {
+    "title": "Preparing Blue Partner",
+    "subtitle": "Blue Partner runs securely on this device.",
+    "preparingTools": "Preparing reporting tools…",
+    "download": "Download",
+    "downloadModels": "Download local models",
+    "continue": "Continue",
+    "confirmIdentityTitle": "Confirm Identity",
+    "confirmIdentityDescription": "This information is included in your reports.",
+    "allSystemsReady": "All systems ready",
+    "categories": {
+      "stt": "Voice Capture",
+      "llm": "Report Assistance",
+      "tts": "Voice Playback"
+    },
+    "status": {
+      "queued": "Queued",
+      "downloading": "Downloading…",
+      "downloadingWithPercent": "Downloading… ({{percent}}%)",
+      "installing": "Installing",
+      "verifying": "Verifying",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "retry": "Retry setup",
+    "viewDetails": "View details",
+    "hideDetails": "Hide details",
+    "detailsLabel": "Error details",
+    "logPathLabel": "Log path",
+    "runtimeMissing": "A required local model became unavailable. Restart to repair setup."
   },
   "modelSelector": {
     "welcome": "Welcome to Handy!",
@@ -101,9 +187,51 @@
     "noModelDownloadRequired": "No Model - Download Required",
     "deleteModel": "Delete {{modelName}}"
   },
+  "ttsSelector": {
+    "notSelected": "No voice selected",
+    "downloading": "Downloading...",
+    "installed": "Installed Voices",
+    "available": "Available Voices",
+    "active": "Active",
+    "download": "Download"
+  },
   "settings": {
     "general": {
-      "title": "General",
+      "title": "Settings",
+      "sections": {
+        "activation": "Activation",
+        "recording": "Recording",
+        "review": "Review",
+        "vocabulary": "Vocabulary",
+        "advanced": "Advanced"
+      },
+      "identity": {
+        "title": "Identity",
+        "name": {
+          "title": "Name",
+          "description": "Your name for report prompts.",
+          "placeholder": "Enter your name"
+        },
+        "rank": {
+          "title": "Rank",
+          "description": "Your rank for report prompts.",
+          "placeholder": "Enter your rank"
+        },
+        "agency": {
+          "title": "Agency",
+          "description": "Your agency for report prompts.",
+          "placeholder": "Enter your agency"
+        },
+        "jurisdiction": {
+          "title": "Jurisdiction",
+          "description": "Your jurisdiction for report prompts.",
+          "placeholder": "Enter your jurisdiction"
+        }
+      },
+      "aiProcessingLocation": {
+        "label": "AI Processing Location",
+        "description": "Off is Local (Internal post-processing + Internal TTS). On is Agency (Custom post-processing + External TTS)."
+      },
       "shortcut": {
         "title": "Handy Shortcuts",
         "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
@@ -113,7 +241,7 @@
         "pressKeys": "Press keys...",
         "bindings": {
           "transcribe": {
-            "name": "Transcribe Shortcut",
+            "name": "Record Shortcut",
             "description": "The keyboard shortcut to record and transcribe your voice."
           },
           "cancel": {
@@ -151,6 +279,18 @@
       "audioFeedback": {
         "label": "Audio Feedback",
         "description": "Play sound when recording starts and stops"
+      },
+      "ttsQuestions": {
+        "label": "Read Clarifying Questions Aloud",
+        "description": "Read Q&A questions aloud during hotkey-started sessions"
+      },
+      "qaNotificationSound": {
+        "label": "Q&A Notification Sound",
+        "description": "Play a notification sound when follow-up Q&A needs attention"
+      },
+      "autoAiPipeline": {
+        "label": "Auto-Start AI Pipeline",
+        "description": "Automatically run cleanup and Q&A generation after recording"
       },
       "outputDevice": {
         "title": "Output Device",
@@ -246,7 +386,10 @@
         "title": "API (OpenAI Compatible)",
         "provider": {
           "title": "Provider",
-          "description": "Select an OpenAI-compatible provider."
+          "description": "Select an OpenAI-compatible provider.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",
@@ -276,37 +419,177 @@
         }
       },
       "prompts": {
-        "title": "Prompt",
-        "selectedPrompt": {
-          "title": "Selected Prompt",
-          "description": "Select a template for refining transcriptions or create a new one. Use ${output} inside the prompt text to reference the captured transcript."
+        "title": "Prompts",
+        "cleanup": {
+          "title": "Cleanup Prompt",
+          "description": "Fix spelling and formatting in the raw transcript.",
+          "placeholder": "Enter cleanup prompt..."
         },
-        "noPrompts": "No prompts available",
-        "selectPrompt": "Select a prompt",
-        "createNew": "Create New Prompt",
-        "promptLabel": "Prompt Label",
-        "promptLabelPlaceholder": "Enter prompt name",
-        "promptInstructions": "Prompt Instructions",
-        "promptInstructionsPlaceholder": "Write the instructions to run after transcription. Example: Improve grammar and clarity for the following text: ${output}",
-        "promptTip": "Tip: Use <code>${output}</code> to insert the transcribed text in your prompt.",
-        "updatePrompt": "Update Prompt",
-        "deletePrompt": "Delete Prompt",
-        "createPrompt": "Create Prompt",
-        "cancel": "Cancel",
-        "selectToEdit": "Select a prompt above to view and edit its details.",
-        "createFirst": "Click 'Create New Prompt' above to create your first post-processing prompt."
+        "qa": {
+          "title": "Q&A Prompt",
+          "description": "Generate the next follow-up question during the Q&A loop.",
+          "placeholder": "Enter Q&A prompt..."
+        },
+        "report": {
+          "title": "Report Prompt",
+          "description": "Generate the final report output.",
+          "placeholder": "Enter report prompt..."
+        },
+        "counter": "{{count}} / {{max}} chars",
+        "save": "Save",
+        "promptTip": "Tip: You can use placeholders like <code>{{transcript}}</code>, <code>{{output}}</code>, <code>{{username}}</code>, <code>{{rank}}</code>, <code>{{agency}}</code>, and <code>{{jurisdiction}}</code> in your prompts.",
+        "errors": {
+          "empty": "Prompt cannot be empty",
+          "tooLong": "Prompt exceeds {{max}} characters",
+          "missing": "Prompt not found"
+        }
       }
     },
     "history": {
-      "title": "History",
+      "title": "Field Notes",
       "openFolder": "Open Recordings Folder",
-      "loading": "Loading history...",
-      "empty": "No transcriptions yet. Start recording to build your history!",
+      "loading": "Loading recordings...",
+      "empty": "No recordings yet. Start recording to build your list!",
       "copyToClipboard": "Copy transcription to clipboard",
       "save": "Save transcription",
       "unsave": "Remove from saved",
-      "delete": "Delete entry",
-      "deleteError": "Failed to delete entry. Please try again."
+      "archive": "Archive entry",
+      "archiveEntry": "Archive Entry",
+      "archiveConfirm": "Archive Entry (Confirm)",
+      "archiveError": "Failed to archive entry. Please try again.",
+      "nextQuestionLabel": "Next Question",
+      "answerQuestion": "Answer Question",
+      "transcriptLabel": "Transcript",
+      "followUpLabel": "Follow-up Q&A",
+      "draftNarrativeLabel": "Draft Narrative",
+      "copyNarrative": "Copy Narrative",
+      "copyFullReport": "Copy Full Report",
+      "copyForRms": "Copy for RMS",
+      "copyFullReportWithQa": "Copy Full Report (with Q&A)",
+      "askFollowUpQuestions": "Ask Follow-Up Questions",
+      "updateDraft": "Rewrite Draft",
+      "createDraft": "Create Draft",
+      "draftReportLabel": "Draft Report",
+      "finalReportLabel": "Final Report",
+      "viewVersions": "View Versions",
+      "finalTag": "Final",
+      "previousFinalTag": "Previous Final",
+      "currentDraftTag": "Current Draft",
+      "draftTag": "Draft",
+      "saveDraft": "Save Changes",
+      "makeEditableCopy": "Start New Draft",
+      "continueFromThisDraft": "Continue From This Draft",
+      "continueFromDraftError": "Failed to continue from this draft.",
+      "onlyCurrentDraftEditable": "Only the current draft can be edited.",
+      "olderDraftReadOnlyHelper": "Viewing an earlier draft. Continue from this draft to make changes.",
+      "finalizeReport": "Finalize Report",
+      "sendPassOn": "Send Pass-On",
+      "sending": "Sending...",
+      "passOnSent": "Pass-On Sent",
+      "sendPassOnQueued": "Queued",
+      "followUpCompleteStatus": "No follow-ups needed.",
+      "questionPrefix": "Q:",
+      "answerPrefix": "A:",
+      "moreQuestions": "3 More Questions",
+      "moreQuestionsLoading": "Generating...",
+      "moreQuestionsError": "Failed to generate more questions.",
+      "regenerateNarrative": "Regenerate Narrative",
+      "regenerateNarrativeLoading": "Please wait",
+      "regenerateNarrativeError": "Failed to regenerate narrative.",
+      "cleanupInProgress": "Cleaning transcript",
+      "aiStatus": {
+        "error": "AI error",
+        "errorDetail": "AI error: {{error}}",
+        "ready": "AI ready",
+        "thinking": "AI thinking",
+        "idle": "AI idle"
+      }
+    },
+    "archive": {
+      "title": "Archive",
+      "loading": "Loading archive...",
+      "search": "Search archived transcripts",
+      "empty": "No archived transcripts yet.",
+      "emptyHint": "Archive items from Field Notes to see them here.",
+      "unarchive": "Unarchive",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "passOns": {
+      "title": "Pass Ons",
+      "loading": "Loading pass-ons...",
+      "search": "Search pass-ons",
+      "empty": "No pass-ons yet.",
+      "emptyHint": "Send a finalized report as a pass-on to see it here.",
+      "copied": "Copied",
+      "more": "More",
+      "retract": "Retract",
+      "officerFallback": "Officer",
+      "noNarrative": "No pass-on narrative available.",
+      "briefing": {
+        "title": "Shift Brief",
+        "helper": "Pulls together recent pass-ons across the agency into a quick operational read.",
+        "hint": "For situational awareness before shift, not an official report.",
+        "build": "Build Shift Brief",
+        "building": "Building Brief...",
+        "refresh": "Refresh Brief",
+        "copy": "Copy Brief",
+        "copied": "Copied",
+        "tryAgain": "Try Again",
+        "buildError": "Unable to build shift brief right now. Please try again.",
+        "cardLabel": "SHIFT BRIEF",
+        "watchForTonight": "Watch For Tonight",
+        "footerPrimary": "Built from agency pass-ons from the last {{days}} days.",
+        "footerSecondary": "Includes notes across all shifts.",
+        "builtAt": "Brief built {{time}}"
+      }
+    },
+    "logs": {
+      "title": "Logs",
+      "loading": "Loading logs...",
+      "empty": "No logs yet for this session.",
+      "dropped": "Dropped: {{count}}",
+      "noMatches": "No logs match the current filters.",
+      "filters": {
+        "severity": "Severity",
+        "legacySeverity": "Severity (chips)",
+        "timeRange": "Time Range",
+        "subsystem": "Subsystem",
+        "search": "Search",
+        "searchPlaceholder": "Search logs",
+        "advanced": "Advanced",
+        "stage": "Stage",
+        "outcome": "Outcome",
+        "tag": "Tag",
+        "results": "Showing {{shown}} of {{total}}",
+        "reset": "Reset Filters",
+        "options": {
+          "all": "All",
+          "allTime": "All time",
+          "last15m": "Last 15m",
+          "last1h": "Last 1h",
+          "last6h": "Last 6h",
+          "last24h": "Last 24h"
+        }
+      },
+      "streamLabel": "Log Stream",
+      "groups": {
+        "session": "Session",
+        "noSession": "No Session",
+        "collapse": "Collapse",
+        "expand": "Expand"
+      },
+      "actions": {
+        "exportSession": "Export Session JSON",
+        "refresh": "Refresh",
+        "clear": "Clear",
+        "copyEntry": "Copy entry",
+        "copyVisible": "Copy visible logs",
+        "scrollBottom": "Scroll to bottom"
+      },
+      "tags": {
+        "uncategorized": "Uncategorized"
+      }
     },
     "debug": {
       "title": "Debug",
@@ -329,6 +612,94 @@
       "wordCorrectionThreshold": {
         "title": "Word Correction Threshold",
         "description": "Sensitivity for custom word corrections"
+      },
+      "replayOnboarding": "Run Onboarding",
+      "settingsTransfer": {
+        "exportButton": "Copy Debug Settings",
+        "importButton": "Import Debug Settings",
+        "syncButton": "Sync Settings with Server",
+        "exportSuccess": "Debug settings copied to clipboard",
+        "exportError": "Failed to export debug settings",
+        "importSuccess": "Debug settings imported",
+        "importInvalid": "Invalid debug settings file",
+        "importError": "Failed to import debug settings",
+        "syncSuccess": "Settings synced from server",
+        "syncInvalid": "Server settings file is invalid",
+        "syncError": "Failed to sync settings from server: {{reason}}",
+        "syncEnvMissing": "BP_PROMPTS_METADATA_URL is not configured",
+        "syncMissingDefault": "Could not find default.json URL in server metadata"
+      },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
+      },
+      "ttsProvider": {
+        "title": "TTS Provider",
+        "description": "Choose how question audio is generated in debug mode.",
+        "modeLabel": "Provider",
+        "mode": {
+          "internal": "Internal",
+          "external": "External"
+        },
+        "tokenEndpoint": {
+          "title": "Token Endpoint",
+          "description": "Endpoint used to retrieve a short-lived speech token.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "Token API Key",
+          "description": "Stored securely and displayed as masked in settings.",
+          "placeholder": "Enter token API key"
+        },
+        "ttsEndpoint": {
+          "title": "TTS Endpoint",
+          "description": "Function endpoint used to synthesize question audio directly.",
+          "placeholder": "https://example.com/api/v1/speech/synthesize"
+        },
+        "voice": {
+          "title": "External Voice",
+          "description": "Choose the voice sent to the external synthesis endpoint.",
+          "label": "Voice",
+          "options": {
+            "ava": "Ava (en-US)",
+            "andrew": "Andrew (en-US)"
+          }
+        },
+        "errors": {
+          "required": "This field is required",
+          "invalidUrl": "Enter a valid URL"
+        }
+      },
+      "qaPrompts": {
+        "question": {
+          "title": "Q&A Question Prompt",
+          "description": "Template used to select the next question in the Q&A loop.",
+          "placeholder": "Enter Q&A question prompt..."
+        },
+        "report": {
+          "title": "Report Generation Prompt",
+          "description": "Template used to draft the final report narrative.",
+          "placeholder": "Enter report prompt..."
+        },
+        "save": "Save",
+        "counter": "{{count}} / {{max}} chars",
+        "placeholders": "Available placeholders: {{transcript}}, {{qa_block}}, {{turn_index}}",
+        "errors": {
+          "empty": "Prompt cannot be empty",
+          "tooLong": "Prompt exceeds {{max}} characters"
+        }
       },
       "historyLimit": {
         "title": "History Limit",
@@ -355,7 +726,7 @@
       },
       "postProcessingToggle": {
         "label": "Post Processing",
-        "description": "Enable AI-powered text refinement after transcription"
+        "description": "Enable post-processing in the sidebar (debug only)"
       },
       "muteWhileRecording": {
         "label": "Mute While Recording",
@@ -422,7 +793,10 @@
     "downloading": "Downloading... {{progress}}%",
     "installing": "Installing...",
     "preparing": "Preparing...",
-    "checkForUpdates": "Check for updates"
+    "checkForUpdates": "Check for updates",
+    "stt": "STT",
+    "llm": "LLM",
+    "tts": "TTS"
   },
   "common": {
     "loading": "Loading...",

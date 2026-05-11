@@ -37,6 +37,14 @@ async changeAudioFeedbackSetting(enabled: boolean) : Promise<Result<null, string
     else return { status: "error", error: e  as any };
 }
 },
+async changeQaNotificationSoundSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_qa_notification_sound_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeAudioFeedbackVolumeSetting(volume: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_audio_feedback_volume_setting", { volume }) };
@@ -128,6 +136,62 @@ async changeClipboardHandlingSetting(handling: string) : Promise<Result<null, st
 async changePostProcessEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_post_process_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changePostProcessCleanupEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_post_process_cleanup_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changePostProcessQaEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_post_process_qa_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeAutoAiPipelineEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_auto_ai_pipeline_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeUsernameSetting(username: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_username_setting", { username }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeRankSetting(rank: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_rank_setting", { rank }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeAgencySetting(agency: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_agency_setting", { agency }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeJurisdictionSetting(jurisdiction: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_jurisdiction_setting", { jurisdiction }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -276,6 +340,38 @@ async changeUpdateChecksSetting(enabled: boolean) : Promise<Result<null, string>
     else return { status: "error", error: e  as any };
 }
 },
+async changeLocalLlmHelloModelPathSetting(modelPath: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_local_llm_hello_model_path_setting", { modelPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeLocalLlmHelloMaxTokensSetting(maxTokens: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_local_llm_hello_max_tokens_setting", { maxTokens }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeLocalLlmHelloTemperatureSetting(temperature: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_local_llm_hello_temperature_setting", { temperature }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeLocalLlmHelloTopPSetting(topP: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_local_llm_hello_top_p_setting", { topP }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Change the keyboard implementation with runtime switching.
  * This will unregister all shortcuts from the old implementation,
@@ -393,6 +489,14 @@ async openAppDataDir() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async fetchServerDefaultSettings(metadataUrl: string) : Promise<Result<ServerDefaultSettingsPayload, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_server_default_settings", { metadataUrl }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Check if Apple Intelligence is available on this device.
  * Called by the frontend when the user selects Apple Intelligence provider.
@@ -420,6 +524,70 @@ async initializeEnigo() : Promise<Result<null, string>> {
 async initializeShortcuts() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("initialize_shortcuts") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async modelBootStatus() : Promise<Result<BootStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("model_boot_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async startModelProvisioning() : Promise<Result<StartProvisioningResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_model_provisioning") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getModelProvisioningState() : Promise<Result<ProvisioningState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_model_provisioning_state") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async retryFailedModelProvisioning() : Promise<Result<StartProvisioningResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("retry_failed_model_provisioning") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async installModelBundle(request: InstallModelBundleRequest) : Promise<Result<InstallModelBundleResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_model_bundle", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async isModelBundleInstalled() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("is_model_bundle_installed") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async runLocalLlmHello(prompt: string | null) : Promise<Result<LocalLlmHelloResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("run_local_llm_hello", { prompt }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getLlamaServerStatusCommand() : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_llama_server_status_command") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -516,6 +684,118 @@ async hasAnyModelsOrDownloads() : Promise<Result<boolean, string>> {
 async getRecommendedFirstModel() : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_recommended_first_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getAvailableLlmModels() : Promise<Result<LlmModelInfo[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_available_llm_models") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getCurrentLlmModel() : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_current_llm_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setActiveLlmModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_active_llm_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async downloadLlmModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_llm_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteLlmModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_llm_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listTtsModels() : Promise<Result<TtsModelInfo[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_tts_models") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getTtsSettings() : Promise<Result<TtsSettingsState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_tts_settings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async downloadTtsModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_tts_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stopTtsPlayback() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stop_tts_playback") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async selectTtsModel(modelId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("select_tts_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateTtsSettings(ttsEnabled: boolean | null, modelUnloadTimeoutSeconds: number | null) : Promise<Result<TtsSettingsState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_tts_settings", { ttsEnabled, modelUnloadTimeoutSeconds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getTtsProviderSettings() : Promise<Result<TtsProviderSettingsState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_tts_provider_settings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setTtsProviderApiKey(apiKey: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_tts_provider_api_key", { apiKey }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateTtsProviderSettings(mode: TtsProviderMode | null, tokenEndpoint: string | null, ttsEndpoint: string | null, voiceName: string | null, tokenApiKey: string | null) : Promise<Result<TtsProviderSettingsState, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_tts_provider_settings", { mode, tokenEndpoint, ttsEndpoint, voiceName, tokenApiKey }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -637,6 +917,22 @@ async getHistoryEntries() : Promise<Result<HistoryEntry[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async listArchivedHistoryEntries(query: ArchivedListQuery) : Promise<Result<ArchivedHistoryEntriesResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_archived_history_entries", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listPassOnHistoryEntries(query: ArchivedListQuery) : Promise<Result<PassOnHistoryEntriesResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_pass_on_history_entries", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toggle_history_entry_saved", { id }) };
@@ -645,17 +941,25 @@ async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async getAudioFilePath(fileName: string) : Promise<Result<string, string>> {
+async archiveHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_audio_file_path", { fileName }) };
+    return { status: "ok", data: await TAURI_INVOKE("archive_history_entry", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-async deleteHistoryEntry(id: number) : Promise<Result<null, string>> {
+async unarchiveHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_history_entry", { id }) };
+    return { status: "ok", data: await TAURI_INVOKE("unarchive_history_entry", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async retractPassOnHistoryEntry(id: number) : Promise<Result<ArchiveMutationResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("retract_pass_on_history_entry", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -672,6 +976,198 @@ async updateHistoryLimit(limit: number) : Promise<Result<null, string>> {
 async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_recording_retention_period", { period }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async triggerSyncNow() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("trigger_sync_now") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getAudioFilePath(fileName: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_audio_file_path", { fileName }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getAudioFileBytes(entryId: string) : Promise<Result<number[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_audio_file_bytes", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getDebugLogsSnapshot(severities: DebugLogSeverity[] | null, tags: string[] | null) : Promise<Result<DebugLogsSnapshot, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_debug_logs_snapshot", { severities, tags }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getDebugLogTaxonomy() : Promise<Result<DebugLogTaxonomy, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_debug_log_taxonomy") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async subscribeDebugLogs() : Promise<Result<DebugLogSubscription, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("subscribe_debug_logs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async telemetryGetEvents(query: TelemetryQuery) : Promise<Result<TelemetryQueryResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("telemetry_get_events", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async telemetryClearEvents() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("telemetry_clear_events") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async telemetryExportSession(sessionId: string) : Promise<Result<TelemetryExportResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("telemetry_export_session", { sessionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getQaThread(threadId: string) : Promise<Result<QaThreadDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_qa_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async armQaAnswerThread(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("arm_qa_answer_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async clearQaAnswerThread() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clear_qa_answer_thread") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async submitQaTextAnswer(threadId: string, answer: string, pendingQuestionId: number | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("submit_qa_text_answer", { threadId, answer, pendingQuestionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setActiveThread(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_active_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async clearActiveThread() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clear_active_thread") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async regenerateQaQuestions(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("regenerate_qa_questions", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async regenerateQaNarrative(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("regenerate_qa_narrative", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async rerunQaThread(threadId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rerun_qa_thread", { threadId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listReportVersions(historyEntryId: number) : Promise<Result<ReportVersionSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_report_versions", { historyEntryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getReportVersion(versionId: string) : Promise<Result<ReportVersion, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_report_version", { versionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createReportVersionFromLlm(request: CreateReportVersionFromLlmRequest) : Promise<Result<CreateReportVersionResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_report_version_from_llm", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createReportVersionFromManual(request: CreateReportVersionFromManualRequest) : Promise<Result<CreateReportVersionResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_report_version_from_manual", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async finalizeReportVersion(versionId: string) : Promise<Result<CreateReportVersionResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("finalize_report_version", { versionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async submitPassOn(request: SubmitPassOnRequest) : Promise<Result<SubmitPassOnResponse, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("submit_pass_on", { request }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -701,13 +1197,29 @@ async isLaptop() : Promise<Result<boolean, string>> {
 
 /** user-defined types **/
 
-export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number }
+export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; local_llm_hello_model_path?: string | null; selected_llm_model_id?: string | null; tts_enabled?: boolean; qa_notification_sound_enabled?: boolean; tts_provider_mode?: TtsProviderMode; tts_external_token_endpoint?: string | null; tts_external_token_api_key?: string | null; tts_external_endpoint?: string | null; tts_external_voice_name?: string | null; selected_tts_model?: string | null; tts_model_unload_timeout?: number | null; local_llm_hello_max_tokens?: number; local_llm_hello_temperature?: number; local_llm_hello_top_p?: number; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; post_process_enabled?: boolean; post_process_cleanup_enabled?: boolean; post_process_qa_enabled?: boolean; auto_ai_pipeline_enabled?: boolean; username?: string; rank?: string; agency?: string; jurisdiction?: string; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: Partial<{ [key in string]: string }>; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts_by_provider?: Partial<{ [key in string]: LLMPrompt[] }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; keyboard_implementation?: KeyboardImplementation; paste_delay_ms?: number; sync_enabled?: boolean; sync_endpoint?: string | null; use_mocked_sync?: boolean }
+export type ArchiveMutationResult = { id: number; state: string; changed: boolean }
+export type ArchivedHistoryEntriesResponse = { items: HistoryEntry[]; offset: number; limit: number; has_previous: boolean; has_next: boolean; total: number | null }
+export type ArchivedListQuery = { limit: number | null; offset: number; query: string | null; date_from: number | null; date_to: number | null }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type BootPhase = "checking" | "provisioning" | "ready" | "error"
+export type BootStatus = { requiresProvisioning: boolean; bootPhase: BootPhase; categories: CategoryState[]; activeSessionId: string | null }
+export type CategoryLifecycleStatus = "queued" | "downloading" | "installing" | "verifying" | "ready" | "failed"
+export type CategoryState = { category: ModelCategory; status: CategoryLifecycleStatus; progressPercent: number | null; downloadedBytes: number | null; totalBytes: number | null; errorMessage: string | null }
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
+export type CreateReportVersionFromLlmRequest = { history_entry_id: number; content: string; source_type: ReportVersionSourceType | null; metadata_json: string | null }
+export type CreateReportVersionFromManualRequest = { history_entry_id: number; content: string; metadata_json: string | null }
+export type CreateReportVersionResponse = { version_id: string }
 export type CustomSounds = { start: boolean; stop: boolean }
+export type DebugLogSeverity = "debug" | "info" | "warn" | "error"
+export type DebugLogSubscription = { event_name: string }
+export type DebugLogTaxonomy = { tags: string[]; version: string | null }
+export type DebugLogsSnapshot = { events: DiagnosticEvent[]; available_severities: DebugLogSeverity[]; available_stages: TelemetryStage[]; available_outcomes: TelemetryOutcome[]; available_tags: string[]; buffer_capacity: number; dropped_count: number }
+export type DiagnosticEvent = { id: string; timestamp: number; severity: DebugLogSeverity; tag: string; message: string; source: string | null; context: string | null; ts: number; seq: number; level: DebugLogSeverity; event: string; stage: TelemetryStage; outcome: TelemetryOutcome; session_id: string | null; entity_ids: TelemetryEntityIds | null; duration_ms: number | null; error: TelemetryError | null; safe_context: Partial<{ [key in string]: string }> | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine"
-export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null }
+export type ExternalTtsProviderSettings = { token_endpoint: string | null; tts_endpoint: string | null; voice_name: string | null; token_api_key_masked: string | null }
+export type HistoryEntry = { id: number; file_name: string; timestamp: number; updated_at: number; archived_at: number | null; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; transcript_clean: string | null; transcript_json: string | null; draft_narrative: string | null; qa_thread_id: string | null; qa_status: string | null; qa_current_question: string | null; qa_last_error: string | null; sync_status: string; sync_attempts: number; last_sync_at: number | null; last_sync_error: string | null }
 /**
  * Result of changing keyboard implementation
  */
@@ -716,18 +1228,52 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type InstallModelBundleRequest = { apiKey: string; version: string; packageFilename: string | null }
+export type InstallModelBundleResponse = { correlationId: string; version: string; appDataDir: string; folders: InstalledFolders; cleanupDeleted: boolean | null }
+export type InstalledFolders = { models: string; ttsModels: string; llmModels: string }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
+export type LlmModelInfo = { id: string; name: string; filename: string; url: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number }
+export type LocalLlmHelloResponse = { text: string; tokens_generated: number; elapsed_ms: number }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+export type ModelCategory = "stt" | "llm" | "tts"
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_5"
 export type OverlayPosition = "none" | "top" | "bottom"
+export type PassOnEntry = { id: number; title: string; timestamp: number; updated_at: number; pass_on_at: number; officer_name: string; narrative: string; final_version_id: string | null }
+export type PassOnHistoryEntriesResponse = { items: PassOnEntry[]; offset: number; limit: number; has_previous: boolean; has_next: boolean; total: number | null }
+export type PassOnStatus = "queued" | "failed" | "cancelled" | "sent"
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v"
-export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null }
+export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; available?: boolean; reason_unavailable?: string | null }
+export type ProvisioningState = { sessionId: string; bootPhase: BootPhase; categories: CategoryState[]; canRetry: boolean }
+export type QaEntry = { thread_id: string; step_index: number; question: string; answer: string; created_at: string }
+export type QaPendingQuestion = { id: number; thread_id: string; field: string; question: string; status: QaPendingQuestionStatus; order_index: number; created_at: string; answered_at: string | null }
+export type QaPendingQuestionStatus = "unanswered" | "answered"
+export type QaThreadDetail = { thread_id: string; transcript_id: number; status: QaThreadStatus; step_index: number; current_question: string | null; draft_narrative: string | null; last_error: string | null; qa_entries: QaEntry[]; pending_questions: QaPendingQuestion[] }
+export type QaThreadStatus = "captured" | "needs_answer" | "ready_for_final" | "draft_ready" | "error"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
+export type ReportVersion = { id: string; history_entry_id: number; version_number: number; status: ReportVersionStatus; source_type: ReportVersionSourceType; created_at: number; content: string; manual_modified: boolean; metadata_json: string | null }
+export type ReportVersionSourceType = "llm" | "manual" | "hybrid"
+export type ReportVersionStatus = "draft" | "final"
+export type ReportVersionSummary = { id: string; history_entry_id: number; version_number: number; status: ReportVersionStatus; source_type: ReportVersionSourceType; created_at: number; manual_modified: boolean }
+export type ServerDefaultSettingsPayload = { default_json_url: string; settings_json: string }
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type StartProvisioningResponse = { accepted: boolean; sessionId: string | null; message: string | null }
+export type SubmitPassOnRequest = { history_entry_id: number; final_version_id: string }
+export type SubmitPassOnResponse = { status: PassOnStatus }
+export type TelemetryEntityIds = { history_entry_id: string | null; qa_thread_id: string | null; note_id: string | null; download_id: string | null }
+export type TelemetryError = { kind: string; message_sanitized: string | null; code: string | null; retryable: boolean | null }
+export type TelemetryExportResult = { session_id: string; events: DiagnosticEvent[]; pretty_json: string }
+export type TelemetryOutcome = "started" | "progress" | "success" | "error" | "cancelled" | "timeout"
+export type TelemetryQuery = { since_ts: number | null; levels: DebugLogSeverity[] | null; stages: TelemetryStage[] | null; session_id: string | null; limit: number | null }
+export type TelemetryQueryResult = { events: DiagnosticEvent[]; total: number; dropped_count: number }
+export type TelemetryStage = "ui" | "audio" | "asr" | "post_process" | "persistence" | "llm" | "tts" | "sync" | "system"
+export type TtsModelInfo = { id: string; display_name: string; language: string; installed: boolean; downloading: boolean; partial_size: number; download_url: string | null }
+export type TtsProviderMode = "internal" | "external"
+export type TtsProviderSettingsState = { mode: TtsProviderMode; external: ExternalTtsProviderSettings }
+export type TtsSettingsState = { tts_enabled: boolean; selected_model_id: string | null; model_unload_timeout_seconds: number | null }
 
 /** tauri-specta globals **/
 

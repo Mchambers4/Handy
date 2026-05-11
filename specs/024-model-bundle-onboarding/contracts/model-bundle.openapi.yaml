@@ -1,0 +1,212 @@
+openapi: 3.0.3
+info:
+  title: Handy Onboarding Model Bundle Contract
+  version: 1.0.0
+  description: |
+    Contract for single-bundle model installation during onboarding,
+    including request/response shape and progress/completion/error event payloads.
+servers:
+  - url: tauri://localhost
+paths:
+  /onboarding/model-bundle/install:
+    post:
+      summary: Install onboarding model bundle
+      operationId: installOnboardingModelBundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallModelBundleRequest"
+      responses:
+        "200":
+          description: Model bundle installation completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallModelBundleResponse"
+        "400":
+          description: Validation failure (e.g., missing required folders)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallModelBundleError"
+        "401":
+          description: API key invalid or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallModelBundleError"
+        "500":
+          description: Internal install failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallModelBundleError"
+components:
+  schemas:
+    InstallModelBundleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - apiKey
+        - version
+      properties:
+        apiKey:
+          type: string
+          minLength: 1
+          description: API key used for authenticated metadata lookup (never logged)
+        version:
+          type: string
+          minLength: 1
+          description: Requested version hint; server-returned version is authoritative
+        packageFilename:
+          type: string
+          default: models.zip
+    InstallModelBundleResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - correlationId
+        - version
+        - appDataDir
+        - folders
+      properties:
+        correlationId:
+          type: string
+        version:
+          type: string
+          description: Authoritative installed version resolved from metadata response
+        appDataDir:
+          type: string
+        folders:
+          $ref: "#/components/schemas/InstalledFolders"
+        cleanupDeleted:
+          type: boolean
+          description: True when zip cleanup succeeded; false when cleanup failed non-fatally
+    InstalledFolders:
+      type: object
+      additionalProperties: false
+      required:
+        - models
+        - tts_models
+        - llm_models
+      properties:
+        models:
+          type: string
+        tts_models:
+          type: string
+        llm_models:
+          type: string
+    InstallModelBundleError:
+      type: object
+      additionalProperties: false
+      required:
+        - correlationId
+        - phase
+        - errorCode
+        - message
+        - retryable
+      properties:
+        correlationId:
+          type: string
+        phase:
+          $ref: "#/components/schemas/InstallPhase"
+        errorCode:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    InstallPhase:
+      type: string
+      enum: [requesting_url, downloading, extracting, validating, cleanup]
+
+    DownloadProgressEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - phase
+        - downloadedBytes
+      properties:
+        phase:
+          type: string
+          enum: [download]
+        downloadedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        percent:
+          type: number
+          minimum: 0
+          maximum: 100
+        speedBps:
+          type: number
+          minimum: 0
+        etaSeconds:
+          type: number
+          minimum: 0
+
+    ExtractProgressEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - phase
+      properties:
+        phase:
+          type: string
+          enum: [extract]
+        currentFile:
+          type: string
+        extractedCount:
+          type: integer
+          minimum: 0
+        totalCount:
+          type: integer
+          minimum: 0
+        percent:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    ModelBundleInstalledEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - appDataDir
+        - folders
+      properties:
+        version:
+          type: string
+        appDataDir:
+          type: string
+        folders:
+          $ref: "#/components/schemas/InstalledFolders"
+
+    ModelBundleErrorEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - phase
+        - errorCode
+        - message
+      properties:
+        phase:
+          $ref: "#/components/schemas/InstallPhase"
+        errorCode:
+          type: string
+        message:
+          type: string
+        correlationId:
+          type: string
+        details:
+          type: object
+          additionalProperties: true

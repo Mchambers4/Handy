@@ -8,7 +8,10 @@ mod commands;
 mod helpers;
 mod input;
 mod llm_client;
+mod llm_inference;
+mod local_llm;
 mod managers;
+mod needs_attention_notifier;
 mod overlay;
 mod settings;
 mod shortcut;
@@ -16,21 +19,33 @@ mod signal_handle;
 mod tray;
 mod tray_i18n;
 mod utils;
+#[cfg(debug_assertions)]
 use specta_typescript::{BigIntExportBehavior, Typescript};
 use tauri_specta::{collect_commands, Builder};
 
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
+use managers::debug_logs::{
+    DebugLogSeverity, DebugLogsManager, TelemetryEventInput, TelemetryOutcome, TelemetryStage,
+};
 use managers::history::HistoryManager;
+use managers::llm_models::LlmModelManager;
 use managers::model::ModelManager;
+use managers::key_service::KeyService;
+use managers::model_boot::ModelBootManager;
+use managers::model_bundle::ModelBundleManager;
+use managers::qa::{ActiveThreadState, QAManager, QaAnswerState};
+use managers::report_versions::ReportVersionsManager;
 use managers::transcription::TranscriptionManager;
+use managers::tts::TtsManager;
 #[cfg(unix)]
 use signal_hook::consts::SIGUSR2;
 #[cfg(unix)]
 use signal_hook::iterator::Signals;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use tauri::image::Image;
 
 use tauri::tray::TrayIconBuilder;
@@ -39,7 +54,8 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_log::{Builder as LogBuilder, RotationStrategy, Target, TargetKind};
 
-use crate::settings::get_settings;
+use crate::settings::{get_settings, INTERNAL_POST_PROCESS_PROVIDER_ID};
+
 
 // Global atomic to store the file log level filter
 // We use u8 to store the log::LevelFilter as a number
@@ -79,6 +95,45 @@ fn build_console_filter() -> env_filter::Filter {
     builder.build()
 }
 
+fn log_updater_config_diagnostics() {
+    let config_raw = include_str!("../tauri.conf.json");
+    let parsed = serde_json::from_str::<serde_json::Value>(config_raw);
+
+    let Ok(config) = parsed else {
+        log::warn!("Unable to parse tauri.conf.json for updater diagnostics");
+        return;
+    };
+
+    let updater = &config["plugins"]["updater"];
+    let pubkey = updater["pubkey"].as_str().unwrap_or_default();
+    let endpoints = updater["endpoints"]
+        .as_array()
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(|value| value.as_str())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let has_placeholder_pubkey = pubkey.contains("__FORK_UPDATER_PUBKEY__");
+    let has_placeholder_endpoint = endpoints
+        .iter()
+        .any(|value| value.contains("__FORK_UPDATER_ENDPOINTS__"));
+
+    if has_placeholder_pubkey || has_placeholder_endpoint {
+        log::warn!(
+            "Updater configuration still contains placeholder values. Ensure CI injection ran before release packaging"
+        );
+    }
+
+    log::info!(
+        "Updater diagnostics: endpoint_count={}, pubkey_configured={}",
+        endpoints.len(),
+        !pubkey.trim().is_empty()
+    );
+}
+
 #[derive(Default)]
 struct ShortcutToggleStates {
     // Map: shortcut_binding_id -> is_active
@@ -87,7 +142,42 @@ struct ShortcutToggleStates {
 
 type ManagedToggleState = Mutex<ShortcutToggleStates>;
 
-fn show_main_window(app: &AppHandle) {
+#[derive(Default)]
+pub(crate) struct ShortcutPressTimingStates {
+    // Map: shortcut_binding_id -> press start time
+    pub pressed_at: HashMap<String, Instant>,
+    // Bindings whose delayed hold start has already been triggered.
+    pub hold_started: HashSet<String>,
+    // Last quick-tap activation instant by binding id to prevent duplicate bursts.
+    pub last_quick_activation_at: HashMap<String, Instant>,
+}
+
+pub(crate) type ManagedShortcutPressState = Mutex<ShortcutPressTimingStates>;
+
+pub(crate) const QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT: &str = "quick-hotkey-interview-activate";
+pub(crate) const QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT: &str =
+    "quick-hotkey-interview-deactivate";
+pub(crate) const QUICK_HOTKEY_OPEN_HISTORY_EVENT: &str = "quick-hotkey-open-history";
+
+pub(crate) fn emit_quick_hotkey_interview_activate(
+    app: &AppHandle,
+    payload: crate::commands::qa::QuickHotkeyInterviewActivationPayload,
+) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_INTERVIEW_ACTIVATE_EVENT, payload)
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn emit_quick_hotkey_interview_deactivate(app: &AppHandle) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_INTERVIEW_DEACTIVATE_EVENT, ())
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn emit_quick_hotkey_open_history(app: &AppHandle) -> Result<(), String> {
+    app.emit(QUICK_HOTKEY_OPEN_HISTORY_EVENT, ())
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn focus_main_window(app: &AppHandle) {
     if let Some(main_window) = app.get_webview_window("main") {
         // First, ensure the window is visible
         if let Err(e) = main_window.show() {
@@ -109,6 +199,10 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
+fn show_main_window(app: &AppHandle) {
+    focus_main_window(app);
+}
+
 fn initialize_core_logic(app_handle: &AppHandle) {
     // Note: Enigo (keyboard/mouse simulation) is NOT initialized here.
     // The frontend is responsible for calling the `initialize_enigo` command
@@ -121,18 +215,201 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let model_manager =
         Arc::new(ModelManager::new(app_handle).expect("Failed to initialize model manager"));
+    let model_bundle_manager = Arc::new(ModelBundleManager::new(app_handle));
+    let llm_model_manager =
+        Arc::new(LlmModelManager::new(app_handle).expect("Failed to initialize LLM model manager"));
     let transcription_manager = Arc::new(
         TranscriptionManager::new(app_handle, model_manager.clone())
             .expect("Failed to initialize transcription manager"),
     );
+    let key_service = Arc::new(
+        KeyService::initialize().expect("Failed to initialize key service"),
+    );
     let history_manager =
-        Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+        Arc::new(HistoryManager::new(app_handle, key_service.clone()).expect("Failed to initialize history manager"));
+    
+    let _ = history_manager.get_first_needs_attention_entry();
+    let debug_logs_manager = Arc::new(DebugLogsManager::new(app_handle));
+
+    let qa_manager = Arc::new(QAManager::new(app_handle, key_service.clone()).expect("Failed to initialize QA manager"));
+
+    let report_versions_manager = Arc::new(ReportVersionsManager::new(app_handle ,key_service.clone()));
+
+    let tts_manager =
+        Arc::new(TtsManager::new(app_handle, key_service.clone(), qa_manager.clone()).expect("Failed to initialize TTS manager"));
+    let model_boot_manager = Arc::new(
+        ModelBootManager::new(
+            app_handle,
+            model_manager.clone(),
+            model_bundle_manager.clone(),
+            llm_model_manager.clone(),
+            tts_manager.clone(),
+        )
+        .expect("Failed to initialize model boot manager"),
+    );
+    let qa_answer_state = QaAnswerState::new();
+    let active_thread_state = ActiveThreadState::new();
 
     // Add managers to Tauri's managed state
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
+    app_handle.manage(model_bundle_manager.clone());
+    app_handle.manage(llm_model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(debug_logs_manager.clone());
+    app_handle.manage(qa_manager.clone());
+    app_handle.manage(report_versions_manager.clone());
+    app_handle.manage(tts_manager.clone());
+    app_handle.manage(model_boot_manager.clone());
+    app_handle.manage(qa_answer_state);
+    app_handle.manage(active_thread_state);
+    app_handle.manage(key_service.clone());
+
+    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+        level: DebugLogSeverity::Info,
+        event: "system.bootstrap".to_string(),
+        stage: TelemetryStage::System,
+        outcome: TelemetryOutcome::Success,
+        tag: "architectural.manager".to_string(),
+        message: "Core managers initialized".to_string(),
+        source: Some("lib.initialize_core_logic".to_string()),
+        context: None,
+        session_id: None,
+        entity_ids: None,
+        duration_ms: None,
+        error: None,
+        safe_context: None,
+    });
+
+    {
+        let app_handle_clone = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+
+            let settings = get_settings(&app_handle_clone);
+            if settings.post_process_provider_id != INTERNAL_POST_PROCESS_PROVIDER_ID {
+                log::info!(
+                    "Local llama-server prewarm skipped: AI Processing Location is not local"
+                );
+                return;
+            }
+
+            match crate::local_llm::prewarm_llama_server(&app_handle_clone).await {
+                Ok(()) => {
+                    log::info!("Local llama-server prewarm complete");
+                    if let Some(debug_logs_manager) =
+                        app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                    {
+                        let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                            level: DebugLogSeverity::Info,
+                            event: "system.prewarm".to_string(),
+                            stage: TelemetryStage::System,
+                            outcome: TelemetryOutcome::Success,
+                            tag: "operational.sync".to_string(),
+                            message: "Local llama-server prewarm complete".to_string(),
+                            source: Some("lib.prewarm".to_string()),
+                            context: None,
+                            session_id: None,
+                            entity_ids: None,
+                            duration_ms: None,
+                            error: None,
+                            safe_context: None,
+                        });
+                    }
+                }
+                Err(err) => {
+                    if err.contains("No downloaded local LLM model available for prewarm") {
+                        log::info!("Local llama-server prewarm skipped: {}", err);
+                    } else {
+                        log::warn!("Local llama-server prewarm skipped: {}", err);
+                    }
+                    if let Some(debug_logs_manager) =
+                        app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                    {
+                        let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                            level: DebugLogSeverity::Warn,
+                            event: "system.prewarm".to_string(),
+                            stage: TelemetryStage::System,
+                            outcome: TelemetryOutcome::Error,
+                            tag: "operational.sync".to_string(),
+                            message: "Local llama-server prewarm skipped".to_string(),
+                            source: Some("lib.prewarm".to_string()),
+                            context: None,
+                            session_id: None,
+                            entity_ids: None,
+                            duration_ms: None,
+                            error: None,
+                            safe_context: None,
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    // Schedule periodic sync for history entries
+    {
+        let history_manager_clone = history_manager.clone();
+        let app_handle_clone = app_handle.clone();
+
+        // Trigger initial sync on startup
+        tauri::async_runtime::spawn(async move {
+            // Wait a bit for app to fully initialize
+            tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+
+            if let Err(e) = history_manager_clone.trigger_sync().await {
+                log::error!("Initial history sync failed: {}", e);
+                if let Some(debug_logs_manager) =
+                    app_handle_clone.try_state::<Arc<DebugLogsManager>>()
+                {
+                    let _ = debug_logs_manager.push_telemetry_event(TelemetryEventInput {
+                        level: DebugLogSeverity::Warn,
+                        event: "sync.history".to_string(),
+                        stage: TelemetryStage::Sync,
+                        outcome: TelemetryOutcome::Error,
+                        tag: "operational.sync".to_string(),
+                        message: "Initial history sync failed".to_string(),
+                        source: Some("lib.periodic_sync".to_string()),
+                        context: None,
+                        session_id: None,
+                        entity_ids: None,
+                        duration_ms: None,
+                        error: None,
+                        safe_context: None,
+                    });
+                }
+            }
+            // Set up periodic sync every 5 minutes
+            let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(300));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+            loop {
+                interval.tick().await;
+
+                // Check if sync is enabled before triggering
+                if crate::settings::get_sync_enabled(&app_handle_clone) {
+                    if let Err(e) = history_manager_clone.trigger_sync().await {
+                        log::error!("Periodic history sync failed: {}", e);
+                    }
+                }
+            }
+        });
+    }
+
+    // Periodically evaluate needs-attention notifications with persisted exponential backoff.
+    {
+        let app_handle_clone = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(15));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+            loop {
+                interval.tick().await;
+                tray::tick_needs_attention_notifier(&app_handle_clone);
+            }
+        });
+    }
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -157,7 +434,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let initial_theme = tray::get_current_theme(app_handle);
 
     // Choose the appropriate initial icon based on theme
-    let initial_icon_path = tray::get_icon_path(initial_theme, tray::TrayIconState::Idle);
+    let initial_state = tray::resolve_idle_like_tray_state(app_handle);
+    let initial_icon_path = tray::get_icon_path(initial_theme, initial_state.clone());
 
     let tray = TrayIconBuilder::new()
         .icon(
@@ -172,18 +450,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .show_menu_on_left_click(true)
         .icon_as_template(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "settings" => {
+            "open_settings" => {
                 show_main_window(app);
-            }
-            "check_updates" => {
-                let settings = settings::get_settings(app);
-                if settings.update_checks_enabled {
-                    show_main_window(app);
-                    let _ = app.emit("check-for-updates", ());
-                }
-            }
-            "copy_last_transcript" => {
-                tray::copy_last_transcript(app);
             }
             "cancel" => {
                 use crate::utils::cancel_current_operation;
@@ -200,8 +468,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .unwrap();
     app_handle.manage(tray);
 
-    // Initialize tray menu with idle state
-    utils::update_tray_menu(app_handle, &utils::TrayIconState::Idle, None);
+    // Initialize tray menu with resolved state (idle vs needs attention)
+    utils::update_tray_menu(app_handle, &initial_state, None);
 
     // Get the autostart manager and configure based on user setting
     let autostart_manager = app_handle.autolaunch();
@@ -236,12 +504,14 @@ pub fn run() {
     // Parse console logging directives from RUST_LOG, falling back to info-level logging
     // when the variable is unset
     let console_filter = build_console_filter();
+    log_updater_config_diagnostics();
 
     let specta_builder = Builder::<tauri::Wry>::new().commands(collect_commands![
         shortcut::change_binding,
         shortcut::reset_binding,
         shortcut::change_ptt_setting,
         shortcut::change_audio_feedback_setting,
+        shortcut::change_qa_notification_sound_setting,
         shortcut::change_audio_feedback_volume_setting,
         shortcut::change_sound_theme_setting,
         shortcut::change_start_hidden_setting,
@@ -254,6 +524,13 @@ pub fn run() {
         shortcut::change_paste_method_setting,
         shortcut::change_clipboard_handling_setting,
         shortcut::change_post_process_enabled_setting,
+        shortcut::change_post_process_cleanup_enabled_setting,
+        shortcut::change_post_process_qa_enabled_setting,
+        shortcut::change_auto_ai_pipeline_enabled_setting,
+        shortcut::change_username_setting,
+        shortcut::change_rank_setting,
+        shortcut::change_agency_setting,
+        shortcut::change_jurisdiction_setting,
         shortcut::change_experimental_enabled_setting,
         shortcut::change_post_process_base_url_setting,
         shortcut::change_post_process_api_key_setting,
@@ -271,6 +548,10 @@ pub fn run() {
         shortcut::change_append_trailing_space_setting,
         shortcut::change_app_language_setting,
         shortcut::change_update_checks_setting,
+        shortcut::change_local_llm_hello_model_path_setting,
+        shortcut::change_local_llm_hello_max_tokens_setting,
+        shortcut::change_local_llm_hello_temperature_setting,
+        shortcut::change_local_llm_hello_top_p_setting,
         shortcut::change_keyboard_implementation_setting,
         shortcut::get_keyboard_implementation,
         shortcut::handy_keys::start_handy_keys_recording,
@@ -285,9 +566,18 @@ pub fn run() {
         commands::open_recordings_folder,
         commands::open_log_dir,
         commands::open_app_data_dir,
+        commands::fetch_server_default_settings,
         commands::check_apple_intelligence_available,
         commands::initialize_enigo,
         commands::initialize_shortcuts,
+        commands::model_boot::model_boot_status,
+        commands::model_boot::start_model_provisioning,
+        commands::model_boot::get_model_provisioning_state,
+        commands::model_boot::retry_failed_model_provisioning,
+        commands::model_bundle::install_model_bundle,
+        commands::model_bundle::is_model_bundle_installed,
+        commands::local_llm::run_local_llm_hello,
+        commands::local_llm::get_llama_server_status_command,
         commands::models::get_available_models,
         commands::models::get_model_info,
         commands::models::download_model,
@@ -300,6 +590,20 @@ pub fn run() {
         commands::models::has_any_models_available,
         commands::models::has_any_models_or_downloads,
         commands::models::get_recommended_first_model,
+        commands::llm_models::get_available_llm_models,
+        commands::llm_models::get_current_llm_model,
+        commands::llm_models::set_active_llm_model,
+        commands::llm_models::download_llm_model,
+        commands::llm_models::delete_llm_model,
+        commands::tts::list_tts_models,
+        commands::tts::get_tts_settings,
+        commands::tts::download_tts_model,
+        commands::tts::stop_tts_playback,
+        commands::tts::select_tts_model,
+        commands::tts::update_tts_settings,
+        commands::tts::get_tts_provider_settings,
+        commands::tts::set_tts_provider_api_key,
+        commands::tts::update_tts_provider_settings,
         commands::audio::update_microphone_mode,
         commands::audio::get_microphone_mode,
         commands::audio::get_available_microphones,
@@ -317,23 +621,61 @@ pub fn run() {
         commands::transcription::get_model_load_status,
         commands::transcription::unload_model_manually,
         commands::history::get_history_entries,
+        commands::history::list_archived_history_entries,
+        commands::history::list_pass_on_history_entries,
         commands::history::toggle_history_entry_saved,
-        commands::history::get_audio_file_path,
-        commands::history::delete_history_entry,
+        commands::history::archive_history_entry,
+        commands::history::unarchive_history_entry,
+        commands::history::retract_pass_on_history_entry,
         commands::history::update_history_limit,
         commands::history::update_recording_retention_period,
+        commands::history::trigger_sync_now,
+        commands::history::get_audio_file_bytes,
+        commands::debug_logs::get_debug_logs_snapshot,
+        commands::debug_logs::get_debug_log_taxonomy,
+        commands::debug_logs::subscribe_debug_logs,
+        commands::debug_logs::telemetry_get_events,
+        commands::debug_logs::telemetry_clear_events,
+        commands::debug_logs::telemetry_export_session,
+        commands::qa::get_qa_thread,
+        commands::qa::arm_qa_answer_thread,
+        commands::qa::clear_qa_answer_thread,
+        commands::qa::submit_qa_text_answer,
+        commands::qa::set_active_thread,
+        commands::qa::clear_active_thread,
+        commands::qa::regenerate_qa_questions,
+        commands::qa::regenerate_qa_narrative,
+        commands::qa::rerun_qa_thread,
+        commands::report_versions::list_report_versions,
+        commands::report_versions::get_report_version,
+        commands::report_versions::create_report_version_from_llm,
+        commands::report_versions::create_report_version_from_manual,
+        commands::report_versions::finalize_report_version,
+        commands::report_versions::submit_pass_on,
         helpers::clamshell::is_laptop,
     ]);
 
-    #[cfg(debug_assertions)] // <- Only export on non-release builds
-    specta_builder
-        .export(
-            Typescript::default().bigint(BigIntExportBehavior::Number),
-            "../src/bindings.ts",
-        )
-        .expect("Failed to export typescript bindings");
+    #[cfg(debug_assertions)]
+    {
+        let export_bindings = std::env::var("HANDY_EXPORT_BINDINGS").is_ok();
+        let export_only = std::env::var("HANDY_EXPORT_BINDINGS_ONLY").is_ok();
 
-    let mut builder = tauri::Builder::default().plugin(
+        if export_bindings {
+            if let Err(err) = specta_builder.export(
+                Typescript::default().bigint(BigIntExportBehavior::Number),
+                "../src/bindings.ts",
+            ) {
+                log::warn!("Skipping TypeScript bindings export: {err}");
+            }
+
+            if export_only {
+                log::info!("HANDY_EXPORT_BINDINGS_ONLY set; exiting after bindings export");
+                return;
+            }
+        }
+    }
+
+    let builder = tauri::Builder::default().plugin(
         LogBuilder::new()
             .level(log::LevelFilter::Trace) // Set to most verbose level globally
             .max_file_size(500_000)
@@ -358,9 +700,7 @@ pub fn run() {
     );
 
     #[cfg(target_os = "macos")]
-    {
-        builder = builder.plugin(tauri_nspanel::init());
-    }
+    let builder = builder.plugin(tauri_nspanel::init());
 
     builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -380,6 +720,7 @@ pub fn run() {
             Some(vec![]),
         ))
         .manage(Mutex::new(ShortcutToggleStates::default()))
+        .manage(Mutex::new(ShortcutPressTimingStates::default()))
         .setup(move |app| {
             let settings = get_settings(&app.handle());
             let tauri_log_level: tauri_plugin_log::LogLevel = settings.log_level.into();
@@ -416,12 +757,22 @@ pub fn run() {
             }
             tauri::WindowEvent::ThemeChanged(theme) => {
                 log::info!("Theme changed to: {:?}", theme);
-                // Update tray icon to match new theme, maintaining idle state
-                utils::change_tray_icon(&window.app_handle(), utils::TrayIconState::Idle);
+                // Update tray icon to match new theme while preserving idle/needs-attention state
+                utils::set_idle_like_tray_icon(&window.app_handle());
             }
             _ => {}
         })
         .invoke_handler(specta_builder.invoke_handler())
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, event| match event {
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+                if let Err(err) = tauri::async_runtime::block_on(
+                    crate::local_llm::shutdown_llama_server_on_exit(),
+                ) {
+                    log::warn!("llama-server shutdown hook failed: {}", err);
+                }
+            }
+            _ => {}
+        });
 }

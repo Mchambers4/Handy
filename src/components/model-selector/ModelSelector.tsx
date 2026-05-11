@@ -1,12 +1,13 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { produce } from "immer";
 import { commands, type ModelInfo } from "@/bindings";
 import { getTranslatedModelName } from "../../lib/utils/modelTranslation";
+import { useSettings } from "@/hooks/useSettings";
 import ModelStatusButton from "./ModelStatusButton";
-import ModelDropdown from "./ModelDropdown";
 import DownloadProgressDisplay from "./DownloadProgressDisplay";
+import ModelDropdown from "./ModelDropdown";
 
 interface ModelStateEvent {
   event_type: string;
@@ -44,22 +45,22 @@ interface ModelSelectorProps {
 
 const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
   const { t } = useTranslation();
+  const { settings } = useSettings();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [currentModelId, setCurrentModelId] = useState<string>("");
   const [modelStatus, setModelStatus] = useState<ModelStatus>("unloaded");
   const [modelError, setModelError] = useState<string | null>(null);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [modelDownloadProgress, setModelDownloadProgress] = useState<
     Record<string, DownloadProgress>
   >({});
-  const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [downloadStats, setDownloadStats] = useState<
     Record<string, DownloadStats>
   >({});
   const [extractingModels, setExtractingModels] = useState<
     Record<string, true>
   >({});
-
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     loadModels();
@@ -227,20 +228,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
       setModelStatus("error");
     });
 
-    // Click outside to close dropdown
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setShowModelDropdown(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
       modelStateUnlisten.then((fn) => fn());
       downloadProgressUnlisten.then((fn) => fn());
       downloadCompleteUnlisten.then((fn) => fn());
@@ -249,6 +237,41 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
       extractionFailedUnlisten.then((fn) => fn());
     };
   }, []);
+
+  useEffect(() => {
+    if (!isDropdownOpen) {
+      return;
+    }
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDropdownOpen]);
+
+  useEffect(() => {
+    if (!settings?.debug_mode && isDropdownOpen) {
+      setIsDropdownOpen(false);
+    }
+  }, [isDropdownOpen, settings?.debug_mode]);
 
   const loadModels = async () => {
     try {
@@ -292,9 +315,9 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
 
   const handleModelSelect = async (modelId: string) => {
     try {
+      setIsDropdownOpen(false);
       setCurrentModelId(modelId); // Set optimistically so loading text shows correct model
       setModelError(null);
-      setShowModelDropdown(false);
       const result = await commands.setActiveModel(modelId);
       if (result.status === "error") {
         const errorMsg = result.error;
@@ -312,7 +335,9 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
 
   const handleModelDownload = async (modelId: string) => {
     try {
+      setIsDropdownOpen(false);
       setModelError(null);
+      setModelStatus("downloading");
       const result = await commands.downloadModel(modelId);
       if (result.status === "error") {
         const errorMsg = result.error;
@@ -320,6 +345,28 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
         setModelStatus("error");
         onError?.(errorMsg);
       }
+    } catch (err) {
+      const errorMsg = `${err}`;
+      setModelError(errorMsg);
+      setModelStatus("error");
+      onError?.(errorMsg);
+    }
+  };
+
+  const handleModelDelete = async (modelId: string) => {
+    try {
+      setModelError(null);
+      const result = await commands.deleteModel(modelId);
+      if (result.status === "error") {
+        const errorMsg = result.error;
+        setModelError(errorMsg);
+        setModelStatus("error");
+        onError?.(errorMsg);
+        return;
+      }
+
+      await loadModels();
+      await loadCurrentModel();
     } catch (err) {
       const errorMsg = `${err}`;
       setModelError(errorMsg);
@@ -399,27 +446,24 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
     }
   };
 
-  const handleModelDelete = async (modelId: string) => {
-    const result = await commands.deleteModel(modelId);
-    if (result.status === "ok") {
-      await loadModels();
-      setModelError(null);
-    }
-  };
-
   return (
     <>
-      {/* Model Status and Switcher */}
+      {/* Model Status */}
       <div className="relative" ref={dropdownRef}>
         <ModelStatusButton
           status={modelStatus}
           displayText={getModelDisplayText()}
-          isDropdownOpen={showModelDropdown}
-          onClick={() => setShowModelDropdown(!showModelDropdown)}
+          showCaret={settings?.debug_mode ?? false}
+          showText={settings?.debug_mode ?? false}
+          showIndicator={settings?.debug_mode ?? false}
+          isDropdownOpen={isDropdownOpen}
+          onClick={
+            settings?.debug_mode
+              ? () => setIsDropdownOpen((prev) => !prev)
+              : undefined
+          }
         />
-
-        {/* Model Dropdown */}
-        {showModelDropdown && (
+        {settings?.debug_mode && isDropdownOpen ? (
           <ModelDropdown
             models={models}
             currentModelId={currentModelId}
@@ -429,7 +473,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
             onModelDelete={handleModelDelete}
             onError={onError}
           />
-        )}
+        ) : null}
       </div>
 
       {/* Download Progress Bar for Models */}

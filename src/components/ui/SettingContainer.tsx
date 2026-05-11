@@ -10,6 +10,7 @@ interface SettingContainerProps {
   layout?: "horizontal" | "stacked";
   disabled?: boolean;
   tooltipPosition?: "top" | "bottom";
+  tooltipInTabOrder?: boolean;
 }
 
 export const SettingContainer: React.FC<SettingContainerProps> = ({
@@ -21,6 +22,7 @@ export const SettingContainer: React.FC<SettingContainerProps> = ({
   layout = "horizontal",
   disabled = false,
   tooltipPosition = "top",
+  tooltipInTabOrder = true,
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -75,8 +77,11 @@ export const SettingContainer: React.FC<SettingContainerProps> = ({
                 viewBox="0 0 24 24"
                 aria-label="More information"
                 role="button"
-                tabIndex={0}
+                tabIndex={tooltipInTabOrder ? 0 : -1}
                 onKeyDown={(e) => {
+                  if (!tooltipInTabOrder) {
+                    return;
+                  }
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     toggleTooltip();
@@ -148,8 +153,11 @@ export const SettingContainer: React.FC<SettingContainerProps> = ({
                 viewBox="0 0 24 24"
                 aria-label="More information"
                 role="button"
-                tabIndex={0}
+                tabIndex={tooltipInTabOrder ? 0 : -1}
                 onKeyDown={(e) => {
+                  if (!tooltipInTabOrder) {
+                    return;
+                  }
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     toggleTooltip();

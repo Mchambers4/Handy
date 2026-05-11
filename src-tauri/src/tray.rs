@@ -1,17 +1,18 @@
-use crate::managers::history::{HistoryEntry, HistoryManager};
+use crate::managers::history::HistoryManager;
+use crate::needs_attention_notifier;
 use crate::settings;
 use crate::tray_i18n::get_tray_translations;
-use log::{error, info, warn};
+use log::warn;
 use std::sync::Arc;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIcon;
 use tauri::{AppHandle, Manager, Theme};
-use tauri_plugin_clipboard_manager::ClipboardExt;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TrayIconState {
     Idle,
+    NeedsAttention,
     Recording,
     Transcribing,
 }
@@ -47,17 +48,58 @@ pub fn get_icon_path(theme: AppTheme, state: TrayIconState) -> &'static str {
     match (theme, state) {
         // Dark theme uses light icons
         (AppTheme::Dark, TrayIconState::Idle) => "resources/tray_idle.png",
+        (AppTheme::Dark, TrayIconState::NeedsAttention) => "resources/tray_transcribing.png",
         (AppTheme::Dark, TrayIconState::Recording) => "resources/tray_recording.png",
         (AppTheme::Dark, TrayIconState::Transcribing) => "resources/tray_transcribing.png",
         // Light theme uses dark icons
         (AppTheme::Light, TrayIconState::Idle) => "resources/tray_idle_dark.png",
+        (AppTheme::Light, TrayIconState::NeedsAttention) => "resources/tray_transcribing_dark.png",
         (AppTheme::Light, TrayIconState::Recording) => "resources/tray_recording_dark.png",
         (AppTheme::Light, TrayIconState::Transcribing) => "resources/tray_transcribing_dark.png",
         // Colored theme uses pink icons (for Linux)
         (AppTheme::Colored, TrayIconState::Idle) => "resources/handy.png",
+        (AppTheme::Colored, TrayIconState::NeedsAttention) => "resources/transcribing.png",
         (AppTheme::Colored, TrayIconState::Recording) => "resources/recording.png",
         (AppTheme::Colored, TrayIconState::Transcribing) => "resources/transcribing.png",
     }
+}
+
+fn has_needs_attention_items(app: &AppHandle) -> bool {
+    let Some(history_manager) = app.try_state::<Arc<HistoryManager>>() else {
+        return false;
+    };
+
+    match history_manager.has_needs_attention_entries() {
+        Ok(has_entries) => has_entries,
+        Err(err) => {
+            warn!(
+                "Failed to evaluate needs-attention tray state, falling back to idle: {}",
+                err
+            );
+            false
+        }
+    }
+}
+
+pub fn resolve_idle_like_tray_state(app: &AppHandle) -> TrayIconState {
+    if has_needs_attention_items(app) {
+        TrayIconState::NeedsAttention
+    } else {
+        TrayIconState::Idle
+    }
+}
+
+pub fn set_idle_like_tray_icon(app: &AppHandle) {
+    let state = resolve_idle_like_tray_state(app);
+    if state == TrayIconState::NeedsAttention {
+        needs_attention_notifier::maybe_notify_needs_attention(app, true);
+    }
+    change_tray_icon(app, state);
+}
+
+pub fn tick_needs_attention_notifier(app: &AppHandle) {
+    let has_needs_attention = has_needs_attention_items(app);
+    needs_attention_notifier::maybe_notify_needs_attention(app, has_needs_attention);
 }
 
 pub fn change_tray_icon(app: &AppHandle, icon: TrayIconState) {
@@ -92,37 +134,14 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
     let (settings_accelerator, quit_accelerator) = (Some("Ctrl+,"), Some("Ctrl+Q"));
 
     // Create common menu items
-    let version_label = if cfg!(debug_assertions) {
-        format!("Handy v{} (Dev)", env!("CARGO_PKG_VERSION"))
-    } else {
-        format!("Handy v{}", env!("CARGO_PKG_VERSION"))
-    };
-    let version_i = MenuItem::with_id(app, "version", &version_label, false, None::<&str>)
-        .expect("failed to create version item");
-    let settings_i = MenuItem::with_id(
+    let open_settings_i = MenuItem::with_id(
         app,
-        "settings",
+        "open_settings",
         &strings.settings,
         true,
         settings_accelerator,
     )
-    .expect("failed to create settings item");
-    let check_updates_i = MenuItem::with_id(
-        app,
-        "check_updates",
-        &strings.check_updates,
-        settings.update_checks_enabled,
-        None::<&str>,
-    )
-    .expect("failed to create check updates item");
-    let copy_last_transcript_i = MenuItem::with_id(
-        app,
-        "copy_last_transcript",
-        &strings.copy_last_transcript,
-        true,
-        None::<&str>,
-    )
-    .expect("failed to create copy last transcript item");
+    .expect("failed to create open settings item");
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)
         .expect("failed to create quit item");
     let separator = || PredefinedMenuItem::separator(app).expect("failed to create separator");
@@ -134,97 +153,25 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
             Menu::with_items(
                 app,
                 &[
-                    &version_i,
-                    &separator(),
                     &cancel_i,
                     &separator(),
-                    &copy_last_transcript_i,
-                    &separator(),
-                    &settings_i,
-                    &check_updates_i,
+                    &open_settings_i,
                     &separator(),
                     &quit_i,
                 ],
             )
             .expect("failed to create menu")
         }
-        TrayIconState::Idle => Menu::with_items(
-            app,
-            &[
-                &version_i,
-                &separator(),
-                &copy_last_transcript_i,
-                &separator(),
-                &settings_i,
-                &check_updates_i,
-                &separator(),
-                &quit_i,
-            ],
-        )
-        .expect("failed to create menu"),
+        TrayIconState::Idle | TrayIconState::NeedsAttention => {
+            Menu::with_items(app, &[&open_settings_i, &separator(), &quit_i])
+                .expect("failed to create menu")
+        }
     };
 
     let tray = app.state::<TrayIcon>();
     let _ = tray.set_menu(Some(menu));
+    #[cfg(target_os = "macos")]
     let _ = tray.set_icon_as_template(true);
-}
-
-fn last_transcript_text(entry: &HistoryEntry) -> &str {
-    entry
-        .post_processed_text
-        .as_deref()
-        .unwrap_or(&entry.transcription_text)
-}
-
-pub fn copy_last_transcript(app: &AppHandle) {
-    let history_manager = app.state::<Arc<HistoryManager>>();
-    let entry = match history_manager.get_latest_entry() {
-        Ok(Some(entry)) => entry,
-        Ok(None) => {
-            warn!("No transcription history entries available for tray copy.");
-            return;
-        }
-        Err(err) => {
-            error!("Failed to fetch last transcription entry: {}", err);
-            return;
-        }
-    };
-
-    if let Err(err) = app.clipboard().write_text(last_transcript_text(&entry)) {
-        error!("Failed to copy last transcript to clipboard: {}", err);
-        return;
-    }
-
-    info!("Copied last transcript to clipboard via tray.");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::last_transcript_text;
-    use crate::managers::history::HistoryEntry;
-
-    fn build_entry(transcription: &str, post_processed: Option<&str>) -> HistoryEntry {
-        HistoryEntry {
-            id: 1,
-            file_name: "handy-1.wav".to_string(),
-            timestamp: 0,
-            saved: false,
-            title: "Recording".to_string(),
-            transcription_text: transcription.to_string(),
-            post_processed_text: post_processed.map(|text| text.to_string()),
-            post_process_prompt: None,
-        }
-    }
-
-    #[test]
-    fn uses_post_processed_text_when_available() {
-        let entry = build_entry("raw", Some("processed"));
-        assert_eq!(last_transcript_text(&entry), "processed");
-    }
-
-    #[test]
-    fn falls_back_to_raw_transcription() {
-        let entry = build_entry("raw", None);
-        assert_eq!(last_transcript_text(&entry), "raw");
-    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = tray.set_icon_as_template(false);
 }

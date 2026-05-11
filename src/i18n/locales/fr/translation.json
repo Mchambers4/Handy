@@ -73,7 +73,45 @@
       "granted": "Accordé",
       "waiting": "En attente...",
       "allGranted": "Tout est prêt !"
+    },
+    "partnerKey": {
+      "title": "Saisissez votre clé Blue Partner",
+      "description": "Cette clé est requise pour télécharger les ressources vocales/LLM et activer la synthèse vocale.",
+      "inputLabel": "Clé Blue Partner",
+      "placeholder": "Saisissez la clé",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "continue": "Continuer",
+      "back": "Retour",
+      "errors": {
+        "required": "La clé Blue Partner est requise",
+        "invalidFormat": "Saisissez un format de clé valide",
+        "saveFailed": "Échec de l'enregistrement de la clé Blue Partner"
+      }
     }
+  },
+  "bootProvisioning": {
+    "title": "Configuration des outils vocaux…",
+    "subtitle": "Veuillez patienter pendant la préparation des modèles locaux requis.",
+    "categories": {
+      "stt": "Reconnaissance vocale",
+      "llm": "IA locale",
+      "tts": "Voix"
+    },
+    "status": {
+      "queued": "En attente",
+      "downloading": "Téléchargement",
+      "installing": "Installation",
+      "verifying": "Vérification",
+      "ready": "Prêt",
+      "failed": "Échec"
+    },
+    "retry": "Réessayer la configuration",
+    "viewDetails": "Voir les détails",
+    "hideDetails": "Masquer les détails",
+    "detailsLabel": "Détails de l'erreur",
+    "logPathLabel": "Chemin du journal",
+    "runtimeMissing": "Un modèle local requis est indisponible. Redémarrez pour réparer la configuration."
   },
   "modelSelector": {
     "welcome": "Bienvenue sur Handy !",
@@ -97,6 +135,14 @@
     "modelUnloaded": "Modèle Déchargé",
     "noModelDownloadRequired": "Aucun Modèle - Téléchargement Requis",
     "deleteModel": "Supprimer {{modelName}}"
+  },
+  "ttsSelector": {
+    "notSelected": "Aucune voix sélectionnée",
+    "downloading": "Téléchargement...",
+    "installed": "Voix Installées",
+    "available": "Voix Disponibles",
+    "active": "Actif",
+    "download": "Télécharger"
   },
   "settings": {
     "general": {
@@ -148,6 +194,18 @@
       "audioFeedback": {
         "label": "Signal sonore",
         "description": "Jouer un son au début et à la fin de l'enregistrement"
+      },
+      "ttsQuestions": {
+        "label": "Questions TTS",
+        "description": "Lire à voix haute les questions Q&R pendant les sessions lancées par raccourci"
+      },
+      "qaNotificationSound": {
+        "label": "Son de notification Q&R",
+        "description": "Jouer un son de notification lorsque le suivi Q&R nécessite une attention"
+      },
+      "autoAiPipeline": {
+        "label": "Démarrer le pipeline IA automatiquement",
+        "description": "Exécuter automatiquement le nettoyage et la génération Q&R après l'enregistrement"
       },
       "outputDevice": {
         "title": "Périphérique de sortie",
@@ -243,7 +301,10 @@
         "title": "API (Compatible OpenAI)",
         "provider": {
           "title": "Fournisseur",
-          "description": "Sélectionnez un fournisseur compatible OpenAI."
+          "description": "Sélectionnez un fournisseur compatible OpenAI.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",
@@ -327,6 +388,22 @@
         "title": "Seuil de correction des mots",
         "description": "Sensibilité pour les corrections de mots personnalisés"
       },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
+      },
       "historyLimit": {
         "title": "Limite d'historique",
         "description": "Nombre maximum d'entrées d'historique à conserver",
@@ -353,6 +430,34 @@
       "postProcessingToggle": {
         "label": "Post-traitement",
         "description": "Activer l'affinage du texte par IA après la transcription"
+      },
+      "ttsProvider": {
+        "title": "Fournisseur TTS",
+        "description": "Choisissez comment l'audio des questions est généré en mode débogage.",
+        "modeLabel": "Fournisseur",
+        "mode": {
+          "internal": "Interne",
+          "external": "Externe"
+        },
+        "tokenEndpoint": {
+          "title": "Point de terminaison du jeton",
+          "description": "Point de terminaison utilisé pour obtenir un jeton vocal de courte durée.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "Clé API du jeton",
+          "description": "Stockée de façon sécurisée et affichée masquée dans les paramètres.",
+          "placeholder": "Saisir la clé API du jeton"
+        },
+        "ttsEndpoint": {
+          "title": "Point de terminaison TTS",
+          "description": "Point de terminaison utilisé pour synthétiser l'audio des questions.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "Ce champ est requis",
+          "invalidUrl": "Saisissez une URL valide"
+        }
       },
       "muteWhileRecording": {
         "label": "Muet pendant l'enregistrement",

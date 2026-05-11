@@ -2,11 +2,15 @@
 node_modules
 bun.lock
 package-lock.json
+yarn.lock
+pnpm-lock.yaml
 
 # Build outputs
 dist
+build
 target
 *.bundle.*
+coverage
 
 # Tauri
 src-tauri/target
@@ -18,3 +22,4 @@ src/bindings.ts
 # Misc
 .DS_Store
 *.log
+.env*

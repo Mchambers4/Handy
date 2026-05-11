@@ -1,7 +1,10 @@
 use crate::settings::PostProcessProvider;
-use log::debug;
+use log::{debug, info};
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE, REFERER, USER_AGENT};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+const HANDY_EXTERNAL_POSTPROCESS_TIMEOUT_SECS: u64 = 45;
 
 #[derive(Debug, Serialize)]
 struct ChatMessage {
@@ -28,6 +31,16 @@ struct ChatChoice {
 #[derive(Debug, Deserialize)]
 struct ChatMessageResponse {
     content: Option<String>,
+}
+
+fn truncate_for_log(value: &str, max_chars: usize) -> String {
+    let mut iter = value.chars();
+    let truncated: String = iter.by_ref().take(max_chars).collect();
+    if iter.next().is_some() {
+        format!("{}… [truncated]", truncated)
+    } else {
+        truncated
+    }
 }
 
 /// Build headers for API requests based on provider type
@@ -71,9 +84,20 @@ fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<Header
 fn create_client(provider: &PostProcessProvider, api_key: &str) -> Result<reqwest::Client, String> {
     let headers = build_headers(provider, api_key)?;
     reqwest::Client::builder()
+        .timeout(Duration::from_secs(
+            resolve_external_postprocess_timeout_secs(),
+        ))
         .default_headers(headers)
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))
+}
+
+fn resolve_external_postprocess_timeout_secs() -> u64 {
+    std::env::var("HANDY_EXTERNAL_POSTPROCESS_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(HANDY_EXTERNAL_POSTPROCESS_TIMEOUT_SECS)
 }
 
 /// Send a chat completion request to an OpenAI-compatible API
@@ -100,12 +124,24 @@ pub async fn send_chat_completion(
         }],
     };
 
+    let payload = serde_json::to_string_pretty(&request_body)
+        .unwrap_or_else(|_| "<failed to serialize request body>".to_string());
+    log::info!("Chat completion request body: {}", payload);
+
     let response = client
         .post(&url)
         .json(&request_body)
         .send()
         .await
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+        .map_err(|e| {
+            if e.is_timeout() {
+                return format!(
+                    "External post-process request timed out after {}s",
+                    resolve_external_postprocess_timeout_secs()
+                );
+            }
+            format!("HTTP request failed: {}", e)
+        })?;
 
     let status = response.status();
     if !status.is_success() {
@@ -119,15 +155,52 @@ pub async fn send_chat_completion(
         ));
     }
 
-    let completion: ChatCompletionResponse = response
-        .json()
+    let response_body = response
+        .text()
         .await
+        .map_err(|e| format!("Failed to read API response body: {}", e))?;
+
+    info!(
+        "Chat completion raw response provider={} model={} status={} body={}",
+        provider.id,
+        model,
+        status,
+        truncate_for_log(&response_body, 4000)
+    );
+
+    let completion: ChatCompletionResponse = serde_json::from_str(&response_body)
         .map_err(|e| format!("Failed to parse API response: {}", e))?;
 
     Ok(completion
         .choices
         .first()
         .and_then(|choice| choice.message.content.clone()))
+}
+
+/// Send a chat completion request and return cleaned content or an error if empty
+pub async fn send_chat_completion_text(
+    provider: &PostProcessProvider,
+    api_key: String,
+    model: &str,
+    prompt: String,
+) -> Result<String, String> {
+    match send_chat_completion(provider, api_key, model, prompt).await? {
+        Some(content) => {
+            let cleaned = content
+                .replace('\u{200B}', "")
+                .replace('\u{200C}', "")
+                .replace('\u{200D}', "")
+                .replace('\u{FEFF}', "")
+                .trim()
+                .to_string();
+            if cleaned.is_empty() {
+                Err("LLM response content was empty".to_string())
+            } else {
+                Ok(cleaned)
+            }
+        }
+        None => Err("LLM response has no content".to_string()),
+    }
 }
 
 /// Fetch available models from an OpenAI-compatible API
@@ -143,11 +216,15 @@ pub async fn fetch_models(
 
     let client = create_client(provider, &api_key)?;
 
-    let response = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to fetch models: {}", e))?;
+    let response = client.get(&url).send().await.map_err(|e| {
+        if e.is_timeout() {
+            return format!(
+                "Fetching post-process models timed out after {}s",
+                resolve_external_postprocess_timeout_secs()
+            );
+        }
+        format!("Failed to fetch models: {}", e)
+    })?;
 
     let status = response.status();
     if !status.is_success() {

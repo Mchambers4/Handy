@@ -56,7 +56,7 @@ fn generate_tray_translations() {
     );
 
     // Struct
-    out.push_str("#[derive(Debug, Clone)]\npub struct TrayStrings {\n");
+    out.push_str("#[allow(dead_code)]\n#[derive(Debug, Clone)]\npub struct TrayStrings {\n");
     for (rust_field, _) in &fields {
         out.push_str(&format!("    pub {rust_field}: String,\n"));
     }
@@ -84,11 +84,7 @@ fn generate_tray_translations() {
 
     fs::write(Path::new(&out_dir).join("tray_translations.rs"), out).unwrap();
 
-    println!(
-        "cargo:warning=Generated tray translations: {} languages, {} fields",
-        translations.len(),
-        fields.len()
-    );
+    println!("cargo:rerun-if-changed=src/i18n/locales",);
 }
 
 fn camel_to_snake(s: &str) -> String {

@@ -15,6 +15,7 @@ import { Keyboard, Mic, Check, Loader2 } from "lucide-react";
 
 interface AccessibilityOnboardingProps {
   onComplete: () => void;
+  onBack?: () => void;
 }
 
 type PermissionStatus = "checking" | "needed" | "waiting" | "granted";
@@ -26,6 +27,7 @@ interface PermissionsState {
 
 const AccessibilityOnboarding: React.FC<AccessibilityOnboardingProps> = ({
   onComplete,
+  onBack,
 }) => {
   const { t } = useTranslation();
   const refreshAudioDevices = useSettingsStore(
@@ -313,6 +315,18 @@ const AccessibilityOnboarding: React.FC<AccessibilityOnboardingProps> = ({
             </div>
           </div>
         </div>
+
+        {onBack ? (
+          <div className="w-full flex justify-start">
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-4 py-2 rounded-lg border border-mid-gray/30 text-sm text-text"
+            >
+              {t("onboarding.partnerKey.back")}
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

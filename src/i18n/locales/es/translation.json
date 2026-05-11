@@ -72,7 +72,45 @@
       "granted": "Concedido",
       "waiting": "Esperando...",
       "allGranted": "¡Todo listo!"
+    },
+    "partnerKey": {
+      "title": "Ingresa tu clave de Blue Partner",
+      "description": "Esta clave es obligatoria para descargar recursos de voz/LLM y habilitar TTS.",
+      "inputLabel": "Clave de Blue Partner",
+      "placeholder": "Ingresa la clave",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "continue": "Continuar",
+      "back": "Atrás",
+      "errors": {
+        "required": "La clave de Blue Partner es obligatoria",
+        "invalidFormat": "Ingresa un formato de clave válido",
+        "saveFailed": "No se pudo guardar la clave de Blue Partner"
+      }
     }
+  },
+  "bootProvisioning": {
+    "title": "Configurando herramientas de voz…",
+    "subtitle": "Espera mientras se preparan los modelos locales requeridos.",
+    "categories": {
+      "stt": "Voz a texto",
+      "llm": "IA local",
+      "tts": "Voz"
+    },
+    "status": {
+      "queued": "En cola",
+      "downloading": "Descargando",
+      "installing": "Instalando",
+      "verifying": "Verificando",
+      "ready": "Listo",
+      "failed": "Fallido"
+    },
+    "retry": "Reintentar configuración",
+    "viewDetails": "Ver detalles",
+    "hideDetails": "Ocultar detalles",
+    "detailsLabel": "Detalles del error",
+    "logPathLabel": "Ruta del registro",
+    "runtimeMissing": "Falta un modelo local requerido. Reinicia para reparar la configuración."
   },
   "modelSelector": {
     "welcome": "¡Bienvenido a Handy!",
@@ -96,6 +134,14 @@
     "modelUnloaded": "Modelo Descargado",
     "noModelDownloadRequired": "Sin Modelo - Descarga Requerida",
     "deleteModel": "Eliminar {{modelName}}"
+  },
+  "ttsSelector": {
+    "notSelected": "Ninguna voz seleccionada",
+    "downloading": "Descargando...",
+    "installed": "Voces Instaladas",
+    "available": "Voces Disponibles",
+    "active": "Activo",
+    "download": "Descargar"
   },
   "settings": {
     "general": {
@@ -147,6 +193,18 @@
       "audioFeedback": {
         "label": "Retroalimentación de Audio",
         "description": "Reproducir sonido cuando la grabación inicia y se detiene"
+      },
+      "ttsQuestions": {
+        "label": "Preguntas por TTS",
+        "description": "Leer en voz alta las preguntas de Q&A durante sesiones iniciadas con atajo"
+      },
+      "qaNotificationSound": {
+        "label": "Sonido de notificación de Q&A",
+        "description": "Reproducir un sonido de notificación cuando el seguimiento de Q&A requiere atención"
+      },
+      "autoAiPipeline": {
+        "label": "Iniciar pipeline de IA automáticamente",
+        "description": "Ejecutar automáticamente la limpieza y la generación de Q&A después de grabar"
       },
       "outputDevice": {
         "title": "Dispositivo de Salida",
@@ -242,7 +300,10 @@
         "title": "API (Compatible con OpenAI)",
         "provider": {
           "title": "Proveedor",
-          "description": "Selecciona un proveedor compatible con OpenAI."
+          "description": "Selecciona un proveedor compatible con OpenAI.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",
@@ -326,6 +387,22 @@
         "title": "Umbral de Corrección de Palabras",
         "description": "Sensibilidad para correcciones de palabras personalizadas"
       },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
+      },
       "historyLimit": {
         "title": "Límite de Historial",
         "description": "Número máximo de entradas de historial a conservar",
@@ -352,6 +429,34 @@
       "postProcessingToggle": {
         "label": "Post Procesamiento",
         "description": "Habilitar refinamiento de texto impulsado por IA después de la transcripción"
+      },
+      "ttsProvider": {
+        "title": "Proveedor TTS",
+        "description": "Elige cómo se genera el audio de preguntas en modo depuración.",
+        "modeLabel": "Proveedor",
+        "mode": {
+          "internal": "Interno",
+          "external": "Externo"
+        },
+        "tokenEndpoint": {
+          "title": "Endpoint de token",
+          "description": "Endpoint utilizado para obtener un token de voz de corta duración.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "API Key de token",
+          "description": "Se almacena de forma segura y se muestra enmascarada en configuración.",
+          "placeholder": "Ingresa API key de token"
+        },
+        "ttsEndpoint": {
+          "title": "Endpoint TTS",
+          "description": "Endpoint utilizado para sintetizar el audio de preguntas.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "Este campo es obligatorio",
+          "invalidUrl": "Ingresa una URL válida"
+        }
       },
       "muteWhileRecording": {
         "label": "Silenciar Durante la Grabación",

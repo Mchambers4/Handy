@@ -73,7 +73,45 @@
       "granted": "Đã cấp",
       "waiting": "Đang chờ...",
       "allGranted": "Hoàn tất!"
+    },
+    "partnerKey": {
+      "title": "Nhập khóa Blue Partner của bạn",
+      "description": "Khóa này là bắt buộc để tải tài nguyên giọng nói/LLM và bật TTS.",
+      "inputLabel": "Khóa Blue Partner",
+      "placeholder": "Nhập khóa",
+      "show": "Hiện",
+      "hide": "Ẩn",
+      "continue": "Tiếp tục",
+      "back": "Quay lại",
+      "errors": {
+        "required": "Bắt buộc phải có khóa Blue Partner",
+        "invalidFormat": "Nhập đúng định dạng khóa hợp lệ",
+        "saveFailed": "Không thể lưu khóa Blue Partner"
+      }
     }
+  },
+  "bootProvisioning": {
+    "title": "Đang thiết lập công cụ giọng nói…",
+    "subtitle": "Vui lòng chờ trong khi chuẩn bị các mô hình cục bộ bắt buộc.",
+    "categories": {
+      "stt": "Giọng nói thành văn bản",
+      "llm": "AI cục bộ",
+      "tts": "Giọng đọc"
+    },
+    "status": {
+      "queued": "Đang chờ",
+      "downloading": "Đang tải xuống",
+      "installing": "Đang cài đặt",
+      "verifying": "Đang xác minh",
+      "ready": "Sẵn sàng",
+      "failed": "Thất bại"
+    },
+    "retry": "Thiết lập lại",
+    "viewDetails": "Xem chi tiết",
+    "hideDetails": "Ẩn chi tiết",
+    "detailsLabel": "Chi tiết lỗi",
+    "logPathLabel": "Đường dẫn nhật ký",
+    "runtimeMissing": "Thiếu mô hình cục bộ bắt buộc. Hãy khởi động lại để sửa cấu hình."
   },
   "modelSelector": {
     "welcome": "Chào mừng đến với Handy!",
@@ -97,6 +135,14 @@
     "modelUnloaded": "Mô Hình Đã Gỡ",
     "noModelDownloadRequired": "Chưa Có Mô Hình - Cần Tải Xuống",
     "deleteModel": "Xóa {{modelName}}"
+  },
+  "ttsSelector": {
+    "notSelected": "Chưa chọn giọng nói",
+    "downloading": "Đang tải xuống...",
+    "installed": "Giọng Nói Đã Cài",
+    "available": "Giọng Nói Có Sẵn",
+    "active": "Đang hoạt động",
+    "download": "Tải xuống"
   },
   "settings": {
     "general": {
@@ -148,6 +194,18 @@
       "audioFeedback": {
         "label": "Phản hồi âm thanh",
         "description": "Phát âm thanh khi bắt đầu và kết thúc ghi âm"
+      },
+      "ttsQuestions": {
+        "label": "Câu hỏi TTS",
+        "description": "Đọc to các câu hỏi Hỏi & Đáp trong phiên được bắt đầu bằng phím tắt"
+      },
+      "qaNotificationSound": {
+        "label": "Âm báo Q&A",
+        "description": "Phát âm báo khi mục Q&A theo dõi cần được chú ý"
+      },
+      "autoAiPipeline": {
+        "label": "Tự động khởi chạy pipeline AI",
+        "description": "Tự động chạy bước làm sạch và tạo Q&A sau khi ghi âm"
       },
       "outputDevice": {
         "title": "Thiết bị đầu ra",
@@ -243,7 +301,10 @@
         "title": "API (Tương thích OpenAI)",
         "provider": {
           "title": "Nhà cung cấp",
-          "description": "Chọn một nhà cung cấp tương thích OpenAI."
+          "description": "Chọn một nhà cung cấp tương thích OpenAI.",
+          "internalUnavailable": "Internal processing is disabled in this build.",
+          "internalUnavailableNotice": "Internal processing is disabled in this build. Choose another provider.",
+          "unavailable": "This provider is unavailable."
         },
         "appleIntelligence": {
           "title": "Apple Intelligence",
@@ -327,6 +388,22 @@
         "title": "Ngưỡng sửa từ",
         "description": "Độ nhạy cho việc sửa từ tùy chỉnh"
       },
+      "localLlmHello": {
+        "title": "Local LLM Hello World",
+        "description": "Run an embedded llama.cpp prompt to verify local inference.",
+        "modelPathTitle": "Model Path",
+        "modelPathDescription": "Path to a local GGUF model file for the hello-world test.",
+        "modelPathPlaceholder": "C:\\path\\to\\model.gguf",
+        "runButton": "Run Local LLM Hello World",
+        "outputTitle": "Hello World Output",
+        "outputDescription": "Generated text from the embedded local model.",
+        "outputPlaceholder": "No output yet",
+        "statusRunning": "Running...",
+        "statusSuccess": "Completed",
+        "statusError": "Error",
+        "meta": "Tokens: {{tokens}} | {{elapsed}} ms",
+        "errorPrefix": "Error:"
+      },
       "historyLimit": {
         "title": "Giới hạn lịch sử",
         "description": "Số lượng mục lịch sử tối đa cần giữ",
@@ -353,6 +430,34 @@
       "postProcessingToggle": {
         "label": "Xử lý sau",
         "description": "Bật tinh chỉnh văn bản bằng AI sau khi chuyển đổi"
+      },
+      "ttsProvider": {
+        "title": "Nhà cung cấp TTS",
+        "description": "Chọn cách tạo âm thanh câu hỏi trong chế độ gỡ lỗi.",
+        "modeLabel": "Nhà cung cấp",
+        "mode": {
+          "internal": "Nội bộ",
+          "external": "Bên ngoài"
+        },
+        "tokenEndpoint": {
+          "title": "Điểm cuối token",
+          "description": "Điểm cuối dùng để lấy token giọng nói có thời hạn ngắn.",
+          "placeholder": "https://example.com/v1/speech/token"
+        },
+        "tokenApiKey": {
+          "title": "Token API Key",
+          "description": "Được lưu trữ an toàn và hiển thị dạng che trong cài đặt.",
+          "placeholder": "Nhập token API key"
+        },
+        "ttsEndpoint": {
+          "title": "Điểm cuối TTS",
+          "description": "Điểm cuối dùng để tổng hợp âm thanh câu hỏi.",
+          "placeholder": "https://example.com/v1/speech/tts"
+        },
+        "errors": {
+          "required": "Trường này là bắt buộc",
+          "invalidUrl": "Nhập URL hợp lệ"
+        }
       },
       "muteWhileRecording": {
         "label": "Tắt tiếng khi ghi âm",

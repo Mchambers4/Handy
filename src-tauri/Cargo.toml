@@ -19,6 +19,11 @@ incremental = true # Compile your binary in smaller steps.
 name = "handy_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = []
+internal-llm = []
+whisper-engine = ["transcribe-rs/whisper"]
+
 # [[bin]]
 # name = "cli"
 # path = "src/audio_toolkit/bin/cli.rs"
@@ -54,7 +59,7 @@ rubato = "0.16.2"
 hound = "3.5.1"
 log = "0.4.25"
 env_filter = "0.1.0"
-tokio = "1.43.0"
+tokio = { version = "1.43.0", features = ["process", "time"] }
 vad-rs = { git = "https://github.com/cjpais/vad-rs", default-features = false }
 enigo = "0.6.1"
 rodio = { git = "https://github.com/cjpais/rodio.git" }
@@ -65,15 +70,29 @@ strsim = "0.11.0"
 natural = "0.5.0"
 regex = "1"
 chrono = "0.4"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled-sqlcipher"] }
+uuid = { version = "1.12.0", features = ["v4"] }
 tar = "0.4.44"
 flate2 = "1.0"
-transcribe-rs = { version = "0.2.2", features = ["whisper", "parakeet", "moonshine"] }
+transcribe-rs = { version = "0.2.2", default-features = false, features = ["parakeet", "moonshine"] }
 handy-keys = "0.1.4"
 ferrous-opencc = "0.2.3"
 specta = "=2.0.0-rc.22"
 specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
+keyring = "3.6.2"
+zip = "2.2.0"
+chacha20poly1305 = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+rand = "0.8"
+secrecy = "0.8"
+zeroize = "1"
+base64 = "0.22"
+hex = "0.4"
+
+
+
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.3"
@@ -96,8 +115,16 @@ windows = { version = "0.61.3", features = [
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
+gtk = "0.18"
+
 [profile.release]
 lto = true
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[dev-dependencies]
+httpmock = "0.7"
+tempfile = "3"

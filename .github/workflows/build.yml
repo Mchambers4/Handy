@@ -38,7 +38,7 @@ on:
       ref:
         required: false
         type: string
-        default: ${{ github.ref }}
+        default: ""
       is-debug-build:
         required: false
         type: boolean
@@ -56,6 +56,7 @@ jobs:
           repository: ${{ inputs.repository }}
           ref: ${{ inputs.ref }}
           fetch-depth: 0
+          submodules: recursive
 
       - name: Get version from tauri.conf.json
         id: get-version
@@ -94,6 +95,11 @@ jobs:
         with:
           # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
           targets: ${{ contains(inputs.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Setup Python for Piper bundling
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -216,9 +222,99 @@ jobs:
         if: ${{ contains(inputs.platform, 'windows') && contains(inputs.target, 'aarch64') }}
         run: bun install --cpu=arm64
 
+      - name: Install and resolve Piper executable
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m pip install --upgrade pip
+          python -m pip install --user piper-tts
+
+          PIPER_PATH=$(python - <<'PY'
+          import os
+          import pathlib
+          import shutil
+          import site
+          import sysconfig
+
+          name = 'piper.exe' if os.name == 'nt' else 'piper'
+          candidates = []
+
+          which = shutil.which(name)
+          if which:
+              candidates.append(pathlib.Path(which))
+
+          scripts = sysconfig.get_path('scripts')
+          if scripts:
+              candidates.append(pathlib.Path(scripts) / name)
+
+          user_base = site.getuserbase()
+          if user_base:
+              candidates.append(pathlib.Path(user_base) / ('Scripts' if os.name == 'nt' else 'bin') / name)
+
+          venv = os.environ.get('VIRTUAL_ENV')
+          if venv:
+              candidates.append(pathlib.Path(venv) / ('Scripts' if os.name == 'nt' else 'bin') / name)
+
+          for candidate in candidates:
+              if candidate.exists():
+                  print(candidate)
+                  raise SystemExit(0)
+
+          raise SystemExit('Unable to locate piper executable after pip install')
+          PY
+          )
+
+          echo "Resolved Piper executable: ${PIPER_PATH}"
+          echo "HANDY_PIPER_PATH=${PIPER_PATH}" >> "$GITHUB_ENV"
+
       - name: rustup install target
         if: ${{ inputs.target != '' && !contains(inputs.target, 'x86_64-unknown-linux-gnu') && !contains(inputs.target, 'aarch64-unknown-linux-gnu') && !contains(inputs.target, 'x86_64-pc-windows-msvc') }}
         run: rustup target add ${{ inputs.target }}
+
+      - name: Validate fork updater CI inputs (Windows)
+        if: contains(inputs.platform, 'windows')
+        shell: pwsh
+        env:
+          FORK_UPDATER_ENDPOINTS: ${{ vars.FORK_UPDATER_ENDPOINTS != '' && vars.FORK_UPDATER_ENDPOINTS || secrets.FORK_UPDATER_ENDPOINTS }}
+          FORK_UPDATER_PUBKEY: ${{ vars.FORK_UPDATER_PUBKEY != '' && vars.FORK_UPDATER_PUBKEY || secrets.FORK_UPDATER_PUBKEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:FORK_UPDATER_ENDPOINTS)) {
+            throw "Missing FORK_UPDATER_ENDPOINTS in repo/environment variables or secrets"
+          }
+          if ([string]::IsNullOrWhiteSpace($env:FORK_UPDATER_PUBKEY)) {
+            throw "Missing FORK_UPDATER_PUBKEY in repo/environment variables or secrets"
+          }
+
+      - name: Inject fork updater config (Windows)
+        if: contains(inputs.platform, 'windows')
+        shell: pwsh
+        env:
+          FORK_UPDATER_ENDPOINTS: ${{ vars.FORK_UPDATER_ENDPOINTS != '' && vars.FORK_UPDATER_ENDPOINTS || secrets.FORK_UPDATER_ENDPOINTS }}
+          FORK_UPDATER_PUBKEY: ${{ vars.FORK_UPDATER_PUBKEY != '' && vars.FORK_UPDATER_PUBKEY || secrets.FORK_UPDATER_PUBKEY }}
+        run: ./scripts/ci/inject-updater-config.ps1
+
+      - name: Validate injected updater config (Windows)
+        if: contains(inputs.platform, 'windows')
+        shell: pwsh
+        run: ./scripts/ci/validate-updater-config.ps1
+
+      - name: Validate BP metadata URLs (release)
+        if: ${{ inputs.release-id != '' }}
+        shell: bash
+        env:
+          BP_MODELS_METADATA_URL: ${{ vars.BP_MODELS_METADATA_URL != '' && vars.BP_MODELS_METADATA_URL || secrets.BP_MODELS_METADATA_URL }}
+          BP_PROMPTS_METADATA_URL: ${{ vars.BP_PROMPTS_METADATA_URL != '' && vars.BP_PROMPTS_METADATA_URL || secrets.BP_PROMPTS_METADATA_URL }}
+          BP_HEALTH_URL: ${{ vars.BP_HEALTH_URL != '' && vars.BP_HEALTH_URL || secrets.BP_HEALTH_URL }}
+        run: |
+          if [[ -z "${BP_MODELS_METADATA_URL}" ]]; then
+            echo "Missing BP_MODELS_METADATA_URL in repository variables or secrets"
+            exit 1
+          fi
+          if [[ -z "${BP_PROMPTS_METADATA_URL}" ]]; then
+            echo "Missing BP_PROMPTS_METADATA_URL in repository variables or secrets"
+            exit 1
+          fi
 
       - name: import Apple Developer Certificate
         if: contains(inputs.platform, 'macos') && inputs.sign-binaries
@@ -261,6 +357,9 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HANDY_PIPER_PATH: ${{ env.HANDY_PIPER_PATH }}
+          BP_MODELS_METADATA_URL: ${{ vars.BP_MODELS_METADATA_URL != '' && vars.BP_MODELS_METADATA_URL || secrets.BP_MODELS_METADATA_URL }}
+          BP_PROMPTS_METADATA_URL: ${{ vars.BP_PROMPTS_METADATA_URL != '' && vars.BP_PROMPTS_METADATA_URL || secrets.BP_PROMPTS_METADATA_URL }}
           APPLE_ID: ${{ inputs.sign-binaries && secrets.APPLE_ID || '' }}
           APPLE_ID_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_ID_PASSWORD || '' }}
           APPLE_PASSWORD: ${{ inputs.sign-binaries && secrets.APPLE_PASSWORD || '' }}
@@ -281,6 +380,37 @@ jobs:
           releaseId: ${{ inputs.release-id }}
           assetNamePattern: ${{ steps.patch-release-name.outputs.platform }}
           args: ${{ inputs.build-args }}
+
+      - name: Validate updater metadata artifacts (Windows release)
+        if: contains(inputs.platform, 'windows') && inputs.release-id != ''
+        shell: pwsh
+        run: |
+          $latestFiles = Get-ChildItem -Path "." -Recurse -Filter "latest.json" -ErrorAction SilentlyContinue
+          if (-not $latestFiles -or $latestFiles.Count -eq 0) {
+            throw "No latest.json updater metadata artifacts found in workspace"
+          }
+
+          foreach ($file in $latestFiles) {
+            $json = Get-Content -Raw -Path $file.FullName | ConvertFrom-Json
+            if (-not $json.platforms) {
+              throw "Updater metadata missing 'platforms' in $($file.FullName)"
+            }
+
+            $properties = $json.platforms.PSObject.Properties
+            if (-not $properties -or $properties.Count -eq 0) {
+              throw "Updater metadata has no platform entries in $($file.FullName)"
+            }
+
+            foreach ($platform in $properties) {
+              $entry = $platform.Value
+              if ([string]::IsNullOrWhiteSpace([string]$entry.signature)) {
+                throw "Platform '$($platform.Name)' missing signature in $($file.FullName)"
+              }
+              if ([string]::IsNullOrWhiteSpace([string]$entry.url)) {
+                throw "Platform '$($platform.Name)' missing url in $($file.FullName)"
+              }
+            }
+          }
 
       - name: Upload artifacts (macOS)
         if: inputs.upload-artifacts && contains(inputs.platform, 'macos')

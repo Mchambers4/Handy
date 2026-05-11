@@ -3,6 +3,8 @@ export { GeneralSettings } from "./general/GeneralSettings";
 export { AdvancedSettings } from "./advanced/AdvancedSettings";
 export { DebugSettings } from "./debug/DebugSettings";
 export { HistorySettings } from "./history/HistorySettings";
+export { ArchiveSettings } from "./history/ArchiveSettings";
+export { PassOnsSettings } from "./history/PassOnsSettings";
 export { AboutSettings } from "./about/AboutSettings";
 export { PostProcessingSettings } from "./post-processing/PostProcessingSettings";
 
@@ -13,6 +15,9 @@ export { OutputDeviceSelector } from "./OutputDeviceSelector";
 export { AlwaysOnMicrophone } from "./AlwaysOnMicrophone";
 export { PushToTalk } from "./PushToTalk";
 export { AudioFeedback } from "./AudioFeedback";
+export { AutoAiPipelineToggle } from "./AutoAiPipelineToggle";
+export { TtsQuestionsToggle } from "./TtsQuestionsToggle";
+export { QaNotificationSoundToggle } from "./QaNotificationSoundToggle";
 export { ShowOverlay } from "./ShowOverlay";
 export { GlobalShortcutInput } from "./GlobalShortcutInput";
 export { HandyKeysShortcutInput } from "./HandyKeysShortcutInput";

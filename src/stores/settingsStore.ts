@@ -74,6 +74,8 @@ const settingUpdaters: {
     commands.updateMicrophoneMode(value as boolean),
   audio_feedback: (value) =>
     commands.changeAudioFeedbackSetting(value as boolean),
+  qa_notification_sound_enabled: (value) =>
+    commands.changeQaNotificationSoundSetting(value as boolean),
   audio_feedback_volume: (value) =>
     commands.changeAudioFeedbackVolumeSetting(value as number),
   sound_theme: (value) => commands.changeSoundThemeSetting(value as string),
@@ -117,6 +119,16 @@ const settingUpdaters: {
   history_limit: (value) => commands.updateHistoryLimit(value as number),
   post_process_enabled: (value) =>
     commands.changePostProcessEnabledSetting(value as boolean),
+  post_process_cleanup_enabled: (value) =>
+    commands.changePostProcessCleanupEnabledSetting(value as boolean),
+  post_process_qa_enabled: (value) =>
+    commands.changePostProcessQaEnabledSetting(value as boolean),
+  auto_ai_pipeline_enabled: (value) =>
+    commands.changeAutoAiPipelineEnabledSetting(value as boolean),
+  username: (value) => commands.changeUsernameSetting(value as string),
+  rank: (value) => commands.changeRankSetting(value as string),
+  agency: (value) => commands.changeAgencySetting(value as string),
+  jurisdiction: (value) => commands.changeJurisdictionSetting(value as string),
   post_process_selected_prompt_id: (value) =>
     commands.setPostProcessSelectedPrompt(value as string),
   mute_while_recording: (value) =>
@@ -127,6 +139,15 @@ const settingUpdaters: {
   app_language: (value) => commands.changeAppLanguageSetting(value as string),
   experimental_enabled: (value) =>
     commands.changeExperimentalEnabledSetting(value as boolean),
+  local_llm_hello_model_path: (value) =>
+    commands.changeLocalLlmHelloModelPathSetting(value as string | null),
+  local_llm_hello_max_tokens: (value) =>
+    commands.changeLocalLlmHelloMaxTokensSetting(value as number),
+  local_llm_hello_temperature: (value) =>
+    commands.changeLocalLlmHelloTemperatureSetting(value as number),
+  local_llm_hello_top_p: (value) =>
+    commands.changeLocalLlmHelloTopPSetting(value as number),
+  tts_enabled: (value) => commands.updateTtsSettings(value as boolean, null),
 };
 
 export const useSettingsStore = create<SettingsStore>()(
